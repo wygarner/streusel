@@ -16,7 +16,7 @@ The same code ships in two shapes:
 
 | Shape | Who runs it | Users | Repo |
 |---|---|---|---|
-| **Hosted private instance** | Wyatt | Wyatt and invited people only, behind an operator gate | `wygarner/streusel` (private, this repo) |
+| **Hosted private instance** | Wyatt | **Wyatt only.** Enforced at the tunnel by ngrok OAuth restricted to Wyatt's Google account | `wygarner/streusel` (private, this repo) |
 | **Self-hosted** | Anyone | Whoever the operator lets in | A public repo copied from this one later, with Wyatt's hosting config removed and a self-hosting setup guide added (see [stack.md](stack.md) § Public repo) |
 
 Running the hosted instance is what proves the self-hosted package works. Nothing in the code may depend on the hosted instance existing.
@@ -26,7 +26,7 @@ Running the hosted instance is what proves the self-hosted package works. Nothin
 | Concern | Decision | Why |
 |---|---|---|
 | **API contract** | REST + JSON. A small API: create a conversion job, poll its status, fetch its result, and report health. The request and response types live in the shared contracts package, and the API validates input against them. | Few endpoints, mostly job polling. GraphQL would add weight without benefit. |
-| **Auth** | **No accounts.** The hosted private instance sits behind an **operator gate**: one shared access token checked by the API, or the host's access layer. In-app accounts are *not yet designed*. Add them only if the public version needs per-user limits or saved patterns. | One operator and a few trusted users. Accounts would bring back §2 and §7 work (isolation, audit, offboarding) for no current benefit. |
+| **Auth** | **No accounts.** Two layers. (1) The hosted instance: ngrok's OAuth action, with a deny rule for any email other than Wyatt's, so unauthenticated traffic never reaches the Mac. (2) An app-level **operator gate** in the code for every deployment: an optional `OPERATOR_TOKEN` checked by the API. Self-hosters without an edge gate rely on it. In-app accounts are *not yet designed*. Add them only if the public version needs per-user limits or saved patterns. | One user. The tunnel exposes a personal machine to the internet, so it is gated at the edge. Accounts would bring back §2 and §7 work (isolation, audit, offboarding) for no benefit. |
 | **Tenant isolation** | **Not applicable.** There are no tenants and no per-user server data. The server keeps only job records and generated code, keyed by an unguessable job ID. Revisit this if accounts are added. | The bootstrap guide requires the reason to be written down. This is it. |
 | **Authorization** | Anyone past the operator gate can do everything. | Single trust level. |
 | **Realtime** | **None.** The client polls job status. No broker. | Conversion takes minutes and polling every few seconds is enough. Collaboration is out of scope. |
