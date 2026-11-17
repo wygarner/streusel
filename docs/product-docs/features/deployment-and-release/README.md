@@ -1,6 +1,6 @@
 # Deployable self-hosted stack and hosted release path
 
-**Issue:** [#9](https://github.com/wygarner/streusel/issues/9)  
+**Issue:** [#9](https://github.com/wygarner/streusel/issues/9)
 **Status:** Ready for engineering planning
 
 ## User problem and outcome
