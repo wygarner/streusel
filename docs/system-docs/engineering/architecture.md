@@ -1,0 +1,64 @@
+# Architecture Principles
+
+> **Status:** Not yet implemented. These are the day-one decisions from the bootstrap guide (§2). Nothing below is built yet.
+> **Source of truth:** this file, until code exists. Stack choices live in [stack.md](stack.md).
+
+## What Streusel is
+
+Streusel turns audio into [Strudel](https://strudel.cc) patterns and helps people write new ones with AI. It has two features:
+
+1. **Audio to Strudel.** A user uploads an audio file they have the rights to. A worker splits it into stems, transcribes each stem to notes, and returns Strudel code. The audio is deleted as soon as the job finishes.
+2. **AI-assisted track creation.** The user describes what they want and the model writes Strudel code. Calls go from the user's browser to the model provider with the user's own API key.
+
+## Deployments
+
+The same code ships in two shapes:
+
+| Shape | Who runs it | Users | Repo |
+|---|---|---|---|
+| **Hosted private instance** | Wyatt | **Wyatt only.** Enforced at the tunnel by ngrok OAuth restricted to Wyatt's Google account | `wygarner/streusel` (private, this repo) |
+| **Self-hosted** | Anyone | Whoever the operator lets in | A public repo copied from this one later, with Wyatt's hosting config removed and a self-hosting setup guide added (see [stack.md](stack.md) § Public repo) |
+
+Running the hosted instance is what proves the self-hosted package works. Nothing in the code may depend on the hosted instance existing.
+
+## Principles
+
+| Concern | Decision | Why |
+|---|---|---|
+| **API contract** | REST + JSON. A small API: create a conversion job, poll its status, fetch its result, and report health. The request and response types live in the shared contracts package, and the API validates input against them. | Few endpoints, mostly job polling. GraphQL would add weight without benefit. |
+| **Auth** | **No accounts.** Two layers. (1) The hosted instance: ngrok's OAuth action, with a deny rule for any email other than Wyatt's, so unauthenticated traffic never reaches the Mac. (2) An app-level **operator gate** in the code for every deployment: an optional `OPERATOR_TOKEN` checked by the API. Self-hosters without an edge gate rely on it. In-app accounts are *not yet designed*. Add them only if the public version needs per-user limits or saved patterns. | One user. The tunnel exposes a personal machine to the internet, so it is gated at the edge. Accounts would bring back §2 and §7 work (isolation, audit, offboarding) for no benefit. |
+| **Tenant isolation** | **Not applicable.** There are no tenants and no per-user server data. The server keeps only job records and generated code, keyed by an unguessable job ID. Revisit this if accounts are added. | The bootstrap guide requires the reason to be written down. This is it. |
+| **Authorization** | Anyone past the operator gate can do everything. | Single trust level. |
+| **Realtime** | **None.** The client polls job status. No broker. | Conversion takes minutes and polling every few seconds is enough. Collaboration is out of scope. |
+| **Background work** | Conversion always runs on a **job queue + worker**, never in a request. The worker runs on a GPU if present and falls back to the CPU. | Stem separation takes too long for an HTTP request. |
+| **No audio retention** | Uploads go to temporary storage that only the API (write) and worker (read, delete) can reach. The worker deletes the file in a `finally` block on success and on failure. A scheduled sweep deletes anything older than 1 hour, and the storage has a lifecycle rule as a last backstop. The only thing kept is the generated code and the job metadata (ID, duration, size, status, timings). | A core promise. Streusel never stores or serves copyrighted audio. |
+| **Observability** | Structured JSON logs to stdout from the API and worker, with a `/health` endpoint on each. Shipping to a backend is optional and set by env vars. **Never log audio, filenames, or user-entered prompts.** Log only job ID, byte size, duration, format, stage and status. No telemetry is sent to the project by default. | Filenames usually contain artist and track names. Self-hosters own their data. |
+| **Containment (config switches)** | Operator settings, all env vars: `CONVERSION_ENABLED`, `MAX_UPLOAD_MB`, `MAX_AUDIO_SECONDS`, `ACCEPTED_FORMATS`, `RATE_LIMIT_PER_IP`, `WORKER_DEVICE` (`auto`/`cuda`/`cpu`). The AI feature has no server switch because it never touches the server. | Lets an operator cut cost or stop abuse without a deploy. |
+| **AI features** | **The user brings their own key, from the browser.** The key is stored only in the browser, in the top-level app, and is sent only to the provider. It never reaches the Streusel server. Prompts live in the repo (`packages/prompts`). An eval harness runs in CI as a non-blocking check. It verifies that output parses and evaluates headlessly, produces events over N cycles, and meets the prompt's constraints (tempo, length, instruments). | No server key means no cost to the operator and no key in our logs. Strudel code can be checked without audio, so evals are cheap. |
+| **Running untrusted code** | Every pattern runs in a **sandboxed iframe on an opaque origin** (`sandbox="allow-scripts"`, no `allow-same-origin`), with a strict CSP. Patterns include AI output, converted output and pasted code. The editor sends code by `postMessage`, and audio plays inside the iframe. | Strudel works by evaluating JavaScript. The sandbox keeps that code away from the stored API key and the app's origin. |
+| **Sharing** | Private by default. There is no public link in v1. Export means copying the code or downloading it as a file. | A pattern converted from someone else's track is a derivative work, so sharing is the user's explicit choice. |
+| **Prototypes** | One component library for the app UI (see [stack.md](stack.md)). | So prototypes and production look the same. |
+
+## Conversion pipeline
+
+```
+browser ──upload──▶ API ──▶ temp storage (≤1h, worker-only read)
+                     │
+                     └─enqueue job──▶ queue ──▶ worker
+                                                 1. stem separation (drums, bass, vocals, other)
+                                                 2. audio → note events per stem
+                                                 3. delete the upload (always)
+                                                 4. write note events + tempo to the job record
+browser ◀──poll── API ◀──────────────────────────┘
+   │
+   └─ note events → Strudel code (shared TS package, runs in the browser and in CI)
+```
+
+The worker returns **note events, not code**. Generating Strudel code from note events is plain TypeScript (`packages/pattern-gen`). That keeps it unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Drums map to `s("bd sd …")` patterns. Pitched stems map to `note(…)` patterns.
+
+## Out of scope for v1
+
+- Accounts, saved patterns on the server, and public share links
+- Live collaboration
+- Spotify or any streaming-service integration (dropped: the API gives no audio, the analysis endpoints are closed to new apps, and its policy bans feeding its content to AI)
+- A server-held AI key or AI proxy
