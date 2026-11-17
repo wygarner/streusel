@@ -113,10 +113,12 @@ def run_sweep(conn: psycopg.Connection, cfg: WorkerConfig, log) -> None:
 def run(cfg: WorkerConfig, convert: Converter, log, stop: threading.Event) -> None:
     """Claim and process jobs until `stop` is set. Finishes the current job before returning."""
     log.info("Worker started", device=cfg.worker_device)
-    last_sweep = 0.0
+    # None, not 0.0: monotonic() counts from boot, so 0.0 would skip the startup sweep on a
+    # freshly booted host.
+    last_sweep: float | None = None
     with queue.connect(cfg.database_url) as conn:
         while not stop.is_set():
-            if time.monotonic() - last_sweep >= cfg.sweep_seconds:
+            if last_sweep is None or time.monotonic() - last_sweep >= cfg.sweep_seconds:
                 run_sweep(conn, cfg, log)
                 last_sweep = time.monotonic()
             job = queue.claim(conn, cfg.lease_seconds)

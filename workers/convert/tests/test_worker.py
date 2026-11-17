@@ -129,8 +129,11 @@ def test_heartbeat_extends_the_lease(conn, cfg, log):
     assert job_row(conn, job_id)["status"] == "succeeded"
 
 
-def test_run_loop_processes_queued_jobs_and_sweeps(conn, cfg, log):
+def test_run_loop_processes_queued_jobs_and_sweeps(conn, cfg, log, monkeypatch):
     import os
+
+    # Simulate a host booted seconds ago: the startup sweep must still run.
+    monkeypatch.setattr("streusel_convert.worker.time.monotonic", lambda: 5.0)
 
     stale = "33333333-3333-4333-8333-333333333333"
     (cfg.storage_dir / "uploads").mkdir()
