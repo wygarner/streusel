@@ -46,6 +46,21 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ts == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streusel
+          POSTGRES_PASSWORD: streusel
+          POSTGRES_DB: streusel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U streusel"
+          --health-interval 2s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://streusel:streusel@localhost:5432/streusel
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -58,11 +73,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # The pre-release migration step, run from the build output as production will run it.
+      - run: pnpm --filter @streusel/api migrate
+      - run: pnpm --filter @streusel/api test:int
       # Bootstrap guide §4: start the built output, not just the source, before shipping it.
       - name: Start built API and check /health
         env:
           RELEASE: ${{ github.sha }}
           PORT: '3000'
+          STORAGE_DIR: ${{ runner.temp }}/streusel-data
         run: |
           node apps/api/dist/index.js > api.log 2>&1 &
           for i in $(seq 1 20); do
@@ -71,6 +90,7 @@ jobs:
           done
           echo "health: ${body:-<no response>}"
           cat api.log
+          test "$(echo "$body" | jq -r .status)" = ok
           test "$(echo "$body" | jq -r .release)" = "$RELEASE"
 
   python:
