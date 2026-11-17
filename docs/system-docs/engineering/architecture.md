@@ -17,7 +17,7 @@ The same code ships in two shapes:
 | Shape | Who runs it | Users | Repo |
 |---|---|---|---|
 | **Hosted private instance** | Wyatt | Wyatt and invited people only, behind an operator gate | `wygarner/streusel` (private, this repo) |
-| **Self-hosted** | Anyone | Whoever the operator lets in | A public repo cut from this one later |
+| **Self-hosted** | Anyone | Whoever the operator lets in | A public repo copied from this one later, with Wyatt's hosting config removed and a self-hosting setup guide added (see [stack.md](stack.md) § Public repo) |
 
 Running the hosted instance is what proves the self-hosted package works. Nothing in the code may depend on the hosted instance existing.
 
