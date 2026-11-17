@@ -31,7 +31,7 @@ Running the hosted instance is what proves the self-hosted package works. Nothin
 | **Authorization** | Anyone past the operator gate can do everything. | Single trust level. |
 | **Realtime** | **None.** The client polls job status. No broker. | Conversion takes minutes and polling every few seconds is enough. Collaboration is out of scope. |
 | **Background work** | Conversion always runs on a **job queue + worker**, never in a request. The worker runs on a GPU if present and falls back to the CPU. | Stem separation takes too long for an HTTP request. |
-| **No audio retention** | Uploads go to temporary storage that only the API (write) and worker (read, delete) can reach. The worker deletes the file in a `finally` block on success and on failure. A scheduled sweep deletes anything older than 1 hour, and the storage has a lifecycle rule as a last backstop. The only thing kept is the generated code and the job metadata (ID, duration, size, status, timings). | A core promise. Streusel never stores or serves copyrighted audio. |
+| **No audio retention** | Uploads go to temporary storage that only the API (write) and worker (read, delete) can reach. The worker deletes the file in a `finally` block on success and on failure. Two independent sweeps (API and worker) delete anything older than 1 hour. Uploads are written as `.part` and renamed when complete, so the worker never reads a partial file. The only thing kept is the generated code and the job metadata (ID, duration, size, status, timings). | A core promise. Streusel never stores or serves copyrighted audio. |
 | **Observability** | Structured JSON logs to stdout from the API and worker, with a `/health` endpoint on each. Shipping to a backend is optional and set by env vars. **Never log audio, filenames, or user-entered prompts.** Log only job ID, byte size, duration, format, stage and status. No telemetry is sent to the project by default. | Filenames usually contain artist and track names. Self-hosters own their data. |
 | **Containment (config switches)** | Operator settings, all env vars: `CONVERSION_ENABLED`, `MAX_UPLOAD_MB`, `MAX_AUDIO_SECONDS`, `ACCEPTED_FORMATS`, `RATE_LIMIT_PER_IP`, `WORKER_DEVICE` (`auto`/`cuda`/`cpu`). The AI feature has no server switch because it never touches the server. | Lets an operator cut cost or stop abuse without a deploy. |
 | **AI features** | **The user brings their own key, from the browser.** The key is stored only in the browser, in the top-level app, and is sent only to the provider. It never reaches the Streusel server. Prompts live in the repo (`packages/prompts`). An eval harness runs in CI as a non-blocking check. It verifies that output parses and evaluates headlessly, produces events over N cycles, and meets the prompt's constraints (tempo, length, instruments). | No server key means no cost to the operator and no key in our logs. Strudel code can be checked without audio, so evals are cheap. |
@@ -42,7 +42,7 @@ Running the hosted instance is what proves the self-hosted package works. Nothin
 ## Conversion pipeline
 
 ```
-browser ──upload──▶ API ──▶ temp storage (≤1h, worker-only read)
+browser ──upload──▶ API ──▶ temp storage (STORAGE_DIR/uploads, ≤1h)
                      │
                      └─enqueue job──▶ queue ──▶ worker
                                                  1. stem separation (drums, bass, vocals, other)

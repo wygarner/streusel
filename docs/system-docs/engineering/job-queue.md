@@ -1,0 +1,66 @@
+# Job Queue Contract
+
+> **Source of truth:** `apps/api/src/jobs/repo.ts` (`claimNextJob`, tested against Postgres in `repo.int.test.ts`), `apps/api/src/migrations/`, `packages/shared/src/jobs.ts`.
+> The Python worker (`workers/convert`) implements the worker side. **Not yet implemented** there (issue #5).
+
+Conversion jobs live in the Postgres `jobs` table. The table is also the queue. There is no broker.
+
+## Lifecycle
+
+```
+POST /jobs ──▶ queued ──claim──▶ running ──▶ succeeded
+                  ▲                 │   └──▶ failed (error code)
+                  └── lease expired ┘        (also failed: worker_failed after 3 attempts)
+```
+
+| Column | Written by | Meaning |
+|---|---|---|
+| `status` | API (`queued`), worker (the rest) | One of `JOB_STATUSES` |
+| `stage` | Worker | `separating` → `transcribing` while running; null otherwise |
+| `error` | Worker | One of `JOB_ERROR_CODES` when `failed` |
+| `attempts` | Claim | Incremented on every claim |
+| `locked_until` | Claim, worker heartbeat | Lease expiry |
+| `upload_key` | API; worker sets it to null | `uploads/{jobId}` under `STORAGE_DIR`. Null means the file is gone |
+| `result` | Worker | A `ConversionResult` (jsonb). Validated against the shared schema |
+| `duration_sec` | Worker | Probed audio duration |
+
+There is no filename column, and there never will be.
+
+## Claiming (worker)
+
+Run both statements, in order, in a loop with a short sleep when nothing is claimed:
+
+```sql
+-- 1. Fail jobs that used up their attempts.
+UPDATE jobs SET status = 'failed', error = 'worker_failed', stage = NULL, finished_at = now()
+WHERE status = 'running' AND locked_until < now() AND attempts >= 3;
+
+-- 2. Claim the oldest claimable job. SKIP LOCKED lets several workers run safely.
+UPDATE jobs
+SET status = 'running', attempts = attempts + 1,
+    locked_until = now() + make_interval(secs => :lease_seconds),
+    started_at = coalesce(started_at, now())
+WHERE id = (
+  SELECT id FROM jobs
+  WHERE status = 'queued' OR (status = 'running' AND locked_until < now())
+  ORDER BY created_at
+  FOR UPDATE SKIP LOCKED
+  LIMIT 1
+)
+RETURNING *;
+```
+
+## While running
+
+- **Heartbeat:** `UPDATE jobs SET locked_until = now() + make_interval(secs => :lease_seconds) WHERE id = :id AND status = 'running'` well before the lease ends. A worker that stops heartbeating loses the job to the next claim.
+- **Stage:** set `stage` when each stage starts.
+- **Finish:** set `status`, `stage = NULL`, `finished_at = now()`, plus `result` or `error`.
+
+## Upload deletion (worker)
+
+The upload must be deleted whatever happens to the job (architecture.md § No audio retention):
+
+1. In `finally`: delete `STORAGE_DIR/{upload_key}` and set `upload_key = NULL`.
+2. Sweep: delete any file under `STORAGE_DIR/uploads/` older than 1 hour, and set `upload_key = NULL` on its row.
+
+The API writes each upload as `{key}.part` and renames it when complete. A worker never sees a partial file under the final key. The sweep also removes stale `.part` files.

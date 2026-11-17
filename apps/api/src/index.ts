@@ -1,14 +1,39 @@
 import { loadConfig } from './config.js';
+import { createDb } from './db.js';
+import { PostgresJobsRepo } from './jobs/repo.js';
+import { FsUploadStorage } from './jobs/storage.js';
+import { sweepUploads } from './jobs/sweep.js';
 import { buildServer } from './server.js';
 
 const config = loadConfig();
-const app = buildServer(config);
+const db = createDb(config.databaseUrl);
+const repo = new PostgresJobsRepo(db);
+const app = await buildServer({ config, repo, storage: new FsUploadStorage(config.storageDir) });
+
+// Upload sweep, every 5 minutes (architecture.md § No audio retention). The worker runs its own.
+const sweep = setInterval(
+  () => {
+    sweepUploads(config.storageDir, repo)
+      .then((removed) => removed && app.log.info({ removed }, 'Upload sweep removed stale files'))
+      .catch((err) => app.log.error({ err }, 'Upload sweep failed'));
+  },
+  5 * 60 * 1000,
+);
+sweep.unref();
 
 // Last-resort handlers (bootstrap guide §6.2): log, then exit and let the platform restart us.
 for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(event, (err) => {
     app.log.fatal({ err, event }, 'Process-level error');
     process.exit(1);
+  });
+}
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, async () => {
+    clearInterval(sweep);
+    await app.close();
+    await db.destroy();
+    process.exit(0);
   });
 }
 
