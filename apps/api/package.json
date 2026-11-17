@@ -1,0 +1,20 @@
+{
+  "name": "@streusel/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@streusel/shared": "workspace:*",
+    "fastify": "5.12.8"
+  },
+  "devDependencies": {
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, production]
+  schedule:
+    - cron: '0 6 * * 1' # weekly: catch new advisories with no code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read # paths-filter and gitleaks list the PR's files and commits via the API
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ts: ${{ steps.filter.outputs.ts }}
+      python: ${{ steps.filter.outputs.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            ts:
+              - 'apps/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+              - 'eslint.config.js'
+              - '.prettierrc.json'
+              - '.nvmrc'
+              - '.github/workflows/ci.yml'
+            python:
+              - 'workers/**'
+              - '.github/workflows/ci.yml'
+
+  typescript:
+    needs: changes
+    if: needs.changes.outputs.ts == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # Bootstrap guide §4: start the built output, not just the source, before shipping it.
+      - name: Start built API and check /health
+        env:
+          RELEASE: ${{ github.sha }}
+          PORT: '3000'
+        run: |
+          node apps/api/dist/index.js > api.log 2>&1 &
+          for i in $(seq 1 20); do
+            if body=$(curl -sf localhost:3000/health); then break; fi
+            sleep 0.5
+          done
+          echo "health: ${body:-<no response>}"
+          cat api.log
+          test "$(echo "$body" | jq -r .release)" = "$RELEASE"
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/convert
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3 # no moving major tag is published
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pytest -q
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
