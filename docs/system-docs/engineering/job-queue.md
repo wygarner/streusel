@@ -1,7 +1,7 @@
 # Job Queue Contract
 
 > **Source of truth:** `apps/api/src/jobs/repo.ts` (`claimNextJob`, tested against Postgres in `repo.int.test.ts`), `apps/api/src/migrations/`, `packages/shared/src/jobs.ts`.
-> The Python worker (`workers/convert`) implements the worker side. **Not yet implemented** there (issue #5).
+> Worker side: `workers/convert/src/streusel_convert/queue.py` and `worker.py`, tested against the same migrated Postgres in `workers/convert/tests/test_worker.py`.
 
 Conversion jobs live in the Postgres `jobs` table. The table is also the queue. There is no broker.
 
@@ -55,6 +55,8 @@ RETURNING *;
 - **Heartbeat:** `UPDATE jobs SET locked_until = now() + make_interval(secs => :lease_seconds) WHERE id = :id AND status = 'running'` well before the lease ends. A worker that stops heartbeating loses the job to the next claim.
 - **Stage:** set `stage` when each stage starts.
 - **Finish:** set `status`, `stage = NULL`, `finished_at = now()`, plus `result` or `error`.
+- **Errors:** a pipeline exception fails the job right away with `worker_failed`. It isn't retried, because the upload is deleted in `finally`. Retries happen only when a worker dies mid-job (its lease expires) and the upload is still there. Unreadable audio fails with `unsupported_format`, and audio over `MAX_AUDIO_SECONDS` with `too_long` (its probed duration is recorded).
+- **Contract:** before `complete`, the result is validated against `packages/shared/schema/conversion-result.schema.json`, which is generated from the TS types (`pnpm --filter @streusel/shared schema`, checked for drift in CI). A result that fails validation fails the job with `worker_failed`.
 
 ## Upload deletion (worker)
 
