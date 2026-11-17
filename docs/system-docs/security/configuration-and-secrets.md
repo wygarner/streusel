@@ -16,6 +16,17 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
 
+## Worker
+
+Shared with the API: `DATABASE_URL`, `STORAGE_DIR`, `RELEASE`, `LOG_LEVEL`, `MAX_AUDIO_SECONDS`, `WORKER_DEVICE`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LEASE_SECONDS` | `120` | Job lease. The worker heartbeats every third of it |
+| `POLL_SECONDS` | `2` | Sleep between claims when the queue is empty |
+| `CONVERSION_RESULT_SCHEMA` | repo path; `/app/contract/…` in the image | JSON Schema for results |
+| `HF_HUB_OFFLINE` | `1` in the image | Models come from the image only. A running worker makes no network calls for models |
+
 ## Operator settings (config switches)
 
 These are the containment switches from the bootstrap guide §5. Each one takes effect on restart.

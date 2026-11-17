@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "schema": "node scripts/gen-schema.mjs"
   },
   "dependencies": {
     "zod": "4.6.7"

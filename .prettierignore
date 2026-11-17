@@ -3,3 +3,4 @@ coverage
 pnpm-lock.yaml
 workers
 *.md
+packages/shared/schema
