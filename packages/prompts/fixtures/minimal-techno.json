@@ -1,0 +1,10 @@
+{
+  "id": "minimal-techno",
+  "mode": "new",
+  "prompt": "Minimal techno at 128 BPM with a kick and an open hi-hat on the off-beats.",
+  "constraints": {
+    "bpm": 128,
+    "instruments": ["bd", "oh"]
+  },
+  "reference": "setcps(128/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"[~ oh]*4\").gain(0.6),\n)\n"
+}

@@ -3,6 +3,8 @@
 
 export const STORAGE_KEYS = {
   operatorToken: 'streusel.operatorToken',
+  /** The user's own AI provider key (#8). Read only by features/ai/keyStore.ts. */
+  anthropicKey: 'streusel.anthropicKey',
 } as const;
 
 export function readStored(key: string): string | null {

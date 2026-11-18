@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AiPanel } from './features/ai/AiPanel';
 import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
 import { ConvertPanel } from './features/convert/ConvertPanel';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
@@ -38,7 +39,9 @@ export function App({ sourceUrl, timings }: AppProps) {
           onStart={(file) => void conversion.start(file)}
           onReset={conversion.reset}
         />
-        <PatternPanel code={code} onCodeChange={setCode} />
+        <PatternPanel code={code} onCodeChange={setCode}>
+          <AiPanel code={code} onCode={setCode} />
+        </PatternPanel>
       </main>
       <footer className="text-sm text-muted-foreground">
         {/* AGPL-3.0 §13: offer the source to everyone who uses the app over a network. */}

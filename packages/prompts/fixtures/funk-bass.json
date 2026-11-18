@@ -1,0 +1,10 @@
+{
+  "id": "funk-bass",
+  "mode": "new",
+  "prompt": "A funky sawtooth bassline at 100 BPM with a simple kick and snare.",
+  "constraints": {
+    "bpm": 100,
+    "instruments": ["sawtooth", "bd", "sd"]
+  },
+  "reference": "setcps(100/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  note(\"e2 [~ e2] g2 [a2 ~]\").s(\"sawtooth\").lpf(700),\n)\n"
+}

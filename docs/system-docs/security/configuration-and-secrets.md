@@ -68,8 +68,9 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | Key | Holds | Set when |
 |---|---|---|
 | `streusel.operatorToken` | The operator token (**secret**) | The API answered 401 and the user entered it. Cleared when the API rejects it |
+| `streusel.anthropicKey` | The user's own Anthropic API key (**secret**) | The user saves it in *Write with AI*. Removed by *Clear key*. Read only by `features/ai/keyStore.ts` (eslint-enforced) and sent only to `api.anthropic.com` |
 
-Nothing else is stored: no filenames, no upload history, no patterns.
+Nothing else is stored: no filenames, no upload history, no patterns, no AI prompts or completions.
 
 ## Secrets on the hosted instance
 
@@ -81,3 +82,9 @@ Nothing else is stored: no filenames, no upload history, no patterns.
 | GHCR pull token (`read:packages` only) | Docker's credential store on the Mac (`docker login ghcr.io`) | Regenerate in GitHub settings, then `docker login` again |
 
 AI provider keys never reach the server. They stay in the user's browser (architecture.md § AI features).
+
+## CI secrets
+
+| Secret | Used by | Notes |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | `prompt-eval` job only (`packages/prompts`) | A separate key with a low spend limit. Never used at runtime. The job is skipped when it isn't set |

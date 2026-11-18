@@ -1,0 +1,10 @@
+{
+  "id": "square-arp",
+  "mode": "new",
+  "prompt": "A square-wave arpeggio in C major at 120 BPM.",
+  "constraints": {
+    "bpm": 120,
+    "instruments": ["square"]
+  },
+  "reference": "setcps(120/60/4)\n\nstack(\n  n(\"0 2 4 7 4 2\").scale(\"C:major\").s(\"square\").gain(0.5),\n)\n"
+}
