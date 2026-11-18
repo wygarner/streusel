@@ -21,17 +21,22 @@ export const PARENT_CSP = [
 ].join('; ');
 
 /**
- * The player: runs untrusted pattern code, so it lives in an opaque-origin sandbox. Strudel evaluates
- * code with `Function` ('unsafe-eval') and superdough loads its AudioWorklets from a data: URL. Both are
- * acceptable only because the document has no origin of its own and no access to the app.
+ * The player: runs untrusted pattern code, so it lives in an opaque-origin sandbox. Its whole bundle is
+ * inlined into player.html at build time (vite.config.ts), so it loads nothing from our server: a frame
+ * with an opaque origin sends no cookies, so cookie-based edge logins and warning pages would block any
+ * request it made. The inline script is allowed by its sha256 hash. Strudel evaluates code with
+ * `Function` ('unsafe-eval') and superdough loads its AudioWorklets from data: URLs. Both are acceptable
+ * only because the document has no origin of its own and no access to the app.
  */
-export const PLAYER_CSP = [
-  "default-src 'none'",
-  "script-src 'self' 'unsafe-eval' data:",
-  `connect-src ${SAMPLE_HOSTS.join(' ')}`,
-  `media-src ${SAMPLE_HOSTS.join(' ')} blob: data:`,
-  "style-src 'unsafe-inline'",
-  'img-src data:',
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ');
+export function playerCsp(scriptHashes: readonly string[]): string {
+  return [
+    "default-src 'none'",
+    `script-src ${scriptHashes.map((h) => `'${h}'`).join(' ')} 'unsafe-eval' data:`,
+    `connect-src ${SAMPLE_HOSTS.join(' ')}`,
+    `media-src ${SAMPLE_HOSTS.join(' ')} blob: data:`,
+    "style-src 'unsafe-inline'",
+    'img-src data:',
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}

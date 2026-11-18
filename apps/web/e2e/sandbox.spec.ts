@@ -112,3 +112,27 @@ test('the app bundle contains no pattern evaluator; only the player does', async
   expect(playerHtml).toContain('unsafe-eval');
   expect(html).not.toContain('unsafe-eval');
 });
+
+test('the player loads nothing from our server after player.html (works behind any edge login)', async ({
+  page,
+  baseURL,
+}) => {
+  // A frame with an opaque origin sends no cookies, so behind a cookie-based edge login (ngrok OAuth on
+  // the hosted instance) any further request it made would be answered by the login, not the app.
+  // Simulate that: every same-origin request from the player frame, other than its page, is refused.
+  const appOrigin = new URL(baseURL!).origin;
+  const refused: string[] = [];
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
+  await page.route(`${appOrigin}/**`, (route) => {
+    const req = route.request();
+    const fromPlayer = req.frame().url().includes('/player.html') && !req.isNavigationRequest();
+    if (fromPlayer) {
+      refused.push(new URL(req.url()).pathname);
+      return route.fulfill({ status: 302, headers: { location: 'https://login.invalid/' } });
+    }
+    return route.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
+  expect(refused).toEqual([]);
+});

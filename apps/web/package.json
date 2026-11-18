@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --mode player",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "vite build && playwright test"
+    "test:e2e": "pnpm build && playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
