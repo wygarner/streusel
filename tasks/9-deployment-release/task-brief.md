@@ -2,7 +2,7 @@
 title: Deployable self-hosted stack and hosted release path
 type: technical-improvement
 issue: 9
-status: awaiting-plan-approval
+status: done
 ---
 
 # Task brief: Deployable self-hosted stack and hosted release path
@@ -144,5 +144,5 @@ This task can be built and merged before #7. The `0.1.0` release should be cut o
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Task brief (this doc) | `docs/9-deployment-release-task-brief` | `develop` | Open, awaiting approval |
-| Implementation | `technical-improvement/9-deployment-release` (re-cut from `develop`; the product-brief branch of this name is already merged) | `develop`, `Closes #9` | Not started |
+| Task brief (this doc) | `docs/9-deployment-release-task-brief` | `develop` | Merged (#19) |
+| Implementation | `technical-improvement/9-deployment-release` (re-cut from `develop`; the product-brief branch of this name is already merged) | `develop`, `Closes #9` | Merged (#21) |

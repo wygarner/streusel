@@ -1,7 +1,7 @@
 # Web app: audio conversion and safe pattern playback
 
 **Issue:** [#7](https://github.com/wygarner/streusel/issues/7)  
-**Status:** Ready for engineering planning
+**Status:** Implemented (PR for #7). Hosted manual playback check pending the `0.1.0` deploy
 
 ## User problem and outcome
 

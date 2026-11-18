@@ -61,6 +61,15 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | Variable | Default | Purpose |
 |---|---|---|
 | `VITE_SOURCE_URL` | `https://github.com/wygarner/streusel` | AGPL source link. Forks must change it |
+| `VITE_API_BASE` | `/api` | Where the app calls the API. Caddy and `vite dev` proxy `/api/*` to it |
+
+## Browser storage (the app's own origin; never readable by the player sandbox)
+
+| Key | Holds | Set when |
+|---|---|---|
+| `streusel.operatorToken` | The operator token (**secret**) | The API answered 401 and the user entered it. Cleared when the API rejects it |
+
+Nothing else is stored: no filenames, no upload history, no patterns.
 
 ## Secrets on the hosted instance
 
