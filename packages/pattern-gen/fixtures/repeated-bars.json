@@ -1,0 +1,421 @@
+{
+  "durationSec": 17.455,
+  "tempoBpm": 110,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.811,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.089,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.541,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.633,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0,
+      "endSec": 0.535,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 1.088,
+      "endSec": 1.623,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.183,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.002,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.268,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.735,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.817,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 2.189,
+      "endSec": 2.724,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 3.276,
+      "endSec": 3.811,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.367,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.182,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.455,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.913,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 6.009,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 4.362,
+      "endSec": 4.897,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 5.459,
+      "endSec": 5.994,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 6.54,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.093,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.633,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.179,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.089,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.188,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 6.553,
+      "endSec": 7.089,
+      "midi": 38,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 7.628,
+      "endSec": 8.164,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.733,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 9.537,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 9.816,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 9.266,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 10.356,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 8.737,
+      "endSec": 9.273,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 9.812,
+      "endSec": 10.348,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 10.912,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 11.72,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 11.999,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 11.457,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 12.538,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 10.917,
+      "endSec": 11.453,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 12.008,
+      "endSec": 12.543,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 13.099,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 13.917,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 14.19,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 13.641,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 14.723,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 13.081,
+      "endSec": 13.616,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 14.177,
+      "endSec": 14.712,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 15.265,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 16.081,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 16.366,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 15.813,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 16.914,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 15.273,
+      "endSec": 15.808,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 16.368,
+      "endSec": 16.903,
+      "midi": 43,
+      "velocity": 0.7
+    }
+  ]
+}

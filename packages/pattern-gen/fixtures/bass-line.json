@@ -1,0 +1,86 @@
+{
+  "durationSec": 4,
+  "tempoBpm": 120,
+  "notes": [
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.007,
+      "endSec": 0.497,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.497,
+      "endSec": 0.737,
+      "midi": 36,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.743,
+      "endSec": 0.983,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.996,
+      "endSec": 1.486,
+      "midi": 41,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 1.499,
+      "endSec": 1.989,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 1.996,
+      "endSec": 2.486,
+      "midi": 38,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 2.509,
+      "endSec": 2.749,
+      "midi": 38,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 2.751,
+      "endSec": 2.991,
+      "midi": 45,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 3.005,
+      "endSec": 3.495,
+      "midi": 43,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 3.508,
+      "endSec": 3.998,
+      "midi": 45,
+      "velocity": 0.7
+    }
+  ]
+}

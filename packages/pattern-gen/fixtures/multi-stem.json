@@ -1,0 +1,174 @@
+{
+  "durationSec": 5.026,
+  "tempoBpm": 95.5,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.265,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.635,
+      "hit": "clap",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.895,
+      "hit": "clap",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.009,
+      "endSec": 1.256,
+      "midi": 33,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 1.262,
+      "endSec": 2.508,
+      "midi": 40,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 0.312,
+      "endSec": 0.616,
+      "midi": 69,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 0.937,
+      "endSec": 1.87,
+      "midi": 72,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0.005,
+      "endSec": 2.508,
+      "midi": 57,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0.008,
+      "endSec": 2.511,
+      "midi": 61,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0,
+      "endSec": 2.503,
+      "midi": 64,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.508,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.768,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.149,
+      "hit": "clap",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.399,
+      "hit": "clap",
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 2.51,
+      "endSec": 3.757,
+      "midi": 33,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 3.772,
+      "endSec": 5.018,
+      "midi": 40,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 2.832,
+      "endSec": 3.136,
+      "midi": 69,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 3.452,
+      "endSec": 4.385,
+      "midi": 72,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.518,
+      "endSec": 5.021,
+      "midi": 57,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.511,
+      "endSec": 5.014,
+      "midi": 61,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.507,
+      "endSec": 5.01,
+      "midi": 64,
+      "velocity": 0.7
+    }
+  ]
+}

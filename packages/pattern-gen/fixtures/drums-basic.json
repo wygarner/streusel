@@ -1,0 +1,174 @@
+{
+  "durationSec": 4,
+  "tempoBpm": 120,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.008,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.496,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.494,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.005,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.251,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.497,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.755,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.005,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.251,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.504,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.753,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.006,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.995,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.497,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.504,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.004,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.241,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.504,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.749,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.008,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.256,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.492,
+      "hit": "hihat",
+      "velocity": 0.5
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.75,
+      "hit": "hihat",
+      "velocity": 0.5
+    }
+  ]
+}

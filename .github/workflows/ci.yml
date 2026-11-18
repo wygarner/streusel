@@ -33,6 +33,7 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'patches/**'
               - 'tsconfig.base.json'
               - 'eslint.config.js'
               - '.prettierrc.json'

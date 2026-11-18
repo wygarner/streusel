@@ -1,0 +1,64 @@
+# @streusel/pattern-gen
+
+Turns a `ConversionResult` (note events from the conversion worker) into readable Strudel code, and evaluates Strudel code headlessly for tests and the AI eval harness. Pure TypeScript, no server, no audio.
+
+Product behaviour: [docs/product-docs/features/pattern-gen](../../docs/product-docs/features/pattern-gen/README.md).
+
+## Entry points
+
+| Import | What | Where it may run |
+|---|---|---|
+| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES` | Browser (parent app) and Node. Never executes code |
+| `@streusel/pattern-gen/headless` | `evaluateHeadless(code, { cycles }) → { cps, events }`, `HeadlessEvalError` | **Node only** (tests, CI, eval harness) |
+
+### Headless trust boundary
+
+`evaluateHeadless` runs arbitrary JavaScript in the current realm and registers Strudel's functions on `globalThis`. It must never be imported into the web app's parent bundle: in the browser, patterns run only inside the opaque-origin player (architecture.md § Running untrusted code). It never creates an `AudioContext`. `setcps`/`setcpm` are stubbed to record the tempo. Calls are serialized.
+
+## Output
+
+```js
+setcps(120/60/4)
+
+stack(
+  // drums
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
+  s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!2>"),
+  // bass
+  note("<[a1@8 e2@8]!2>").s("sawtooth"),
+)
+```
+
+- One cycle = one 4/4 bar = 16 sixteenth-note cells. `setcps(bpm/60/4)` comes first.
+- One comment-headed block per stem, in the order `drums, bass, vocals, other`. Every pattern line ends with a comma, so commenting out a line or a whole block leaves valid code. Empty stems are left out.
+- Drums: one `s(...)` line per non-empty hit type. Map: kick `bd`, snare `sd`, hihat `hh`, openhat `oh`, clap `cp`, tom `lt`, crash `cr`, ride `rd`.
+- Pitched: one `note(...)` line per stem. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds: bass `sawtooth`, vocals and other `triangle`.
+- Each bar is one element of `<…>`. A run of identical bars is written `bar!n`, and a fully silent bar is `~`. With more than 4 elements, the string becomes a multi-line backtick string, one element per line.
+- An empty result produces `setcps(...)`, a comment, and `silence`.
+
+## Tempo
+
+1. `result.tempoBpm` when present (`tempoSource: 'result'`).
+2. Otherwise derived from intervals between distinct onsets (0.1–2 s), each folded into one octave (80–160 BPM). The densest ±1.5 BPM neighbourhood wins. Requires at least 8 distinct onsets and a peak holding at least 25% of the intervals (`'derived'`).
+3. Otherwise 120 BPM (`'fallback'`).
+
+Rounded to 2 decimal places. A derived tempo may land on half or double the "felt" tempo, but the code still plays every event in the right place.
+
+## Known limitations (v1)
+
+- Velocity is not rendered. The product contract covers onsets and pitches only, and gain patterns would double the line count.
+- Notes don't tie across bar lines, and a note is cut short at the next onset in its stem.
+- Quantization moves every onset to the nearest 16th. Triplets and swing are flattened.
+
+## Strudel in Node
+
+`@strudel/core` 1.2.6 imports `@kabelsalat/web`, whose `main` is a browser IIFE with no ESM exports. Bundlers read its `module` field, but Node does not. `patches/@kabelsalat__web@0.4.1.patch` (applied by `pnpm install`) adds an `exports` map pointing Node at the ESM build. Drop the patch when upstream fixes it.
+
+## Tests
+
+```sh
+pnpm --filter @streusel/pattern-gen test         # snapshots + round trips
+pnpm --filter @streusel/pattern-gen exec vitest run -u   # accept intended output changes
+```
+
+Fixtures in `fixtures/` are `ConversionResult`s with ±10 ms timing jitter. `__snapshots__/*.strudel.js` holds the generated code for review. Round-trip tests check that every input onset comes back within one 16th cell with the right pitch or sample, and that no extra events appear.
