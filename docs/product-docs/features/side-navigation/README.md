@@ -1,7 +1,7 @@
 # Side navigation: Library, Imports, Create
 
 **Issue:** [#37](https://github.com/wygarner/streusel/issues/37)  
-**Status:** Specified. Ready for engineering planning ([product brief](../../../../tasks/collapsible-side-nav/product-brief.md))
+**Status:** Implemented (PR for #37) ([product brief](../../../../tasks/collapsible-side-nav/product-brief.md), [task brief](../../../../tasks/collapsible-side-nav/task-brief.md))
 
 ## User problem and outcome
 

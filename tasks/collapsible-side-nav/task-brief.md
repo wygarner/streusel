@@ -2,7 +2,7 @@
 title: Collapsible side navigation (Library, Imports, Create)
 type: new-feature
 issue: 37
-status: planned-awaiting-approval
+status: in-review
 ---
 
 # Task brief: Collapsible side navigation
@@ -145,5 +145,5 @@ This is client only, with no server logging or alerting changes. The only new fa
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Product brief, feature doc and this task brief | `docs/collapsible-side-nav-product-brief` | `develop` (no `Closes`) | Open: [#36](https://github.com/wygarner/streusel/pull/36), awaiting human approval |
-| Implementation (one PR, five commits) | `new-feature/37-collapsible-side-nav`, cut from `develop` **after #36 merges** | `develop`, `Closes #37` | Not started |
+| Product brief, feature doc and this task brief | `docs/collapsible-side-nav-product-brief` | `develop` (no `Closes`) | Merged ([#36](https://github.com/wygarner/streusel/pull/36)) |
+| Implementation (one PR, five commits) | `new-feature/37-collapsible-side-nav`, cut from `develop` **after #36 merges** | `develop`, `Closes #37` | Open, in review |
