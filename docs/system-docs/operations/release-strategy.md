@@ -79,7 +79,7 @@ You need Homebrew, Node 24 with pnpm (`corepack enable`), and a clone of this re
    ngrok config add-authtoken <authtoken from the ngrok dashboard>
    cp deploy/hosted/ngrok-policy.yml.example deploy/hosted/ngrok-policy.yml
    ```
-   In `ngrok-policy.yml`, replace `you@example.com` with the Google address that may sign in. The file is git-ignored.
+   In `ngrok-policy.yml`, replace `you@example.com` with the Google address that may sign in. The file is git-ignored. Keep the `/assets/` exemption: without it the pattern player can't load ([player-sandbox.md](../engineering/player-sandbox.md#serving-requirement-cors-on-assets)). After editing the policy, restart the tunnel: `launchctl kickstart -k gui/$(id -u)/local.streusel.ngrok`.
 5. **Tunnel and backups.** `pnpm hosted:setup` loads the ngrok tunnel (starts at login and restarts if it exits) and the nightly backup. Logs go to `~/Library/Logs/streusel-ngrok.log` and `~/Library/Logs/streusel-backup.log`.
 6. **First deploy.** Once `release.yml` has published the version: `git pull && pnpm hosted:deploy 0.1.0`.
 

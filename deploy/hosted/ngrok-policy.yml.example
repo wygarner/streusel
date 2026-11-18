@@ -1,11 +1,18 @@
 # ngrok traffic policy for the hosted instance: Google sign-in, then deny every other account.
 # Copy to deploy/hosted/ngrok-policy.yml (git-ignored: it holds a personal email) and set the address.
+#
+# /assets/* is the exception. The pattern player runs in a sandboxed, opaque-origin iframe, and browsers
+# send no cookies with its script requests, so it can't present the sign-in cookie. Those files are the
+# public static build (JS/CSS, no data); the pages and every /api route still require sign-in.
 on_http_request:
-  - actions:
+  - expressions:
+      - "!req.url.path.startsWith('/assets/')"
+    actions:
       - type: oauth
         config:
           provider: google
   - expressions:
+      - "!req.url.path.startsWith('/assets/')"
       - "!(actions.ngrok.oauth.identity.email in ['you@example.com'])"
     actions:
       - type: deny

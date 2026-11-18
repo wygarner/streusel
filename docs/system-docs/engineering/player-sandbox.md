@@ -51,6 +51,8 @@ base-uri 'none'; form-action 'none'
 
 A document with an opaque origin fetches its module scripts in CORS mode with `Origin: null`, even from the server that served it. Without `Access-Control-Allow-Origin` on `/assets/*`, the player never loads. Caddy sends `*` on `/assets/*` (they're public static files). `vite dev` and `vite preview` allow origin `null` in `vite.config.ts`.
 
+The same opaque origin means the browser treats the player's requests as cross-site and sends **no cookies** with them. An edge login that relies on a cookie (the hosted instance's ngrok Google OAuth) therefore can't let them through: ngrok answers with a redirect to its sign-in page, which has no CORS header, and the player never loads. The hosted ngrok policy (`deploy/hosted/ngrok-policy.yml.example`) exempts `/assets/*` from sign-in for this reason. Pages and every `/api` route still require it. Self-hosters putting the stack behind any cookie-based edge login need the same exemption.
+
 ## Samples
 
 The player's function scope is `@strudel/core`, `@strudel/mini`, `@strudel/tonal` (for `scale()`) and `@strudel/webaudio`. The headless evaluator uses the same scope minus audio, so the AI eval accepts what the player can play.
