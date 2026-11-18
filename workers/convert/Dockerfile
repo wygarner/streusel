@@ -30,6 +30,8 @@ USER worker
 RUN python -m streusel_convert warmup
 # From here on the worker never reaches the network for models: weights come from the image only.
 ENV HF_HUB_OFFLINE=1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD ["python", "-m", "streusel_convert", "health"]
 ARG RELEASE=dev
 ENV RELEASE=$RELEASE
 ENTRYPOINT ["python", "-m", "streusel_convert"]
