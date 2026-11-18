@@ -69,6 +69,7 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 |---|---|---|
 | `streusel.operatorToken` | The operator token (**secret**) | The API answered 401 and the user entered it. Cleared when the API rejects it |
 | `streusel.anthropicKey` | The user's own Anthropic API key (**secret**) | The user saves it in *Write with AI*. Removed by *Clear key*. Read only by `features/ai/keyStore.ts` (eslint-enforced) and sent only to `api.anthropic.com` |
+| `streusel.navCollapsed` | `'1'` (side nav collapsed) or `'0'` (expanded). A UI preference, not secret | The user toggles the side nav (#37). Ignored at phone width |
 
 Nothing else is stored: no filenames, no upload history, no patterns, no AI prompts or completions.
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Card, CardTitle } from '../../components/ui/card';
@@ -12,16 +12,29 @@ export const DOWNLOAD_NAME = 'streusel-pattern.js';
 export function PatternPanel({
   code,
   onCodeChange,
+  active = true,
   children,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
+  /**
+   * False while the user is on another page. The panel stays mounted (the player keeps its samples),
+   * but playback stops when the user leaves, so no audio plays without controls on screen.
+   */
+  active?: boolean;
   /** Extra controls above the editor (AI generation, #8). */
   children?: React.ReactNode;
 }) {
   const { frameRef, status, play, stop } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const empty = code.trim().length === 0;
+
+  // Stop only on leaving (active → inactive), not on mount: a page loaded elsewhere has nothing playing.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (wasActive.current && !active) stop();
+    wasActive.current = active;
+  }, [active, stop]);
 
   const copy = async () => {
     try {

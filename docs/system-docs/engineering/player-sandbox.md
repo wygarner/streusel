@@ -14,6 +14,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 | Player CSP | Limits what pattern code can load or send (below). |
 | Lint rule | `no-restricted-imports` bans `@strudel/*`, `superdough` and `@streusel/pattern-gen/headless` everywhere in `apps/web/src` except `src/player/`. The e2e test also checks that the built app bundle has no evaluator in it. |
 | Plain CodeMirror in the app | `@strudel/codemirror` is not used: it bundles the evaluator. The editor is CodeMirror with JavaScript highlighting. |
+| One frame for the app's lifetime | The player lives on the Create page, which stays mounted (hidden) while the user is on Library or Imports, so the frame is never re-created by navigation. Leaving Create sends `stop`. Routes carry no data to the player (#37). |
 
 ## Protocol (`v: 1`)
 
