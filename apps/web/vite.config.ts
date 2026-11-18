@@ -61,8 +61,12 @@ function inlinePlayer(): Plugin {
 
         let out = String(html.source)
           .replace(/<link rel="modulepreload"[^>]*>\s*/g, '')
-          .replace(/<script type="module"[^>]*src="[^"]*"[^>]*><\/script>/, () => '<!--player-script-->');
-        if (!out.includes('<!--player-script-->')) this.error('player.html has no module script to inline');
+          .replace(
+            /<script type="module"[^>]*src="[^"]*"[^>]*><\/script>/,
+            () => '<!--player-script-->',
+          );
+        if (!out.includes('<!--player-script-->'))
+          this.error('player.html has no module script to inline');
         // The script goes at the end of <body>, after the #start button it wires up.
         out = out
           .replace('<!--player-script-->', '')
