@@ -31,25 +31,30 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 
 ## CSPs
 
-Both are defined in `apps/web/src/csp.ts` and injected as `<meta>` tags into the built HTML. They are not injected in `vite dev`, because HMR needs inline scripts; the sandbox attribute still applies there. Caddy adds the directives that only work as a header (`frame-ancestors 'self'; object-src 'none'; base-uri 'none'`) to every page. Header and meta policies intersect, so a header can only narrow a page's policy.
+Both are defined in `apps/web/src/csp.ts` and injected as `<meta>` tags into the built HTML (the player's by the inlining plugin, with the inline script's hash). They are not injected in `vite dev`, because HMR needs inline scripts; the sandbox attribute still applies there. Caddy adds the directives that only work as a header (`frame-ancestors 'self'; object-src 'none'; base-uri 'none'`) to every page. Header and meta policies intersect, so a header can only narrow a page's policy.
 
 **Player** (`player.html`):
 
 ```
-default-src 'none'; script-src 'self' 'unsafe-eval' data:; connect-src https://raw.githubusercontent.com;
+default-src 'none'; script-src 'sha256-<inline player>' 'unsafe-eval' data:; connect-src https://raw.githubusercontent.com;
 media-src https://raw.githubusercontent.com blob: data:; style-src 'unsafe-inline'; img-src data:;
 base-uri 'none'; form-action 'none'
 ```
 
+- `'sha256-…'`: the one inline script (the whole player), by hash. No `'self'`: the player loads no scripts from our server.
 - `'unsafe-eval'`: Strudel evaluates code with `Function`.
 - `data:` in `script-src`: superdough 1.3.0's prebuilt bundle loads its AudioWorklets from a `data:text/javascript` URL, and `audioWorklet.addModule` is governed by `script-src`.
 - Both are acceptable only because the document has no origin and no access to the app. `connect-src` limits pattern code's network reach to the sample host.
 
 **App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self' https://api.anthropic.com` (AI generation with the user's own key, #8); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
 
-## Serving requirement: CORS on `/assets/*`
+## Self-contained player: no requests to our server
 
-A document with an opaque origin fetches its module scripts in CORS mode with `Origin: null`, even from the server that served it. Without `Access-Control-Allow-Origin` on `/assets/*`, the player never loads. Caddy sends `*` on `/assets/*` (they're public static files). `vite dev` and `vite preview` allow origin `null` in `vite.config.ts`.
+`player.html` is built as one file: `pnpm build` runs a second Vite build (`--mode player`, no code splitting) and a small plugin in `vite.config.ts` inlines the whole player bundle into the page. After its own page loads, the player requests nothing from our server, and only reaches `raw.githubusercontent.com` for samples.
+
+This is required, not an optimisation. A document with an opaque origin makes cross-origin requests even to the server that served it (`Origin: null`), and browsers send **no cookies** with them. Behind a cookie-based edge login those requests get the login instead of the file. On the hosted instance, ngrok's Google OAuth redirected them to its sign-in page, and on the free plan its browser-warning page replaced them as well. The player never loaded (#30). The page itself is a frame navigation, which does carry cookies, so it passes the login like any page.
+
+`e2e/sandbox.spec.ts` guards this: it refuses every same-origin request from the player frame except its page, and the player must still become ready. Under `vite dev` the player isn't inlined, and the dev server allows origin `null` instead.
 
 ## Samples
 
