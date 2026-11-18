@@ -19,7 +19,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 
 | Direction | Message | Notes |
 |---|---|---|
-| parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing) |
+| parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing). Never sent automatically: AI output plays only when the user presses Play |
 | parent → player | `{ type: 'stop' }` | |
 | player → parent | `{ type: 'ready' }` | Strudel loaded and sample maps registered. Play is disabled until then |
 | player → parent | `{ type: 'playing', id }` / `{ type: 'stopped' }` | |
@@ -45,13 +45,15 @@ base-uri 'none'; form-action 'none'
 - `data:` in `script-src`: superdough 1.3.0's prebuilt bundle loads its AudioWorklets from a `data:text/javascript` URL, and `audioWorklet.addModule` is governed by `script-src`.
 - Both are acceptable only because the document has no origin and no access to the app. `connect-src` limits pattern code's network reach to the sample host.
 
-**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self'` (#8 adds the AI provider); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
+**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self' https://api.anthropic.com` (AI generation with the user's own key, #8); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
 
 ## Serving requirement: CORS on `/assets/*`
 
 A document with an opaque origin fetches its module scripts in CORS mode with `Origin: null`, even from the server that served it. Without `Access-Control-Allow-Origin` on `/assets/*`, the player never loads. Caddy sends `*` on `/assets/*` (they're public static files). `vite dev` and `vite preview` allow origin `null` in `vite.config.ts`.
 
 ## Samples
+
+The player's function scope is `@strudel/core`, `@strudel/mini`, `@strudel/tonal` (for `scale()`) and `@strudel/webaudio`. The headless evaluator uses the same scope minus audio, so the AI eval accepts what the player can play.
 
 At startup the player registers Strudel's synths, loads `github:tidalcycles/dirt-samples`, then registers the eight drum names pattern-gen emits (`bd sd hh oh cp lt cr rd`) from the Roland TR-909 kit in `felixroos/dough-samples/tidal-drum-machines.json`. Plain dirt-samples has no `oh` or `rd`, and one kit keeps generated drums consistent. Every file comes from `raw.githubusercontent.com`. If the maps can't load, synths still play and drum lines are silent.
 

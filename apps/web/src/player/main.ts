@@ -2,6 +2,7 @@
 // evaluates pattern code it receives through the typed protocol, and plays it. See player-sandbox.md.
 import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
+import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
 import {
@@ -111,7 +112,8 @@ window.addEventListener('message', (event) => {
 });
 
 void (async () => {
-  await core.evalScope(core, mini, webaudio);
+  // Keep this scope in step with the headless evaluator (@streusel/pattern-gen/headless).
+  await core.evalScope(core, mini, tonal, webaudio);
   await loadSounds();
   post({ v: 1, type: 'ready' });
 })().catch((e) => post({ v: 1, type: 'error', code: 'internal', message: message(e) }));

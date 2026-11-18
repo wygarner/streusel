@@ -1,0 +1,10 @@
+{
+  "id": "ambient-pad",
+  "mode": "new",
+  "prompt": "A slow ambient pad in D minor at 70 BPM using a triangle synth.",
+  "constraints": {
+    "bpm": 70,
+    "instruments": ["triangle"]
+  },
+  "reference": "setcps(70/60/4)\n\nstack(\n  note(\"<[d3,f3,a3] [bb2,d3,f3]>\").s(\"triangle\").attack(0.5).release(1).room(0.6),\n)\n"
+}

@@ -24,6 +24,7 @@ jobs:
       ts: ${{ steps.filter.outputs.ts }}
       python: ${{ steps.filter.outputs.python }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      prompts: ${{ steps.filter.outputs.prompts }}
     steps:
       - uses: actions/checkout@v7
       # Only PRs are filtered; every other trigger (schedule, dispatch, release) runs every job.
@@ -49,6 +50,9 @@ jobs:
               - 'packages/shared/schema/**'
               - 'apps/api/src/migrations/**'
               - '.github/workflows/ci.yml'
+            prompts:
+              - 'packages/prompts/**'
+              - 'packages/pattern-gen/**'
             deploy:
               - 'deploy/**'
               - '**/Dockerfile'
@@ -180,6 +184,32 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: pnpm audit --prod --audit-level high
+
+  # Non-blocking AI prompt quality report (architecture.md § AI features). Calls Anthropic with a CI-only
+  # key, so it runs only when prompts change or on manual dispatch, never on releases or the weekly run.
+  prompt-eval:
+    needs: changes
+    if: needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @streusel/prompts... build
+      - name: Skip without a key (forks, or the secret not set yet)
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "ANTHROPIC_API_KEY secret not available; prompt eval skipped." >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the prompt eval (report in the job summary)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: pnpm --filter @streusel/prompts eval
 
   # The packaged stack, as self-hosters and the hosted instance run it: build, start, convert a
   # synthesized fixture end to end, and check the uploads volume boundary.

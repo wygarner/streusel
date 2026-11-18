@@ -1,0 +1,10 @@
+{
+  "id": "house-beat",
+  "mode": "new",
+  "prompt": "A four-on-the-floor house beat at 124 BPM with a kick, claps and hi-hats.",
+  "constraints": {
+    "bpm": 124,
+    "instruments": ["bd", "cp", "hh"]
+  },
+  "reference": "setcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.7),\n)\n"
+}
