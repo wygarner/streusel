@@ -10,7 +10,7 @@ Turn audio into [Strudel](https://strudel.cc) patterns, and write new ones with 
 
 ```sh
 cp .env.example .env            # set POSTGRES_PASSWORD
-docker compose up --build       # web, API, worker, Postgres
+pnpm stack:up                   # web, API, worker, Postgres (or: docker compose up --build)
 open http://127.0.0.1:8080
 ```
 
