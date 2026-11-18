@@ -1,0 +1,62 @@
+{
+  "durationSec": 2,
+  "tempoBpm": 120,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.008,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.254,
+      "hit": "snare",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.503,
+      "hit": "hihat",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.752,
+      "hit": "openhat",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.008,
+      "hit": "clap",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.258,
+      "hit": "tom",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.497,
+      "hit": "crash",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.747,
+      "hit": "ride",
+      "velocity": 0.8
+    }
+  ]
+}

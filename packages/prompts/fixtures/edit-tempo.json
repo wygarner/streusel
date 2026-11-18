@@ -1,0 +1,11 @@
+{
+  "id": "edit-tempo",
+  "mode": "edit",
+  "prompt": "Change the tempo to 140 BPM and keep the bassline.",
+  "currentCode": "setcps(90/60/4)\n\nstack(\n  note(\"<[c2 ~ c2 ~] [g1 ~ g1 ~]>\").s(\"sawtooth\"),\n)\n",
+  "constraints": {
+    "bpm": 140,
+    "instruments": ["sawtooth"]
+  },
+  "reference": "setcps(140/60/4)\n\nstack(\n  note(\"<[c2 ~ c2 ~] [g1 ~ g1 ~]>\").s(\"sawtooth\"),\n)\n"
+}

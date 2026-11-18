@@ -1,0 +1,68 @@
+[project]
+name = "streusel-convert"
+version = "0.0.0"
+description = "Streusel conversion worker: stems -> note events"
+requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-or-later"
+dependencies = [
+  "jsonschema==4.26.0",
+  "psycopg[binary]==3.3.9",
+  "structlog==26.1.0",
+]
+
+[project.optional-dependencies]
+# The ML pipeline. Linux only: PyTorch publishes no Intel-Mac builds, and the worker ships as a
+# Linux image. On macOS, run ML tests inside the image (see tests/README.md).
+ml = [
+  "basic-pitch[onnx]==0.4.0; sys_platform == 'linux'",
+  "demucs==4.1.0; sys_platform == 'linux'",
+  "librosa; sys_platform == 'linux'",
+  # resampy (via basic-pitch) still imports pkg_resources, which newer setuptools no longer ships.
+  "setuptools<81; sys_platform == 'linux'",
+  "soundfile; sys_platform == 'linux'",
+  "torch==2.15.0; sys_platform == 'linux'",
+]
+
+[project.scripts]
+streusel-convert = "streusel_convert.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# basic-pitch 0.4.0 hard-requires TensorFlow <2.15.1, which has no Python 3.12 build. We use its
+# ONNX backend instead, so exclude TensorFlow (and the macOS-only backends) from resolution.
+override-dependencies = [
+  "tensorflow; sys_platform == 'never'",
+  "tensorflow-macos; sys_platform == 'never'",
+  "coremltools; sys_platform == 'never'",
+  # demucs asks for torch<2.3 on Intel macOS, which the resolver applies to the whole lock.
+  # The ML stack is Linux-only here, so pin torch for Linux and drop it elsewhere.
+  "torch==2.15.0; sys_platform == 'linux'",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "db: needs a migrated Postgres at DATABASE_URL",
+  "ml: needs the ML extra (Linux / the worker image)",
+]

@@ -1,0 +1,230 @@
+{
+  "durationSec": 9.6,
+  "tempoBpm": null,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.608,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.195,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.797,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.308,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.892,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.5,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.09,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.408,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.003,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.608,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.19,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.708,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.294,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.909,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.501,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 4.804,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.395,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.994,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 6.594,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.101,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 5.691,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 6.305,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 6.904,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.204,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.8,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.391,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.992,
+      "hit": "kick",
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 7.508,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.093,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 8.704,
+      "hit": "hihat",
+      "velocity": 0.4
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 9.308,
+      "hit": "hihat",
+      "velocity": 0.4
+    }
+  ]
+}

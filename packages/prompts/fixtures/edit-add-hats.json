@@ -1,0 +1,11 @@
+{
+  "id": "edit-add-hats",
+  "mode": "edit",
+  "prompt": "Add a hi-hat line playing eighth notes.",
+  "currentCode": "setcps(110/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n)\n",
+  "constraints": {
+    "bpm": 110,
+    "instruments": ["bd", "sd", "hh"]
+  },
+  "reference": "setcps(110/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  s(\"hh*8\").gain(0.6),\n)\n"
+}

@@ -1,0 +1,102 @@
+{
+  "durationSec": 5.333,
+  "tempoBpm": 90,
+  "notes": [
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0,
+      "endSec": 1.323,
+      "midi": 60,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0,
+      "endSec": 1.323,
+      "midi": 64,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 0.001,
+      "endSec": 1.324,
+      "midi": 67,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 1.333,
+      "endSec": 2.657,
+      "midi": 57,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 1.331,
+      "endSec": 2.655,
+      "midi": 60,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 1.327,
+      "endSec": 2.651,
+      "midi": 64,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.675,
+      "endSec": 3.998,
+      "midi": 53,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.658,
+      "endSec": 3.981,
+      "midi": 57,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 2.664,
+      "endSec": 3.987,
+      "midi": 60,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 3.997,
+      "endSec": 5.32,
+      "midi": 55,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 4.003,
+      "endSec": 5.326,
+      "midi": 59,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "other",
+      "startSec": 4.008,
+      "endSec": 5.331,
+      "midi": 62,
+      "velocity": 0.7
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Reviewed gitleaks false positives (fingerprint: commit:file:rule:line). Only test sentinels belong here;
+# new ones should use an inline `gitleaks:allow` comment instead.
+# apps/web/e2e/sandbox.spec.ts: the isolation test's fake value, not a credential.
+0c870aa6a1937aa54bae63c643998adc0e1653bf:apps/web/e2e/sandbox.spec.ts:generic-api-key:3

@@ -1,0 +1,105 @@
+# The whole Streusel stack: web (Caddy + app), API, conversion worker (CPU), Postgres.
+#
+#   cp .env.example .env          # set POSTGRES_PASSWORD
+#   docker compose up --build     # then open http://127.0.0.1:8080
+#
+# The hosted instance runs the same file with released images: deploy/hosted/deploy.sh <version>.
+# Uploads live on the `uploads` volume, mounted by the API and worker only (architecture.md § No audio
+# retention). Nothing else can see it.
+name: streusel
+
+x-database-url: &database-url postgres://streusel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/streusel
+
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+  args:
+    RELEASE: ${RELEASE:-dev}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: streusel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: streusel
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U streusel']
+      interval: 2s
+      retries: 15
+    restart: unless-stopped
+
+  # Pre-release step: runs migrations, then exits. api and worker start only after it succeeds.
+  migrate:
+    image: ghcr.io/wygarner/streusel-api:${STREUSEL_TAG:-local}
+    build: *api-build
+    command: ['node', 'dist/migrate-cli.js']
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: 'no'
+
+  api:
+    image: ghcr.io/wygarner/streusel-api:${STREUSEL_TAG:-local}
+    build: *api-build
+    environment:
+      DATABASE_URL: *database-url
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CONVERSION_ENABLED: ${CONVERSION_ENABLED:-true}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_AUDIO_SECONDS: ${MAX_AUDIO_SECONDS:-600}
+      ACCEPTED_FORMATS: ${ACCEPTED_FORMATS:-wav,mp3,flac,ogg}
+      RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-10}
+      # Passed through only when set (an empty value would fail validation).
+      OPERATOR_TOKEN:
+    volumes:
+      - uploads:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/wygarner/streusel-worker:${STREUSEL_TAG:-local}
+    build:
+      context: .
+      dockerfile: workers/convert/Dockerfile
+      args:
+        RELEASE: ${RELEASE:-dev}
+    environment:
+      DATABASE_URL: *database-url
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAX_AUDIO_SECONDS: ${MAX_AUDIO_SECONDS:-600}
+      WORKER_DEVICE: ${WORKER_DEVICE:-cpu}
+    volumes:
+      - uploads:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/wygarner/streusel-web:${STREUSEL_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        RELEASE: ${RELEASE:-dev}
+    # Loopback only: the LAN never gets an unauthenticated port. The hosted instance's ngrok agent
+    # connects here.
+    ports:
+      - '127.0.0.1:${STREUSEL_PORT:-8080}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

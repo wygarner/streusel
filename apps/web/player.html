@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Streusel player</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        color: #1c1917;
+        background: transparent;
+      }
+      #start {
+        display: none;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 8px;
+        background: #b45309;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      body.blocked #start {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Shown only when the browser refuses to start audio from the parent's click. -->
+    <button id="start" type="button">Click to start audio</button>
+    <script type="module" src="/src/player/main.ts"></script>
+  </body>
+</html>

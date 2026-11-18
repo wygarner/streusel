@@ -1,0 +1,255 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, production]
+  schedule:
+    - cron: '0 6 * * 1' # weekly: catch new advisories with no code change
+  workflow_dispatch:
+  # release.yml runs the full suite on the tagged commit before publishing images.
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read # paths-filter and gitleaks list the PR's files and commits via the API
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ts: ${{ steps.filter.outputs.ts }}
+      python: ${{ steps.filter.outputs.python }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      prompts: ${{ steps.filter.outputs.prompts }}
+    steps:
+      - uses: actions/checkout@v7
+      # Only PRs are filtered; every other trigger (schedule, dispatch, release) runs every job.
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            ts:
+              - 'apps/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'patches/**'
+              - 'tsconfig.base.json'
+              - 'eslint.config.js'
+              - '.prettierrc.json'
+              - '.nvmrc'
+              - '.github/workflows/ci.yml'
+            python:
+              - 'workers/**'
+              - 'packages/shared/schema/**'
+              - 'apps/api/src/migrations/**'
+              - '.github/workflows/ci.yml'
+            prompts:
+              - 'packages/prompts/**'
+              - 'packages/pattern-gen/**'
+            deploy:
+              - 'deploy/**'
+              - '**/Dockerfile'
+              - 'docker-compose.yml'
+              - '.env.example'
+              - '.dockerignore'
+              - '.github/workflows/ci.yml'
+
+  typescript:
+    needs: changes
+    if: needs.changes.outputs.ts == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streusel
+          POSTGRES_PASSWORD: streusel
+          POSTGRES_DB: streusel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U streusel"
+          --health-interval 2s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://streusel:streusel@localhost:5432/streusel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # The worker validates against this schema: regenerate it and fail on drift from the TS types.
+      - name: Check the worker contract schema is up to date
+        run: |
+          pnpm --filter @streusel/shared schema
+          git diff --exit-code packages/shared/schema
+      # The pre-release migration step, run from the build output as production will run it.
+      - run: pnpm --filter @streusel/api migrate
+      - run: pnpm --filter @streusel/api test:int
+      # The player sandbox boundary needs a real browser (player-sandbox.md). Runs on the build above.
+      - name: Player sandbox isolation (Playwright, Chromium)
+        run: |
+          pnpm --filter @streusel/web exec playwright install --with-deps chromium
+          pnpm --filter @streusel/web exec playwright test
+      # Bootstrap guide §4: start the built output, not just the source, before shipping it.
+      - name: Start built API and check /health
+        env:
+          RELEASE: ${{ github.sha }}
+          PORT: '3000'
+          STORAGE_DIR: ${{ runner.temp }}/streusel-data
+        run: |
+          node apps/api/dist/index.js > api.log 2>&1 &
+          for i in $(seq 1 20); do
+            if body=$(curl -sf localhost:3000/health); then break; fi
+            sleep 0.5
+          done
+          echo "health: ${body:-<no response>}"
+          cat api.log
+          test "$(echo "$body" | jq -r .status)" = ok
+          test "$(echo "$body" | jq -r .release)" = "$RELEASE"
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streusel
+          POSTGRES_PASSWORD: streusel
+          POSTGRES_DB: streusel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U streusel"
+          --health-interval 2s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://streusel:streusel@localhost:5432/streusel
+    steps:
+      - uses: actions/checkout@v7
+      # The worker's db tests run against the schema the API's migrations create.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @streusel/api... build
+      - run: pnpm --filter @streusel/api migrate
+      - uses: astral-sh/setup-uv@v10.3.3 # no moving major tag is published
+      - name: Lint and test the worker (queue, storage, contract; ML runs in worker-image)
+        working-directory: workers/convert
+        run: |
+          uv sync --locked
+          uv run ruff check
+          uv run ruff format --check
+          uv run pytest -q
+
+  # The ML pipeline runs only on Linux in the worker image: build it and run the ML tests inside.
+  worker-image:
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f workers/convert/Dockerfile --target test -t streusel-worker-test .
+      - run: docker run --rm streusel-worker-test pytest -q -m "not db" -p no:cacheprovider
+      - name: Runtime image starts and reports its health
+        run: |
+          docker build -f workers/convert/Dockerfile --build-arg RELEASE=${{ github.sha }} -t streusel-worker .
+          test "$(docker run --rm streusel-worker health | jq -r .release)" = "${{ github.sha }}"
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level high
+
+  # Non-blocking AI prompt quality report (architecture.md § AI features). Calls Anthropic with a CI-only
+  # key, so it runs only when prompts change or on manual dispatch, never on releases or the weekly run.
+  prompt-eval:
+    needs: changes
+    if: needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @streusel/prompts... build
+      - name: Skip without a key (forks, or the secret not set yet)
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "ANTHROPIC_API_KEY secret not available; prompt eval skipped." >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the prompt eval (report in the job summary)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: pnpm --filter @streusel/prompts eval
+
+  # The packaged stack, as self-hosters and the hosted instance run it: build, start, convert a
+  # synthesized fixture end to end, and check the uploads volume boundary.
+  compose-e2e:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      POSTGRES_PASSWORD: ci-throwaway-password
+      RELEASE: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Only the API and worker mount the uploads volume
+        run: |
+          docker compose config --format json | jq -e '
+            [.services | to_entries[] | select(any(.value.volumes[]?; .source == "uploads")) | .key]
+            | sort == ["api", "worker"]'
+      - run: docker compose build
+      - run: docker compose up -d --wait
+      - name: Every component reports this commit
+        run: |
+          test "$(curl -fsS localhost:8080/health | jq -r .release)" = "$RELEASE"
+          test "$(curl -fsS localhost:8080/api/health | jq -r .release)" = "$RELEASE"
+          test "$(docker compose exec -T worker python -m streusel_convert health | jq -r .release)" = "$RELEASE"
+      - run: deploy/smoke.sh http://127.0.0.1:8080
+      - name: Service logs
+        if: always()
+        run: docker compose logs --no-color --tail 200
+      - if: always()
+        run: docker compose down -v
+
+  secret-scan:
+    # Release runs (a tag push) were already scanned on their PR into production.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

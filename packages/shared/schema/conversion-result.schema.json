@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "durationSec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "tempoBpm": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "pitched"
+              },
+              "stem": {
+                "type": "string",
+                "enum": [
+                  "bass",
+                  "vocals",
+                  "other"
+                ]
+              },
+              "startSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "endSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "midi": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 127
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "stem",
+              "startSec",
+              "endSec",
+              "midi",
+              "velocity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "drum"
+              },
+              "stem": {
+                "type": "string",
+                "const": "drums"
+              },
+              "startSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "hit": {
+                "type": "string",
+                "enum": [
+                  "kick",
+                  "snare",
+                  "hihat",
+                  "openhat",
+                  "clap",
+                  "tom",
+                  "crash",
+                  "ride"
+                ]
+              },
+              "velocity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "stem",
+              "startSec",
+              "hit",
+              "velocity"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "durationSec",
+    "tempoBpm",
+    "notes"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+/* Design tokens (shadcn/ui convention). Light by default, dark when the system asks for it. */
+:root {
+  --background: #fafaf9;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --muted: #f5f5f4;
+  --muted-foreground: #57534e;
+  --border: #e7e5e4;
+  --primary: #b45309;
+  --primary-foreground: #ffffff;
+  --destructive: #b91c1c;
+  --destructive-soft: #fef2f2;
+  --ring: #d97706;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0c0a09;
+    --foreground: #f5f5f4;
+    --card: #1c1917;
+    --muted: #292524;
+    --muted-foreground: #a8a29e;
+    --border: #44403c;
+    --primary: #f59e0b;
+    --primary-foreground: #1c1917;
+    --destructive: #f87171;
+    --destructive-soft: #2a1414;
+    --ring: #f59e0b;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-ring: var(--ring);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, sans-serif;
+}
