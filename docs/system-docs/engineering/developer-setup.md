@@ -30,6 +30,15 @@ Services: `web` (Caddy: static app, `/api/*` → API, the only published port, o
 
 ## Develop a package
 
+Web app only (UI, editor, player and AI; conversion needs the API, see below):
+
+```sh
+pnpm install
+pnpm dev:web                                       # builds the web app's workspace deps, then Vite on :5173
+```
+
+Everything:
+
 ```sh
 pnpm install
 pnpm dev:db                                        # Postgres on 127.0.0.1:54320

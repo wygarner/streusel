@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "test:e2e": "pnpm --filter @streusel/web test:e2e",
     "dev:db": "docker compose -f deploy/compose.dev.yml up -d",
+    "dev:web": "pnpm --filter \"@streusel/web^...\" build && pnpm --filter @streusel/web dev",
     "migrate": "pnpm --filter @streusel/api migrate",
     "schema": "pnpm --filter @streusel/shared schema",
     "prompts:eval": "pnpm --filter @streusel/prompts... build && pnpm --filter @streusel/prompts eval",
