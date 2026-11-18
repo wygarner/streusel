@@ -14,4 +14,23 @@ export default defineConfig([
     files: ['apps/web/**'],
     languageOptions: { globals: { ...globals.browser } },
   },
+  {
+    // The app must never be able to evaluate pattern code: only the sandboxed player may load Strudel
+    // (architecture.md § Running untrusted code, player-sandbox.md).
+    files: ['apps/web/src/**'],
+    ignores: ['apps/web/src/player/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@strudel/*', 'superdough', '@streusel/pattern-gen/headless'],
+              message: 'Pattern code runs only in the sandboxed player (src/player).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

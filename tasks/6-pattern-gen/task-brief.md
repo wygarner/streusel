@@ -2,7 +2,7 @@
 title: Pattern generation from conversion results
 type: new-feature
 issue: 6
-status: awaiting-plan-approval
+status: done
 ---
 
 # Task brief: Pattern generation from conversion results
@@ -141,5 +141,5 @@ None. This is a pure library with no logger. Errors are thrown as typed errors (
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Task brief (this doc) | `docs/6-pattern-gen-task-brief` | `develop` | Open, awaiting approval |
-| Implementation | `new-feature/6-pattern-gen` (re-cut from `develop`: the product-brief branch of the same name is already merged) | `develop`, `Closes #6` | Not started |
+| Task brief (this doc) | `docs/6-pattern-gen-task-brief` | `develop` | Merged (#16) |
+| Implementation | `new-feature/6-pattern-gen` (re-cut from `develop`: the product-brief branch of the same name is already merged) | `develop`, `Closes #6` | Merged (#20) |

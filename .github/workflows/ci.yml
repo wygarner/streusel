@@ -96,6 +96,11 @@ jobs:
       # The pre-release migration step, run from the build output as production will run it.
       - run: pnpm --filter @streusel/api migrate
       - run: pnpm --filter @streusel/api test:int
+      # The player sandbox boundary needs a real browser (player-sandbox.md). Runs on the build above.
+      - name: Player sandbox isolation (Playwright, Chromium)
+        run: |
+          pnpm --filter @streusel/web exec playwright install --with-deps chromium
+          pnpm --filter @streusel/web exec playwright test
       # Bootstrap guide §4: start the built output, not just the source, before shipping it.
       - name: Start built API and check /health
         env:

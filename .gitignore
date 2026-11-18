@@ -18,3 +18,7 @@ data/
 
 # Hosted deploy state (deploy.sh)
 deploy/hosted/.deployed*
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/

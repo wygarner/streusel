@@ -2,7 +2,7 @@
 title: AI-assisted track creation with a user-provided key
 type: new-feature
 issue: 8
-status: awaiting-plan-approval
+status: approved
 ---
 
 # Task brief: AI-assisted track creation with a user-provided key
@@ -101,5 +101,5 @@ No server logging (there is no server path). The browser logs at most the failur
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Task brief (this doc) | `docs/8-ai-assisted-track-creation-task-brief` | `develop` | Open, awaiting approval |
+| Task brief (this doc) | `docs/8-ai-assisted-track-creation-task-brief` | `develop` | Merged (#18) |
 | Implementation | `new-feature/8-ai-assisted-track-creation` (re-cut from `develop` after #6 and #7 merge; the product-brief branch of this name is already merged) | `develop`, `Closes #8` | Not started |
