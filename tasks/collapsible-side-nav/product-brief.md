@@ -1,7 +1,7 @@
 ---
 title: Collapsible side navigation (Library, Imports, Create)
 type: new-feature
-issue: null
+issue: 37
 status: ready-for-engineering-planning
 ---
 
@@ -41,7 +41,7 @@ See [the feature doc § Acceptance criteria](../../docs/product-docs/features/si
 ## Links and constraints
 
 - Durable product doc: [Side navigation](../../docs/product-docs/features/side-navigation/README.md)
-- Issue: none yet
+- Issue: [#37](https://github.com/wygarner/streusel/issues/37)
 - [Architecture](../../docs/system-docs/engineering/architecture.md): saved patterns are out of scope for v1; audio retention and sandbox rules
 - [Stack](../../docs/system-docs/engineering/stack.md): React + Vite SPA, shadcn/ui
 - [Player sandbox](../../docs/system-docs/engineering/player-sandbox.md)
@@ -52,6 +52,7 @@ See [the feature doc § Acceptance criteria](../../docs/product-docs/features/si
 **Decisions made (product owner):**
 - Scope is the navigation plus empty Library and Imports pages. Track saving is a separate future feature.
 - "Imports" means Audio-to-Strudel conversions. "Library" means tracks created by hand or with AI.
+- An unknown URL redirects to Create. There is no "not found" page.
 
 **Assumptions:**
 - The app opens on Create.

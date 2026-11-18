@@ -1,7 +1,7 @@
 ---
 title: Collapsible side navigation (Library, Imports, Create)
 type: new-feature
-issue: null
+issue: 37
 status: planned-awaiting-approval
 ---
 
@@ -11,7 +11,7 @@ status: planned-awaiting-approval
 
 - Product brief: [product-brief.md](product-brief.md)
 - Durable product doc: [Side navigation](../../docs/product-docs/features/side-navigation/README.md)
-- Issue: **none yet.** Open a `new-feature` issue before implementation starts, so the branch can carry its number and the implementation PR can say `Closes #N`. The `issue:` field here and in the product brief is updated when that happens.
+- Issue: [#37](https://github.com/wygarner/streusel/issues/37) (`new-feature`)
 - Contracts: [architecture.md](../../docs/system-docs/engineering/architecture.md) (§ Running untrusted code, § No audio retention, § Out of scope), [player-sandbox.md](../../docs/system-docs/engineering/player-sandbox.md), [configuration-and-secrets.md § Browser storage](../../docs/system-docs/security/configuration-and-secrets.md), [stack.md](../../docs/system-docs/engineering/stack.md) (React + Vite SPA, shadcn/ui), `deploy/Caddyfile`
 
 ## Summary
@@ -28,7 +28,7 @@ There is no work in shared contracts (`packages/shared`), the API (`apps/api`), 
 
 - `apps/web/src/lib/router.ts`: a minimal in-repo router for three static paths, built on `history.pushState`/`replaceState` and `popstate` and exposed as a `useRoute()` hook plus a `navigate(path)` function. **Recommendation: no router dependency.** There are no params, loaders or nesting, and one fewer dependency reaches the parent bundle that sits beside the AI key. Using `react-router` instead is acceptable if the implementer has a reason. Record the choice in the PR.
   - Route table: `/library`, `/imports`, `/create`. `/` renders Create and keeps the URL `/`.
-  - **Engineering default (flagged):** any unknown path `replaceState`s to `/create`. The product doc does not cover unknown paths. If product wants a "not found" page instead, route that to `/product`. It does not block this work.
+  - Any unknown path `replaceState`s to `/create`. This is a product decision recorded 2026-11-18; there is no "not found" page.
 - `STORAGE_KEYS.navCollapsed = 'streusel.navCollapsed'` in `apps/web/src/lib/storage.ts`, with values `'1'` and `'0'`, read and written only through the existing `readStored` and `writeStored`, which never throw. When storage is unavailable, the preference lasts for the page only (the fallback the product brief allows).
 
 ### 2. App shell and side nav (desktop)
@@ -141,13 +141,9 @@ This is client only, with no server logging or alerting changes. The only new fa
 - The narrow-screen drawer is built on the existing Radix dialog.
 - `lucide-react` for icons.
 
-## Flagged for `/product` (non-blocking)
-
-- Unknown paths redirect to Create. Product decides if a "not found" page is wanted instead.
-
 ## Branches and PRs
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
 | Product brief, feature doc and this task brief | `docs/collapsible-side-nav-product-brief` | `develop` (no `Closes`) | Open: [#36](https://github.com/wygarner/streusel/pull/36), awaiting human approval |
-| Implementation (one PR, five commits) | `new-feature/<N>-collapsible-side-nav`, cut from `develop` **after #36 merges** (`<N>` = the new issue number) | `develop`, `Closes #<N>` | Not started |
+| Implementation (one PR, five commits) | `new-feature/37-collapsible-side-nav`, cut from `develop` **after #36 merges** | `develop`, `Closes #37` | Not started |

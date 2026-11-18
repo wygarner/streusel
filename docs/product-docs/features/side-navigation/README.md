@@ -1,6 +1,6 @@
 # Side navigation: Library, Imports, Create
 
-**Issue:** none yet
+**Issue:** [#37](https://github.com/wygarner/streusel/issues/37)  
 **Status:** Specified. Ready for engineering planning ([product brief](../../../../tasks/collapsible-side-nav/product-brief.md))
 
 ## User problem and outcome
@@ -29,7 +29,7 @@ The target user is the single user of the hosted instance, plus the users a self
 - The collapsed or expanded choice is remembered in this browser across reloads. *(Assumption: see Decisions.)*
 - On narrow screens (phone width), the navigation starts collapsed or hidden behind a menu control, so the page never scrolls sideways and content is never covered without a way to dismiss it.
 - Everything in the navigation can be reached and operated with the keyboard alone.
-- Each page has its own address. Reloading keeps the user on the same page, and the browser's Back and Forward buttons move between pages. Opening the app with no page in the address lands on **Create**.
+- Each page has its own address. Reloading keeps the user on the same page, and the browser's Back and Forward buttons move between pages. Opening the app with no page in the address lands on **Create**. An address that matches no page also redirects to **Create**.
 - The AGPL source link stays visible on every page.
 - When the operator token is enabled, the token prompt still appears on whichever page triggers it.
 
@@ -83,6 +83,7 @@ The target user is the single user of the hosted instance, plus the users a self
 
 - **Decision (product owner, 2026-11-18):** This feature delivers the navigation and the three pages only. Library and Imports are empty states. Saving tracks is deferred to a separate feature.
 - **Decision (product owner, 2026-11-18):** "Imports" means tracks produced by the Audio-to-Strudel conversion. "Library" means tracks created by hand or with AI.
+- **Decision (product owner, 2026-11-18):** An unknown address redirects to Create. There is no "not found" page.
 - **Assumption:** The app opens on Create, since Library and Imports have no content yet. Revisit this once saving exists.
 - **Assumption:** Audio conversion starts from Create, not from Imports.
 - **Assumption:** The collapsed or expanded preference is remembered in this browser. If engineering prefers not to add a storage key, a preference that lasts only for the session is acceptable.
