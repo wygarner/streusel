@@ -1,7 +1,7 @@
 # AI-assisted track creation with a user-provided key
 
 **Issue:** [#8](https://github.com/wygarner/streusel/issues/8)  
-**Status:** Ready for engineering planning
+**Status:** Implemented (PR for #8). Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
 
 ## User problem and outcome
 

@@ -1,0 +1,10 @@
+{
+  "id": "breakbeat",
+  "mode": "new",
+  "prompt": "A fast breakbeat at 170 BPM with kick and snare.",
+  "constraints": {
+    "bpm": 170,
+    "instruments": ["bd", "sd"]
+  },
+  "reference": "setcps(170/60/4)\n\nstack(\n  s(\"bd ~ ~ bd ~ ~ bd ~\"),\n  s(\"~ ~ sd ~ ~ sd ~ ~\"),\n)\n"
+}

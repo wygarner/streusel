@@ -13,7 +13,7 @@ Product behaviour: [docs/product-docs/features/pattern-gen](../../docs/product-d
 
 ### Headless trust boundary
 
-`evaluateHeadless` runs arbitrary JavaScript in the current realm and registers Strudel's functions on `globalThis`. It must never be imported into the web app's parent bundle: in the browser, patterns run only inside the opaque-origin player (architecture.md § Running untrusted code). It never creates an `AudioContext`. `setcps`/`setcpm` are stubbed to record the tempo. Calls are serialized.
+`evaluateHeadless` registers the same function scope as the browser player (`@strudel/core`, `@strudel/mini`, `@strudel/tonal`), without audio. It runs arbitrary JavaScript in the current realm and registers Strudel's functions on `globalThis`. It must never be imported into the web app's parent bundle: in the browser, patterns run only inside the opaque-origin player (architecture.md § Running untrusted code). It never creates an `AudioContext`. `setcps`/`setcpm` are stubbed to record the tempo. Calls are serialized.
 
 ## Output
 

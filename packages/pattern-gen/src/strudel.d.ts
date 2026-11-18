@@ -25,6 +25,11 @@ declare module '@strudel/mini' {
   export = mini;
 }
 
+declare module '@strudel/tonal' {
+  const tonal: Record<string, unknown>;
+  export = tonal;
+}
+
 declare module '@strudel/transpiler' {
   export function transpiler(code: string, options?: unknown): { output: string };
 }

@@ -9,6 +9,7 @@
  */
 import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
+import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
 
 export interface HeadlessEvent {
@@ -33,7 +34,8 @@ let scope: Promise<unknown> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 function ensureScope(): Promise<unknown> {
-  scope ??= core.evalScope(core, mini, {
+  // Same function scope as the browser player (core, mini, tonal), minus audio output.
+  scope ??= core.evalScope(core, mini, tonal, {
     // Record the tempo instead of driving a scheduler.
     setcps: (cps: number) => {
       capturedCps = Number(cps);
