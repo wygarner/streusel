@@ -1,0 +1,42 @@
+# Web entry point: static app + /api/* → API, one origin (one ngrok endpoint on the hosted instance).
+{
+	admin off
+	auto_https off
+	servers {
+		# The ngrok agent (hosted) or another reverse proxy sits in front: pass its X-Forwarded-For on,
+		# so the API's per-IP rate limit sees the real client.
+		trusted_proxies static private_ranges
+	}
+}
+
+# No `log` directive: access logging stays off (headers can carry x-operator-token).
+:80 {
+	# Upload size is enforced by the API alone (MAX_UPLOAD_MB → 413 too_large, a JSON body the app
+	# understands). A second limit here would answer with a non-JSON 413 and drift from the setting.
+
+	handle /health {
+		header Content-Type application/json
+		respond `{"status":"ok","service":"web","release":"{$RELEASE}"}` 200
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			# Header-only directives. The page CSPs live in the HTML (apps/web, issue #7): this one
+			# combines with them and only narrows.
+			Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+		}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html path / /index.html /player.html
+		header @html Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

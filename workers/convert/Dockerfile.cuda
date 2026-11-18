@@ -1,0 +1,4 @@
+# CUDA worker image: not built yet (issue #9 leaves it for later). release.yml does not build this file.
+# Use workers/convert/Dockerfile (CPU, WORKER_DEVICE=cpu) until a GPU host needs it.
+FROM alpine:3.22
+RUN echo "streusel worker-cuda is not implemented yet; build workers/convert/Dockerfile instead." >&2 && exit 1

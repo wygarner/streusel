@@ -15,3 +15,6 @@ deploy/hosted/ngrok-policy.yml
 
 # Local upload storage (STORAGE_DIR)
 data/
+
+# Hosted deploy state (deploy.sh)
+deploy/hosted/.deployed*
