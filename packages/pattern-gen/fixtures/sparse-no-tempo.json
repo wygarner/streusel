@@ -1,0 +1,29 @@
+{
+  "durationSec": 5,
+  "tempoBpm": null,
+  "notes": [
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 0.31,
+      "endSec": 1.2,
+      "midi": 64,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 1.9,
+      "endSec": 2.4,
+      "midi": 67,
+      "velocity": 0.6
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.3,
+      "hit": "crash",
+      "velocity": 0.9
+    }
+  ]
+}

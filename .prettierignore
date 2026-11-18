@@ -4,3 +4,4 @@ pnpm-lock.yaml
 workers
 *.md
 packages/shared/schema
+**/__snapshots__/

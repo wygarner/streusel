@@ -54,7 +54,7 @@ browser ◀──poll── API ◀───────────────
    └─ note events → Strudel code (shared TS package, runs in the browser and in CI)
 ```
 
-The worker returns **note events, not code**. Generating Strudel code from note events is plain TypeScript (`packages/pattern-gen`). That keeps it unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Drums map to `s("bd sd …")` patterns. Pitched stems map to `note(…)` patterns.
+The worker returns **note events, not code**. Generating Strudel code from note events is plain TypeScript (`packages/pattern-gen`). That keeps it unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Drums map to `s("bd sd …")` patterns. Pitched stems map to `note(…)` patterns. Output format, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
 
 ## Out of scope for v1
 
