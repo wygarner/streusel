@@ -53,7 +53,7 @@ The target user is the single user of the hosted instance, plus the users a self
 
 ## Non-goals
 
-- Saving, listing, renaming or deleting tracks, whether on the server or in the browser. This will be a separate feature, and it will need a privacy and architecture decision.
+- Saving, listing, renaming or deleting tracks, whether on the server or in the browser. This will be a separate feature, and it will need a privacy and architecture decision. Now specified in [Saved tracks](../saved-tracks/README.md).
 - New API endpoints, database changes, or changes to the conversion job API, worker or retention policy.
 - Importing Strudel code from files, or any new import source.
 - Search, filtering, settings pages, account or profile menus, or more navigation destinations.
