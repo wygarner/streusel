@@ -8,7 +8,7 @@
 
 Streusel is designed to run locally. Today a track disappears when the page reloads unless the user copies it or downloads it by hand. Library and Imports exist in the navigation but have nothing in them.
 
-With this feature, the user can save the track in Create as a `.js` file on the machine that runs Streusel. Hand-written and AI-written tracks go to **Library**. Tracks from an audio conversion go to **Imports**. The user can then find a saved track, open it in Create, keep editing it, rename it or delete it. Because the tracks are plain files in the Streusel project, the user can also see them, back them up or put them under version control without Streusel.
+With this feature, the user can save the track in Create as a `.js` file on the machine that runs Streusel. Hand-written and AI-written tracks go to **Library**. Audio conversion moves from Create to **Imports**, and every finished conversion is saved there automatically. The user can then find a saved track, open it in Create, keep editing it, rename it or delete it. Because the tracks are plain files in the Streusel project, the user can also see them, back them up or put them under version control without Streusel.
 
 ## Target user
 
@@ -16,15 +16,24 @@ The person running Streusel on their own machine: the single user of the hosted 
 
 ## Product behavior
 
+### Converting audio on Imports
+
+- The audio-to-Strudel flow moves from Create to the **Imports** page, unchanged: the same file picker, limits, stage-aware progress and errors. Create no longer offers audio conversion.
+- When a conversion succeeds, Streusel **saves the result to Imports automatically** as a new track. It appears at the top of the Imports list and is marked as new. It does not open in Create or play by itself.
+  - Its name is generated, for example `Import 2026-11-18 14:32`. It must **never** come from the uploaded audio's filename. The user can rename it afterwards.
+  - An auto-saved track never fails because of a name clash and never overwrites another track. If the generated name is taken, Streusel makes it unique.
+- If the conversion succeeds but saving fails, Imports says so clearly and still lets the user get the code, by opening it in Create or downloading it. The result is never silently lost.
+- A failed conversion saves nothing.
+- A running conversion keeps going while the user moves to other pages, as it does today (#37). It is saved when it finishes, even if the user is on another page then.
+- *(Assumption)* The conversion is saved only if the app is still open when it finishes, matching today's behavior where a reload loses a running conversion. If engineering can make the save survive a closed tab without breaking the privacy rules, that is welcome but not required.
+- The upload itself is unchanged. The audio is deleted once the conversion finishes, and Imports shows no upload history, filenames or job list. The list shows only saved tracks.
+
 ### Saving from Create
 
 - Create has a **Save** action next to the existing Copy and Download actions.
-- The first time a track is saved, the user gives it a name. Streusel suggests one, and the user can change it before confirming.
-  - The suggested name must **never** come from the uploaded audio's filename. Example: `Import 2026-11-18 14:32`, or `Track 2026-11-18 14:32`.
-- Where a saved track goes:
-  - **Imports**, when the current code came from an audio conversion in this session.
-  - **Library**, for everything else: hand-written, pasted or AI-written code.
-  - *(Assumption)* A track keeps its section after the user edits it. A converted track that has been reworked by hand stays in Imports. Changing a track's section is not part of v1.
+- The first time a track is saved, the user gives it a name. Streusel suggests one, such as `Track 2026-11-18 14:32`, and the user can change it before confirming.
+- A new track saved from Create always goes to **Library**: hand-written, pasted or AI-written code.
+- *(Assumption)* A track keeps its section. An import that is opened in Create, reworked and saved again overwrites its file and stays in Imports. Changing a track's section is not part of v1.
 - Once saved or opened, the track is the **current track**. Create shows its name and whether it has unsaved changes.
 - Saving the current track again **overwrites its file** with the editor's contents, without asking.
 - To start from a blank editor, the user chooses **New**. If the current track has unsaved changes, Streusel asks before discarding them. *(Assumption: see Decisions.)*
@@ -34,8 +43,8 @@ The person running Streusel on their own machine: the single user of the hosted 
 
 ### Library and Imports pages
 
-- Each page lists the saved tracks in its section, showing the name and the time it was last saved, with the most recently saved first.
-- When a section is empty, the page keeps an empty state, now worded as "nothing saved yet" with a way to Create. It no longer says that Streusel does not save tracks.
+- Each page lists the saved tracks in its section, showing the name and the time it was last saved, with the most recently saved first. On Imports, the conversion controls sit above the list.
+- When a section is empty, the page says "nothing saved yet". Library offers a way to Create. Imports points to its own conversion controls. Neither page says that Streusel does not save tracks.
 - For each track, the user can:
   - **Open:** loads the code into Create's editor and makes it the current track. It does **not** play automatically, and the user presses Play as they do today. If Create has unsaved changes, Streusel asks first.
   - **Rename:** the same naming rules apply as when saving. If the track is open in Create, the new name shows there.
@@ -52,7 +61,8 @@ The person running Streusel on their own machine: the single user of the hosted 
 ## Non-goals
 
 - Picking or uploading existing `.js` files from the user's computer, or importing files dropped into the folders by hand. This was not chosen for v1.
-- Auto-saving conversions, autosave while typing, version history or undo for deletes.
+- Autosave while typing in Create, version history or undo for deletes. (Finished conversions *are* saved automatically; see above.)
+- Changes to how conversion itself works: limits, formats, models, the job API's retention or the worker.
 - Moving a track between Library and Imports, folders inside a section, tags, search or sorting options.
 - Sharing, public links, sync between machines, or accounts and per-user libraries.
 - Storing anything about the source audio: no audio, original filename, artist or track title from the upload.
@@ -61,22 +71,24 @@ The person running Streusel on their own machine: the single user of the hosted 
 
 ## Acceptance criteria
 
-1. From Create, the user can save the current code with a name. Converted code goes to Imports and everything else goes to Library. The name suggested for a conversion never contains the uploaded file's name.
-2. After saving, a `.js` file with exactly the editor's code exists in that section's folder on the machine running Streusel, and the track appears at the top of the matching page.
-3. Saving an opened or already-saved track again overwrites that file. No duplicate is created.
-4. A duplicate name in the same section is rejected with a clear message, and no existing track is overwritten.
-5. Opening a track loads its code into Create without playing it. Unsaved changes in Create are never discarded without confirmation.
-6. Rename changes the name shown and the file on disk. Delete asks for confirmation, then removes the file and the list entry.
-7. Saved tracks are still there after a reload, in another browser on the same instance, and after the stack is restarted or upgraded.
-8. A failed save, rename or delete shows an error and loses no editor content.
-9. Library and Imports never run pattern code. The player-sandbox isolation test still passes, and opened tracks run only in the opaque-origin player.
-10. Track names, track code and file paths never appear in logs, metrics or error reports. Logs record only the action and its outcome.
-11. When the operator token is enabled, the track actions require it, as every other API action does.
-12. Empty sections show the updated empty state. The pages work with the keyboard alone and at phone width.
+1. Audio conversion is started from Imports, with the same states, limits and errors as before. Create no longer has conversion controls.
+2. A successful conversion is saved automatically as a new Imports track with a generated name that never contains the uploaded file's name. It never overwrites another track, and it is not opened or played automatically.
+3. A conversion that finishes while the user is on another page is still saved. If saving fails, the user is told and can still open or download the code.
+4. From Create, the user can save new code with a name, and it goes to Library. After any save, a `.js` file with exactly the editor's code exists in that section's folder on the machine running Streusel, and the track appears at the top of the matching page.
+5. Saving an opened or already-saved track again overwrites that file. No duplicate is created.
+6. A duplicate name entered by the user in the same section is rejected with a clear message, and no existing track is overwritten.
+7. Opening a track loads its code into Create without playing it. Unsaved changes in Create are never discarded without confirmation.
+8. Rename changes the name shown and the file on disk. Delete asks for confirmation, then removes the file and the list entry.
+9. Saved tracks are still there after a reload, in another browser on the same instance, and after the stack is restarted or upgraded.
+10. A failed save, rename or delete shows an error and loses no editor content.
+11. Library and Imports never run pattern code. The player-sandbox isolation test still passes, and opened tracks run only in the opaque-origin player.
+12. Track names, track code and file paths never appear in logs, metrics or error reports. Logs record only the action and its outcome. Imports shows no upload filenames or job history.
+13. When the operator token is enabled, the track actions require it, as every other API action does.
+14. Empty sections show the updated empty states. The pages work with the keyboard alone and at phone width.
 
 ## Privacy and security
 
-- **Audio stays temporary.** This feature saves only Strudel code. It must not keep audio, upload filenames or any other details of the source file. Default names must not come from the upload.
+- **Audio stays temporary.** This feature saves only Strudel code. It must not keep audio, upload filenames or any other details of the source file. Generated names must not come from the upload. Auto-saving the *code* does not change the deletion and sweep guarantees for the *audio*.
 - **The AI key stays in the browser.** Saving and opening must not read, store or send the Anthropic key or the operator token. Saved files contain only the code the user can see in the editor.
 - **Untrusted code stays sandboxed.** Saved files are untrusted code, whether they came from the user, the AI or a conversion, and could have been edited on disk outside Streusel. They must only ever be evaluated in the player sandbox. The app must never evaluate them, and listing tracks must not evaluate them either.
 - **New stored data.** This reverses the v1 rule "no saved patterns on the server" ([architecture.md § Out of scope](../../../system-docs/engineering/architecture.md#out-of-scope-for-v1)), but only for tracks the user explicitly saves on their own instance. Track names may contain artist or song names, so they are treated like filenames: never logged.
@@ -87,20 +99,24 @@ The person running Streusel on their own machine: the single user of the hosted 
 ## Decisions and assumptions
 
 - **Decision (product owner, 2026-11-18):** Tracks are saved as plain `.js` files in folders inside the Streusel project on the machine running Streusel, not in browser storage.
-- **Decision (product owner, 2026-11-18):** Tracks are saved only by an explicit Save in Create. There is no auto-save of conversions and no import of existing files in v1.
+- **Decision (product owner, 2026-11-18):** Audio conversion moves from Create to Imports. This answers #37's open question.
+- **Decision (product owner, 2026-11-18):** Every successful conversion is saved to Imports automatically. This replaces the earlier decision that conversions would be saved only by an explicit Save. Tracks written in Create are still saved only when the user clicks Save, and existing files can't be imported in v1.
 - **Decision (product owner, 2026-11-18):** v1 actions are Open in Create, overwrite on Save, Rename and Delete.
 - **Decision (carried from #37):** Imports means tracks from Audio to Strudel. Library means tracks written by hand or with AI.
 - **Assumption:** A track's section is set when it is first saved and does not change after edits.
+- **Assumption:** A finished conversion stays on Imports. It is not opened in Create or played automatically.
+- **Assumption:** A conversion is saved only if the app is open when it finishes.
 - **Assumption:** Streusel tracks only one current track in Create. Duplicating a track ("Save as") is not part of v1, and New starts a blank, unsaved track.
 - **Assumption:** The track folders are excluded from git by default.
 - **Assumption:** Duplicate names are rejected, not renamed automatically.
-- **For engineering to decide:** where the folders live and how they reach the containers (bind mount or volume) for both `pnpm dev` and the compose stack; the API shape and changes to the shared contracts; how track names map to filenames and how path traversal is prevented; how the files are written so a crash never leaves a half-written track; any limits on file size and track count; how tracks are identified; how the hosted backup covers the folders; and the updates to architecture.md, stack.md and configuration-and-secrets.md that record the change.
+- **For engineering to decide:** where the auto-save happens (in the browser after code generation, or elsewhere) and how a crash between "conversion done" and "track saved" is handled; how a unique generated name is chosen; how conversion state moves to the Imports page; where the folders live and how they reach the containers (bind mount or volume) for both `pnpm dev` and the compose stack; the API shape and changes to the shared contracts; how track names map to filenames and how path traversal is prevented; how the files are written so a crash never leaves a half-written track; any limits on file size and track count; how tracks are identified; how the hosted backup covers the folders; and the updates to architecture.md, stack.md and configuration-and-secrets.md that record the change.
 
 ## Open product questions
 
 - Should a reworked import be movable to Library, or should there be a "Save as" that saves it to Library as a copy?
 - Should users eventually be able to add existing `.js` files, or have files dropped into the folders show up automatically?
 - Should the app open on Library instead of Create now that saved tracks exist? (Carried from #37.)
+- Should Imports later get a bulk delete, or let the user turn auto-save off, if auto-saved conversions pile up?
 
 ## Risks
 
@@ -108,6 +124,7 @@ The person running Streusel on their own machine: the single user of the hosted 
 - **Paths:** track names become file paths on the host. A path-handling mistake could write outside the track folders.
 - **Leaking names:** track names may identify copyrighted songs. Logging them, or committing the folders by accident, breaks the privacy promises.
 - **Doc drift:** architecture.md says saved patterns are out of scope for v1. If that isn't updated, the docs contradict the product.
+- **Clutter:** auto-saving every conversion, including test runs and poor results, can fill Imports quickly. Rename and Delete are the only tools for cleaning it up in v1.
 - **Hosted instance:** containers run as uid 10001. If the files on the host have the wrong owner or permissions, saving can fail or the user may not be able to read the files.
 
 ## Related constraints

@@ -85,7 +85,7 @@ The target user is the single user of the hosted instance, plus the users a self
 - **Decision (product owner, 2026-11-18):** "Imports" means tracks produced by the Audio-to-Strudel conversion. "Library" means tracks created by hand or with AI.
 - **Decision (product owner, 2026-11-18):** An unknown address redirects to Create. There is no "not found" page.
 - **Assumption:** The app opens on Create, since Library and Imports have no content yet. Revisit this once saving exists.
-- **Assumption:** Audio conversion starts from Create, not from Imports.
+- **Assumption:** Audio conversion starts from Create, not from Imports. *Superseded by [Saved tracks](../saved-tracks/README.md): conversion moves to Imports.*
 - **Assumption:** The collapsed or expanded preference is remembered in this browser. If engineering prefers not to add a storage key, a preference that lasts only for the session is acceptable.
 - **Assumption:** Playback may stop when the user leaves Create. Editor code and a running conversion must survive the page change.
 - **Engineering decision:** The choice of routing approach, how the URL scheme is structured, how state is kept across pages, the responsive pattern for narrow screens, the icons, and how the navigation is built with the existing shadcn/ui components.
