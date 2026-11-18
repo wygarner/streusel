@@ -1,9 +1,13 @@
-import { useState } from 'react';
-import { AiPanel } from './features/ai/AiPanel';
+import { useEffect, useRef, useState } from 'react';
 import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
-import { ConvertPanel } from './features/convert/ConvertPanel';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
-import { PatternPanel } from './features/editor/PatternPanel';
+import { PAGE_LABELS } from './features/nav/items';
+import { MobileNav } from './features/nav/MobileNav';
+import { SideNav } from './features/nav/SideNav';
+import { redirect, ROUTE_PATHS, useRoute } from './lib/router';
+import { CreatePage } from './pages/CreatePage';
+import { ImportsPage } from './pages/ImportsPage';
+import { LibraryPage } from './pages/LibraryPage';
 
 export const STARTER_CODE = `setcps(120/60/4)
 
@@ -20,35 +24,54 @@ export interface AppProps {
   timings?: ConversionTimings;
 }
 
+/**
+ * The app shell: side nav and three pages (product doc: side-navigation). Editor text and the
+ * conversion live here, above the pages, so moving between pages keeps them.
+ */
 export function App({ sourceUrl, timings }: AppProps) {
   const [code, setCode] = useState(STARTER_CODE);
   const { ask, dialog } = useOperatorTokenPrompt();
   const conversion = useConversion({ ask, onSource: setCode, timings });
+  const { route, known } = useRoute();
+
+  // An address that is no page goes to Create (product decision: no "not found" page).
+  useEffect(() => {
+    if (!known) redirect(ROUTE_PATHS.create);
+  }, [known]);
+
+  // Title per page. After an in-app navigation (not the first load), focus the page's heading.
+  const firstRoute = useRef(true);
+  useEffect(() => {
+    document.title = `${PAGE_LABELS[route]} · Streusel`;
+    if (firstRoute.current) {
+      firstRoute.current = false;
+      return;
+    }
+    document.querySelector<HTMLElement>(`[data-page-heading="${route}"]`)?.focus();
+  }, [route]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Streusel</h1>
-        <p className="text-muted-foreground">
-          Turn audio into Strudel patterns, and write new ones with AI.
-        </p>
-      </header>
-      <main className="space-y-6">
-        <ConvertPanel
-          state={conversion.state}
-          onStart={(file) => void conversion.start(file)}
-          onReset={conversion.reset}
-        />
-        <PatternPanel code={code} onCodeChange={setCode}>
-          <AiPanel code={code} onCode={setCode} />
-        </PatternPanel>
-      </main>
-      <footer className="text-sm text-muted-foreground">
-        {/* AGPL-3.0 §13: offer the source to everyone who uses the app over a network. */}
-        <a className="underline" href={sourceUrl}>
-          Source code (AGPL-3.0)
-        </a>
-      </footer>
+    <div className="flex min-h-screen">
+      <SideNav route={route} className="hidden md:flex" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MobileNav route={route} className="md:hidden" />
+        <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
+          <CreatePage
+            active={route === 'create'}
+            code={code}
+            onCodeChange={setCode}
+            conversion={conversion}
+          />
+          {route === 'library' && <LibraryPage />}
+          {route === 'imports' && <ImportsPage />}
+        </main>
+        <footer className="mx-auto w-full max-w-4xl px-4 pb-8 text-sm text-muted-foreground">
+          {/* AGPL-3.0 §13: offer the source to everyone who uses the app over a network. */}
+          <a className="underline" href={sourceUrl}>
+            Source code (AGPL-3.0)
+          </a>
+        </footer>
+      </div>
       {dialog}
     </div>
   );

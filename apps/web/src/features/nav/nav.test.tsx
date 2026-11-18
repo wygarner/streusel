@@ -1,0 +1,207 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { STORAGE_KEYS } from '../../lib/storage';
+import { created, FAST, fakeApi, job, json, RESULT } from '../../test/fake-api';
+
+const SOURCE = 'https://example.org/src';
+const SECRET_NAME = 'My Artist - Secret Track.wav';
+
+function renderApp(path = '/') {
+  window.history.replaceState(null, '', path);
+  const user = userEvent.setup();
+  const { unmount } = render(<App sourceUrl={SOURCE} timings={FAST} />);
+  return Object.assign(user, { unmount });
+}
+
+/** The desktop nav (the phone drawer's nav only exists while it's open). */
+const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0]!;
+const link = (name: string) => within(mainNav()).getByRole('link', { name });
+const heading = () => screen.getByRole('heading', { level: 1 });
+const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
+
+beforeEach(() => {
+  fakeApi({});
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('side nav', () => {
+  it('lists Library, Imports and Create in order, and marks the current page', async () => {
+    const user = renderApp('/');
+    const names = within(mainNav())
+      .getAllByRole('link')
+      .map((a) => a.textContent);
+    expect(names).toEqual(['Library', 'Imports', 'Create']);
+    expect(link('Create')).toHaveAttribute('aria-current', 'page');
+    expect(link('Library')).not.toHaveAttribute('aria-current');
+
+    await user.click(link('Imports'));
+    expect(window.location.pathname).toBe('/imports');
+    expect(link('Imports')).toHaveAttribute('aria-current', 'page');
+    expect(link('Create')).not.toHaveAttribute('aria-current');
+    expect(heading()).toHaveTextContent('Imports');
+  });
+
+  it('collapses to an icon rail that keeps accessible names, and remembers the choice', async () => {
+    const user = renderApp('/');
+    const toggle = screen.getByRole('button', { name: 'Side navigation' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', mainNav().id);
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem(STORAGE_KEYS.navCollapsed)).toBe('1');
+    for (const name of ['Library', 'Imports', 'Create']) expect(link(name)).toBeInTheDocument();
+
+    // A reload reads the stored preference.
+    user.unmount();
+    renderApp('/');
+    expect(screen.getByRole('button', { name: 'Side navigation' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('still collapses when storage is unavailable', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const user = renderApp('/');
+    const toggle = screen.getByRole('button', { name: 'Side navigation' });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('leaves modified clicks (new tab, new window) to the browser', () => {
+    renderApp('/');
+    const event = fireEvent.click(link('Library'), { ctrlKey: true });
+    expect(event).toBe(true); // not prevented
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('opens as a drawer on narrow screens and closes after navigating', async () => {
+    const user = renderApp('/');
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Streusel' });
+    await user.click(within(drawer).getByRole('link', { name: 'Library' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/library');
+  });
+
+  it('closes the drawer with Escape', async () => {
+    const user = renderApp('/');
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('pages and routing', () => {
+  it('opens a page from its address and titles it', () => {
+    renderApp('/library');
+    expect(heading()).toHaveTextContent('Library');
+    expect(document.title).toBe('Library · Streusel');
+  });
+
+  it('shows Create at / and redirects an unknown address to /create', async () => {
+    const { unmount } = renderApp('/');
+    expect(heading()).toHaveTextContent('Create');
+    expect(window.location.pathname).toBe('/');
+    unmount();
+
+    const before = window.history.length;
+    renderApp('/no-such-page');
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    expect(heading()).toHaveTextContent('Create');
+    expect(window.history.length).toBe(before); // replaced: Back doesn't return to the bad address
+  });
+
+  it('moves focus to the page heading after navigating, but not on first load', async () => {
+    const user = renderApp('/');
+    expect(document.activeElement).toBe(document.body);
+    await user.click(link('Library'));
+    expect(document.activeElement).toBe(heading());
+    expect(heading()).toHaveTextContent('Library');
+  });
+
+  it('links to the source on every page', async () => {
+    const user = renderApp('/');
+    for (const page of ['Library', 'Imports', 'Create']) {
+      await user.click(link(page));
+      expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0)' })).toHaveAttribute(
+        'href',
+        SOURCE,
+      );
+    }
+  });
+
+  it('Library and Imports are empty states that call no API', async () => {
+    const { requests } = fakeApi({});
+    const user = renderApp('/library');
+    expect(screen.getByText('No saved tracks yet')).toBeVisible();
+    await user.click(link('Imports'));
+    expect(screen.getByText('No imported tracks yet')).toBeVisible();
+    expect(requests).toHaveLength(0);
+
+    await user.click(screen.getByRole('link', { name: 'Convert audio in Create' }));
+    expect(window.location.pathname).toBe('/create');
+    expect(heading()).toHaveTextContent('Create');
+  });
+
+  it('keeps the editor and a running conversion across pages, and never shows the filename', async () => {
+    let finished = false;
+    fakeApi({
+      post: created(),
+      polls: [
+        () =>
+          finished
+            ? json(job({ status: 'succeeded', result: RESULT }))
+            : json(job({ status: 'running', stage: 'separating' })),
+      ],
+    });
+    const user = renderApp('/');
+    await user.upload(
+      screen.getByLabelText('Audio file'),
+      new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Convert' }));
+    await screen.findByText('Separating stems');
+
+    // Leave while the job is running; it finishes while the user is elsewhere.
+    await user.click(link('Imports'));
+    finished = true;
+    await waitFor(() => expect(editorText()).toContain('note("<[c2@4'));
+    expect(document.body.textContent).not.toContain(SECRET_NAME);
+    expect(JSON.stringify({ ...localStorage })).not.toContain(SECRET_NAME);
+
+    await user.click(link('Create'));
+    expect(screen.getByText('Done. Your pattern is in the editor below.')).toBeVisible();
+    expect(editorText()).toContain('note("<[c2@4');
+  });
+
+  it('stops playback once when leaving Create, and keeps the same sandboxed player', async () => {
+    const user = renderApp('/');
+    const frame = screen.getByTitle('Pattern player') as HTMLIFrameElement;
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
+
+    await user.click(link('Library'));
+    await user.click(link('Imports'));
+    await user.click(link('Create'));
+
+    const stops = posted.mock.calls.filter(([msg]) => (msg as { type?: string }).type === 'stop');
+    expect(stops).toHaveLength(1);
+    expect(posted).toHaveBeenCalledTimes(1); // nothing but that stop was sent
+    expect(screen.getByTitle('Pattern player')).toBe(frame); // never re-created
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+  });
+});
