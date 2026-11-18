@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # End-to-end smoke test against a running stack: health, then a synthesized-audio conversion.
 #
-#   deploy/smoke.sh http://127.0.0.1:8080
+#   pnpm smoke                     # http://127.0.0.1:8080
+#   pnpm smoke <base-url>
 #
 # Run from the repo root. Uses the stack's own worker image for ffmpeg, so it needs only bash, curl and
 # docker. COMPOSE overrides the compose command (deploy.sh passes its --env-file). Sends
 # x-operator-token when OPERATOR_TOKEN is set. Prints job ID, status and timings only.
 set -euo pipefail
 
-BASE="${1:?usage: smoke.sh <base-url>}"
+BASE="${1:-http://127.0.0.1:8080}"
 COMPOSE="${COMPOSE:-docker compose}"
 TIMEOUT_SEC="${SMOKE_TIMEOUT_SEC:-600}"
 

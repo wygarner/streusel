@@ -1,8 +1,20 @@
 # Release Strategy
 
-> **Source of truth:** `.github/workflows/release.yml`, `deploy/hosted/deploy.sh`, `docker-compose.yml`. Decisions: [stack.md § Deploys, Branch model](../engineering/stack.md).
+> **Source of truth:** `.github/workflows/release.yml`, `deploy/release-tag.sh`, `deploy/hosted/deploy.sh`, `docker-compose.yml`, the `scripts` in the root `package.json`. Decisions: [stack.md § Deploys, Branch model](../engineering/stack.md).
 
-A release is **done** only when CI on the tagged commit is green, its images are published, and `deploy/hosted/deploy.sh` has verified that every component is healthy and reports that commit. A tag or a set of images on its own is not a release.
+A release is **done** only when CI on the tagged commit is green, its images are published, and the deploy has verified that every component is healthy and reports that commit. A tag or a set of images on its own is not a release.
+
+Every command below is a script in the root `package.json`. Run them from the repo root.
+
+| Script | Runs | Where |
+|---|---|---|
+| `pnpm release:tag <version>` | `deploy/release-tag.sh`: tags `origin/production` as `v<version>`, which starts `release.yml` | Anywhere with push access |
+| `pnpm hosted:setup` | `deploy/hosted/install-launchd.sh`: loads the ngrok tunnel and nightly backup agents | Mac mini, once |
+| `pnpm hosted:deploy <version>` | `deploy/hosted/deploy.sh`: pull, migrate, start, verify | Mac mini |
+| `pnpm hosted:rollback` | `deploy.sh --rollback`: redeploys the previously verified version | Mac mini |
+| `pnpm hosted:smoke [url]` | `deploy/smoke.sh` against the hosted stack: health plus a synthesized conversion | Mac mini |
+| `pnpm hosted:status` / `hosted:logs` | `docker compose ps` / `logs -f` for the hosted stack | Mac mini |
+| `pnpm hosted:backup` | `deploy/hosted/backup.sh`: a database dump now (launchd also runs it nightly) | Mac mini |
 
 ## Versioning
 
@@ -11,20 +23,20 @@ Semver, `X.Y.Z`, tag `vX.Y.Z`. Major: breaking changes for self-hosters (config,
 ## Flow
 
 1. **Scope.** Collect the issues merged to `develop` since the last tag. CI on `develop` must be green.
-2. **Release PR.** Open a PR from `develop` into `production` titled `[Release] X.Y.Z`. Add `releases/X.Y.Z/` to it (scope, user notes, internal notes, `released: false`). Merge after approval, **as a merge commit, never squashed**.
-3. **Tag.** Tag the production merge commit: `git tag -a vX.Y.Z -m "X.Y.Z" origin/production && git push origin vX.Y.Z`.
-4. **Build.** `release.yml` checks that the tag is on `production`, runs the full CI suite on that commit (including `compose-e2e`), builds native `linux/amd64` and `linux/arm64` images, and pushes `ghcr.io/wygarner/streusel-{web,api,worker}:X.Y.Z` and `:sha-<commit>`. If any step fails, nothing is tagged on GHCR.
-5. **Deploy** (on the Mac): `git fetch --tags && deploy/hosted/deploy.sh X.Y.Z`. The script pulls the images, runs migrations before the new code takes traffic, starts the stack, and fails unless web, API and worker all report `status: ok` and the tag's commit.
-6. **Check.** Through the ngrok URL, convert a short track and play it. Look at the logs for errors (`docker compose logs --since 10m`).
+2. **Release PR.** Branch `releases/X.Y.Z` from `develop`. Add `releases/X.Y.Z/` (`metadata.md` with `released: false`, `issues.md`, `user-release-notes.md`, `internal-release-notes.md`). Open `[Release] X.Y.Z` into `production`. Merge after approval, **as a merge commit, never squashed**.
+3. **Tag.** `pnpm release:tag X.Y.Z`. It refuses unless `releases/X.Y.Z/` is on `origin/production` and the tag is new.
+4. **Build.** `release.yml` checks that the tag is on `production`, runs the full CI suite on that commit (including `compose-e2e`), builds native `linux/amd64` and `linux/arm64` images, and pushes `ghcr.io/wygarner/streusel-{web,api,worker}:X.Y.Z` and `:sha-<commit>`. If any step fails, nothing is published under the version tag. Follow it with `gh run watch $(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')`.
+5. **Deploy** (on the Mac mini): `git pull && pnpm hosted:deploy X.Y.Z`. The script pulls the images, runs migrations before the new code takes traffic, starts the stack, and fails unless web, API and worker all report `status: ok` and the tag's commit. Success ends with `deploy: vX.Y.Z live and verified`.
+6. **Check.** `pnpm hosted:smoke`, then through the ngrok URL convert a short track and play it. Look for errors with `pnpm hosted:logs`.
 7. **Sign off.** In a follow-up PR into `production` (merge commit), set `releases/X.Y.Z/metadata.md` to `released: true` and fill in `release-date`.
 
 ## Rollback
 
 ```sh
-deploy/hosted/deploy.sh "$(cat deploy/hosted/.deployed.previous)"
+pnpm hosted:rollback
 ```
 
-`deploy.sh` records the last verified version in `deploy/hosted/.deployed` and the one before it in `.deployed.previous`. Rollback is just a deploy of the previous tag, with the same verification. It does **not** undo migrations, which is why the migration rule below exists.
+`deploy.sh` records the last verified version in `deploy/hosted/.deployed` and the one before it in `.deployed.previous`. Rollback is a deploy of that previous version, with the same verification. It does **not** undo migrations, which is why the migration rule below exists. The first release has nothing to roll back to: if it fails verification, stop the stack (`docker compose --env-file deploy/hosted/.env down`) and fix forward.
 
 ## Migration rule
 
@@ -37,7 +49,7 @@ Every migration must work with the image released before it, because rollback le
 
 ## Backups and restore
 
-`local.streusel.backup` (launchd) writes `BACKUP_DIR/streusel-YYYY-MM-DD.sql.gz` nightly and keeps 14 days. `BACKUP_DIR` should be a folder Time Machine covers. The dumps hold job metadata and note events only, never audio or filenames. To restore:
+The `local.streusel.backup` launchd agent runs `backup.sh` nightly at 03:30. It writes `BACKUP_DIR/streusel-YYYY-MM-DD.sql.gz` and keeps 14 days. `BACKUP_DIR` should be a folder Time Machine covers. The dumps hold job metadata and note events only, never audio or filenames. `pnpm hosted:backup` takes one now. To restore:
 
 ```sh
 C="docker compose --env-file deploy/hosted/.env"
@@ -48,20 +60,36 @@ $C start api worker
 
 Restore into a fresh database volume (`$C down`, then remove the `streusel_pgdata` volume, then `$C up -d postgres`) when the existing schema is in the way.
 
-## Hosted instance setup (once)
+## Hosted instance setup (once, on the Mac mini)
 
-1. Colima running at login (`brew services start colima`).
-2. `docker login ghcr.io` with a classic token that has only `read:packages` (the images are private while the repo is).
-3. `cp deploy/hosted/.env.example deploy/hosted/.env` and fill it in.
-4. `cp deploy/hosted/ngrok-policy.yml.example deploy/hosted/ngrok-policy.yml` and set your Google address. `ngrok config add-authtoken <token>`.
-5. `deploy/hosted/install-launchd.sh` loads the ngrok tunnel and the nightly backup.
-6. Run the first deploy: `deploy/hosted/deploy.sh 0.1.0`.
+You need Homebrew, Node 24 with pnpm (`corepack enable`), and a clone of this repo that can reach GitHub (`deploy.sh` reads the tag from `origin`).
+
+1. **Docker at login.** `brew install colima docker docker-compose`, then `brew services start colima`.
+2. **Access to the private images.** In GitHub, go to Settings → Developer settings → Personal access tokens (classic) and create a token with only `read:packages`. Then:
+   ```sh
+   echo "<token>" | docker login ghcr.io -u wygarner --password-stdin
+   ```
+3. **Instance settings.** `cp deploy/hosted/.env.example deploy/hosted/.env`, then fill in:
+   - `POSTGRES_PASSWORD`: `openssl rand -hex 24` (URL-safe characters only)
+   - `NGROK_DOMAIN`: your free static dev domain, from the ngrok dashboard (Universal Gateway → Domains)
+   - `BACKUP_DIR`: a folder Time Machine covers, e.g. `~/Backups/streusel` (use the full path)
+4. **ngrok.**
+   ```sh
+   brew install ngrok
+   ngrok config add-authtoken <authtoken from the ngrok dashboard>
+   cp deploy/hosted/ngrok-policy.yml.example deploy/hosted/ngrok-policy.yml
+   ```
+   In `ngrok-policy.yml`, replace `you@example.com` with the Google address that may sign in. The file is git-ignored.
+5. **Tunnel and backups.** `pnpm hosted:setup` loads the ngrok tunnel (starts at login and restarts if it exits) and the nightly backup. Logs go to `~/Library/Logs/streusel-ngrok.log` and `~/Library/Logs/streusel-backup.log`.
+6. **First deploy.** Once `release.yml` has published the version: `git pull && pnpm hosted:deploy 0.1.0`.
 
 ## Verification checklist for the first hosted release (`0.1.0`)
 
-Record each result in the release notes.
+Record each result in the sign-off PR before setting `released: true`.
 
-- [ ] Tunnel request-body limit: upload a file of exactly `MAX_UPLOAD_MB` and one just over it through the ngrok URL. Record the outcome in [stack.md § Public URL / tunnel](../engineering/stack.md).
-- [ ] OAuth: a private window gets the Google sign-in. The allowed account gets in. A second Google account gets 403.
-- [ ] Clean clone: `git clone`, `cp .env.example .env`, `docker compose up --build`, then `deploy/smoke.sh http://127.0.0.1:8080` passes.
-- [ ] `deploy.sh 0.1.0` reports all three components verified.
+- [ ] `pnpm hosted:deploy 0.1.0` ends with `deploy: v0.1.0 live and verified`.
+- [ ] `pnpm hosted:smoke` passes.
+- [ ] **Tunnel body limit:** through the ngrok URL, upload a file of exactly `MAX_UPLOAD_MB` (50 MB) and one just over it. Expected: the first is accepted and the second gets the "too large" message. Record the result in [stack.md § Public URL / tunnel](../engineering/stack.md).
+- [ ] **OAuth:** a private window gets the Google sign-in. The allowed account gets in. A second Google account gets 403.
+- [ ] **Playback:** convert a short track, press Play, and hear it, in Chrome and in Safari. If Safari shows "Click to start audio" inside the player, note it in [player-sandbox.md § Starting audio](../engineering/player-sandbox.md).
+- [ ] **Clean clone:** `git clone` into a new folder, `cp .env.example .env` (set the password), `pnpm stack:up`, then `pnpm smoke`.
