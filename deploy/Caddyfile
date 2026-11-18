@@ -32,13 +32,10 @@
 			# combines with them and only narrows.
 			Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
 		}
+		# The app's hashed bundles. (The sandboxed player is one self-contained player.html and loads
+		# nothing from here: see player-sandbox.md.)
 		@assets path /assets/*
-		# The player iframe has an opaque origin, so it loads its module scripts in CORS mode with
-		# `Origin: null`. These are public static files.
-		header @assets {
-			Cache-Control "public, max-age=31536000, immutable"
-			Access-Control-Allow-Origin *
-		}
+		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@html path / /index.html /player.html
 		header @html Cache-Control no-cache
 		try_files {path} /index.html
