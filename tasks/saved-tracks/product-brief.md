@@ -20,9 +20,10 @@ Users can open, overwrite, rename and delete saved tracks.
 
 - **Conversion moves to Imports.** The existing audio-to-Strudel flow moves from Create to Imports without changing how it works. Create no longer has conversion controls.
 - **Conversions are saved automatically.** A successful conversion becomes a new Imports track with a generated name, such as `Import 2026-11-18 14:32`, that never comes from the upload's filename and never clashes with or overwrites another track. It is not opened or played automatically. It is still saved if the user has gone to another page. If saving fails, the user is told and can still open or download the code.
-- **Save in Create.** The first save asks for a name, with a suggestion, and new tracks go to Library. Saving the current track again overwrites its file, including an import that was opened and edited, which stays in Imports.
+- **Save in Create.** The first save asks for a name, with a suggestion, and every track saved from Create goes to Library. Saving a Library track again overwrites its file.
+- **Imports are read-only.** Opening an import loads an unsaved copy into Create. Its first Save always creates a new Library file, even with no edits, and the import is never overwritten. Imports can still be renamed and deleted (assumption).
 - Create shows the current track's name and whether it has unsaved changes. **New** asks before discarding unsaved changes.
-- Library and Imports list tracks by name and last-saved time, newest first. Each has **Open** (loads it into Create without playing it), **Rename** and **Delete** (with confirmation).
+- Library and Imports list tracks by name and last-saved time, newest first. Each has **Open** (loads it into Create without playing it; an import opens as a copy), **Rename** and **Delete** (with confirmation).
 - Each track is one plain `.js` file containing exactly its code. Tracks persist across reloads, browsers, restarts and upgrades.
 
 ## Non-goals
@@ -43,7 +44,7 @@ Full list: [feature doc § Acceptance criteria](../../docs/product-docs/features
 2. A successful conversion is saved automatically as a uniquely named Imports track whose name never comes from the upload. It is not opened or played.
 3. A conversion that finishes while the user is on another page is still saved. If saving fails, the code can still be opened or downloaded.
 4. Save in Create sends new tracks to Library, and a matching `.js` file appears on the host.
-5. Saving again overwrites the file. No duplicate is created.
+5. Saving a Library track again overwrites its file. No duplicate is created. Saving code opened from an import always creates a new Library file, and the import file is never modified.
 6. A duplicate name the user enters is rejected, and nothing is overwritten.
 7. Open loads the code without playing it. Unsaved changes are never discarded without confirmation.
 8. Rename and Delete (with confirmation) update both the list and the file.
@@ -70,21 +71,24 @@ Full list: [feature doc § Acceptance criteria](../../docs/product-docs/features
 - Storage is plain `.js` files in folders inside the Streusel project on the host.
 - Audio conversion moves from Create to Imports.
 - Every successful conversion is saved to Imports automatically. Tracks written in Create are saved only when the user clicks Save, and go to Library.
-- v1 actions are Open, overwrite on Save, Rename and Delete.
+- v1 actions are Open, overwrite on Save (Library only), Rename and Delete.
+- Imports are read-only. Opening one and saving it always creates a new Library file.
 
 **Assumptions:**
+- Imports can still be renamed and deleted. Only their code is locked.
+- The suggested name for a copy of an import is based on the import's name.
 - A finished conversion stays on Imports and is not opened or played.
 - A conversion is saved only if the app is open when it finishes, as today, where a reload loses a running conversion.
-- A track's section is fixed when it is first saved.
+- Tracks never move between sections.
 - User-entered duplicate names are rejected. Generated names are made unique automatically.
 - The track folders are git-ignored by default.
 
 **For engineering to decide:** where the auto-save runs and how a crash between finishing the conversion and saving the track is handled; how conversion state moves to the Imports page; where the folders live and how they are mounted for dev and compose; the API and contract shape; mapping names to filenames and preventing path traversal; atomic writes; limits; how tracks are identified; hosted backup coverage; updating architecture.md, stack.md, configuration-and-secrets.md and player-sandbox.md.
 
-**Open questions:** Should a reworked import be movable to Library, or saved there with "Save as"? Should existing or hand-dropped `.js` files be supported later? Should Imports get a bulk delete or an option to turn auto-save off?
+**Open questions:** Should existing or hand-dropped `.js` files be supported later? Should Imports get a bulk delete or an option to turn auto-save off?
 
 **Risks:** losing user content if an overwrite, rename or backup goes wrong; writing outside the track folders through a path mistake; track names leaking through logs or commits; auto-saved conversions cluttering Imports; file ownership problems with the uid-10001 containers on the host.
 
 ## Source request
 
-The product owner wants users of a locally run Streusel to save their Strudel `.js` files into the Streusel project, in Library and Imports. When asked, they chose folders on disk inside the project, Save from Create, and Open, overwrite, Rename and Delete. They then asked for the convert-audio flow to move to the Imports page, with every finished conversion saved to Imports automatically.
+The product owner wants users of a locally run Streusel to save their Strudel `.js` files into the Streusel project, in Library and Imports. When asked, they chose folders on disk inside the project, Save from Create, and Open, overwrite, Rename and Delete. They then asked for the convert-audio flow to move to the Imports page, with every finished conversion saved to Imports automatically. Finally, they decided imports are read-only: opening one in Create and saving it always creates a new Library file.
