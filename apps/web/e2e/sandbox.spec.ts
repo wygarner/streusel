@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const SECRET = 'PARENT-SECRET-0123456789';
+// A test sentinel, not a credential.
+const SECRET = 'PARENT-SECRET-0123456789'; // gitleaks:allow
 
 // Pattern code that tries to reach the app from inside the player, then reports what happened by
 // throwing: the player sends the error text back through the typed protocol and the app shows it.
