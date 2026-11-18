@@ -175,6 +175,23 @@ jobs:
           docker build -f workers/convert/Dockerfile --build-arg RELEASE=${{ github.sha }} -t streusel-worker .
           test "$(docker run --rm streusel-worker health | jq -r .release)" = "${{ github.sha }}"
 
+  # arm64 builds some worker dependencies from source (sphn has no arm64 wheel). Build the runtime image
+  # natively on arm64 so a break shows up here, not in release.yml.
+  worker-image-arm64:
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the arm64 runtime image and check it reports its health
+        run: |
+          docker buildx build --load -f workers/convert/Dockerfile \
+            --build-arg RELEASE=${{ github.sha }} -t streusel-worker:arm64 .
+          test "$(docker run --rm streusel-worker:arm64 health | jq -r .release)" = "${{ github.sha }}"
+          docker run --rm --entrypoint python streusel-worker:arm64 -c "import sphn, demucs, basic_pitch"
+
   audit:
     runs-on: ubuntu-latest
     steps:

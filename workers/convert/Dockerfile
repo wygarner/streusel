@@ -2,8 +2,15 @@
 #   docker build -f workers/convert/Dockerfile -t streusel-worker .
 #   docker build -f workers/convert/Dockerfile --target test -t streusel-worker-test .
 FROM python:3.12-slim AS runtime
+# Set by BuildKit for each platform being built.
+ARG TARGETARCH
+# sphn (a demucs dependency) publishes no Linux arm64 wheel, so on arm64 uv builds it from source:
+# a C toolchain for its Rust build, plus Opus (libopus-dev) for its audiopus binding.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg \
+ && if [ "$TARGETARCH" = "arm64" ]; then \
+      apt-get install -y --no-install-recommends gcc libc6-dev pkg-config libopus-dev; \
+    fi \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home --uid 10001 worker
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv

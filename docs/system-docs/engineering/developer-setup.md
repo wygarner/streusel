@@ -1,6 +1,6 @@
 # Developer Setup
 
-> **Source of truth:** `package.json`, `.nvmrc`, `.python-version`, `docker-compose.yml`, `deploy/compose.dev.yml`, `.github/workflows/ci.yml`.
+> **Source of truth:** the `scripts` in the root `package.json`, `.nvmrc`, `.python-version`, `docker-compose.yml`, `deploy/compose.dev.yml`, `.github/workflows/ci.yml`.
 
 ## Prerequisites
 
@@ -17,12 +17,14 @@ The ML side of the worker (Demucs, Basic Pitch) runs only on Linux, inside the w
 
 ```sh
 cp .env.example .env              # set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`)
-docker compose up --build         # first build of the worker image takes a while (~3 GB, models baked in)
+pnpm stack:up                     # build and start everything; the first worker build takes a while (~3 GB)
 open http://127.0.0.1:8080
-deploy/smoke.sh http://127.0.0.1:8080   # converts a synthesized fixture end to end
+pnpm smoke                        # converts a synthesized fixture end to end
+pnpm stack:logs                   # follow the logs
+pnpm stack:down
 ```
 
-`RELEASE=$(git rev-parse HEAD) docker compose up --build` makes every `/health` report your commit. `docker compose down -v` deletes the database and uploads volumes.
+`RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. `docker compose down -v` also deletes the database and uploads volumes.
 
 Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, and `migrate` (runs once before `api` and `worker` start). Only `api` and `worker` mount the `uploads` volume.
 
@@ -30,11 +32,11 @@ Services: `web` (Caddy: static app, `/api/*` → API, the only published port, o
 
 ```sh
 pnpm install
-docker compose -f deploy/compose.dev.yml up -d     # Postgres on 127.0.0.1:54320
+pnpm dev:db                                        # Postgres on 127.0.0.1:54320
 pnpm build                                         # shared packages first
-pnpm --filter @streusel/api migrate
+pnpm migrate
 pnpm --filter @streusel/api start                  # runs dist/: rebuild after changes
-pnpm --filter @streusel/web dev                    # Vite; proxies /api to :3000 once #7 lands
+pnpm --filter @streusel/web dev                    # Vite on :5173; proxies /api to :3000
 ```
 
 Worker (queue, storage and contract code; the ML code runs in the image):
@@ -50,9 +52,17 @@ Run only what you touched. CI runs the full suites.
 ```sh
 pnpm --filter <package> test                       # e.g. @streusel/pattern-gen
 pnpm --filter @streusel/api test:int               # needs the dev Postgres
+pnpm test:e2e                                      # builds the web app, then Playwright (Chromium)
+pnpm prompts:eval --dry-run                        # AI eval harness on the fixtures' reference outputs
 cd workers/convert && uv run pytest -q tests/test_storage.py
 pnpm lint && pnpm typecheck
 ```
+
+`pnpm schema` regenerates the worker's result schema from the shared types (CI fails on drift). First Playwright run: `pnpm --filter @streusel/web exec playwright install chromium`.
+
+## Releasing and the hosted instance
+
+`pnpm release:tag`, `pnpm hosted:*`: see [release-strategy.md](../operations/release-strategy.md).
 
 ## Patched dependencies
 

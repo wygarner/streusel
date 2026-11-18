@@ -2,7 +2,7 @@
 title: Web app for audio conversion and safe pattern playback
 type: new-feature
 issue: 7
-status: in-review
+status: done
 ---
 
 # Task brief: Web app for audio conversion and safe pattern playback
@@ -101,4 +101,4 @@ Client only. There is no server logging change. Per stack.md § Error tracker, a
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
 | Task brief (this doc) | `docs/7-web-app-task-brief` | `develop` | Merged (#17) |
-| Implementation | `new-feature/7-web-app` (re-cut from `develop` after #6 merges; the product-brief branch of this name is already merged) | `develop`, `Closes #7` | In review |
+| Implementation | `new-feature/7-web-app` (re-cut from `develop` after #6 merges; the product-brief branch of this name is already merged) | `develop`, `Closes #7` | Merged (#22) |

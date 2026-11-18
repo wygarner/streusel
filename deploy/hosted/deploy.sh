@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Deploy a released version to the hosted instance (the Mac mini). Pulls images; never builds.
 #
-#   deploy/hosted/deploy.sh 0.1.0        # deploy
-#   deploy/hosted/deploy.sh "$(cat deploy/hosted/.deployed.previous)"   # roll back
+#   pnpm hosted:deploy 0.1.0      # deploy (deploy/hosted/deploy.sh 0.1.0)
+#   pnpm hosted:rollback          # redeploy the previously verified version (deploy.sh --rollback)
 #
 # Steps: resolve the tag's commit → pull → migrate (before new code takes traffic) → start → verify
 # every component's /health reports status ok and that commit. Any failure exits non-zero, and the
@@ -16,7 +16,12 @@ ENV_FILE="$HOSTED/.env"
 fail() { echo "deploy: FAIL: $*" >&2; exit 1; }
 field() { sed -nE "s/.*\"$1\": *\"([^\"]*)\".*/\1/p" | head -1; }
 
-VERSION="${1:?usage: deploy.sh <version, e.g. 0.1.0>}"
+VERSION="${1:?usage: deploy.sh <version, e.g. 0.1.0> | --rollback}"
+if [[ "$VERSION" == --rollback ]]; then
+  [[ -s "$HOSTED/.deployed.previous" ]] || fail "no previous verified version recorded in $HOSTED/.deployed.previous"
+  VERSION=$(cat "$HOSTED/.deployed.previous")
+  echo "deploy: rolling back to $VERSION"
+fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "version must look like 1.2.3 (no leading v)"
 [[ -f "$ENV_FILE" ]] || fail "missing $ENV_FILE (copy $HOSTED/.env.example)"
 
