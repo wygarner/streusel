@@ -184,6 +184,16 @@ The player runs in the sandbox, has no server logging, and must not call our ser
   Product needs to decide whether "fetched from the original public repo, not redistributed, credited where known" satisfies the rule, or which collections to drop. Implementation of everything else can proceed.
 - **P2:** strudel.cc's REPL can resolve a bare `bd`, `cp` or `cr` to uzu-drumkit or Dirt-Samples, depending on load order. Streusel will always play TR-909, as the brief decided. No action is needed unless product wants a note in the doc.
 
+- **P3 (scope change requested 2026-11-18, not yet planned):** Wyatt asked for the sounds to be reachable from the side nav as **Sounds**. That reverses the product doc's non-goal "a sound browser, sound picker or preview panel". Product must define the page before engineering plans it:
+  - what it lists and how it's grouped;
+  - whether sounds can be previewed (that means playing audio, so it goes through the sandboxed player);
+  - search;
+  - whether choosing a sound inserts it into Create;
+  - where it sits in the nav;
+  - empty and failure states.
+
+  Subtasks 1–6 above don't depend on it. The Sounds page will be a separate web subtask and PR, after this plan is updated.
+
 ## Branches and PRs
 
 | Purpose | Branch | PR target | Status |
