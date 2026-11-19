@@ -5,10 +5,12 @@ import { navigate, redirect, routeFromPath, useRoute } from './router';
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('routeFromPath', () => {
-  it('maps the three pages, with or without a trailing slash', () => {
+  it('maps the four pages, with or without a trailing slash', () => {
     expect(routeFromPath('/library')).toBe('library');
     expect(routeFromPath('/imports/')).toBe('imports');
     expect(routeFromPath('/create')).toBe('create');
+    expect(routeFromPath('/sounds')).toBe('sounds');
+    expect(routeFromPath('/sounds/')).toBe('sounds');
   });
 
   it('treats / as Create', () => {

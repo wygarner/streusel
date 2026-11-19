@@ -17,6 +17,7 @@ test('every page can be opened and reloaded from its address', async ({ page }) 
     ['/library', 'Library'],
     ['/imports', 'Imports'],
     ['/create', 'Create'],
+    ['/sounds', 'Sounds'],
     ['/', 'Create'],
   ] as const) {
     await page.goto(path);
@@ -39,7 +40,14 @@ test('Back and Forward move between pages', async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/);
   await nav(page).getByRole('link', { name: 'Imports' }).click();
   await expect(heading(page)).toHaveText('Imports');
+  await nav(page).getByRole('link', { name: 'Sounds' }).click();
+  await expect(page).toHaveURL(/\/sounds$/);
 
+  await page.goBack();
+  await expect(heading(page)).toHaveText('Imports');
+  await page.goForward();
+  await expect(heading(page)).toHaveText('Sounds');
+  await page.goBack();
   await page.goBack();
   await expect(heading(page)).toHaveText('Library');
   await page.goBack();
@@ -65,7 +73,7 @@ test('the collapsed side nav survives a reload', async ({ page }) => {
 
 test('at phone width: no sideways scroll, and the nav is a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ['/create', '/library', '/imports']) {
+  for (const path of ['/create', '/library', '/imports', '/sounds']) {
     await page.goto(path);
     await expect(heading(page)).toBeVisible();
     const overflow = await page.evaluate(
@@ -87,18 +95,28 @@ test('at phone width: no sideways scroll, and the nav is a drawer', async ({ pag
   await expect(heading(page)).toHaveText('Library');
 });
 
-test('the player stays the same opaque-origin sandbox across page changes', async ({ page }) => {
+test('the players stay the same opaque-origin sandboxes across page changes', async ({ page }) => {
   await page.goto('/');
   const play = page.getByRole('button', { name: 'Play' });
   await expect(play).toBeEnabled({ timeout: 20_000 }); // player loaded and reported ready
+  // The Sounds player loads on the first visit to Sounds, not before.
+  await expect(page.locator('iframe[title="Sound preview player"]')).toHaveCount(0);
 
-  for (const name of ['Library', 'Imports', 'Create']) {
+  await nav(page).getByRole('link', { name: 'Sounds' }).click();
+  const preview = page.getByRole('button', { name: 'Preview sawtooth', exact: true });
+  await expect(preview).toBeEnabled({ timeout: 20_000 });
+
+  for (const name of ['Library', 'Imports', 'Sounds', 'Create']) {
     await nav(page).getByRole('link', { name }).click();
   }
   await expect(heading(page)).toHaveText('Create');
-  const frames = page.locator('iframe[title="Pattern player"]');
-  await expect(frames).toHaveCount(1);
-  await expect(frames).toHaveAttribute('sandbox', 'allow-scripts');
-  // Still ready: the frame was kept, not reloaded.
+  for (const title of ['Pattern player', 'Sound preview player']) {
+    const frames = page.locator(`iframe[title="${title}"]`);
+    await expect(frames).toHaveCount(1);
+    await expect(frames).toHaveAttribute('sandbox', 'allow-scripts');
+  }
+  // Still ready: the frames were kept, not reloaded.
   await expect(play).toBeEnabled();
+  await nav(page).getByRole('link', { name: 'Sounds' }).click();
+  await expect(preview).toBeEnabled();
 });

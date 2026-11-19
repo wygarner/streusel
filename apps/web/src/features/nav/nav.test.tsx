@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 describe('side nav', () => {
-  it('lists Library, Imports and Create in order, and marks the current page', async () => {
+  it('lists Library, Imports, Create and Sounds in order, and marks the current page', async () => {
     const user = renderApp('/');
     const names = within(mainNav())
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(names).toEqual(['Library', 'Imports', 'Create']);
+    expect(names).toEqual(['Library', 'Imports', 'Create', 'Sounds']);
     expect(link('Create')).toHaveAttribute('aria-current', 'page');
     expect(link('Library')).not.toHaveAttribute('aria-current');
 
@@ -57,7 +57,8 @@ describe('side nav', () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(localStorage.getItem(STORAGE_KEYS.navCollapsed)).toBe('1');
-    for (const name of ['Library', 'Imports', 'Create']) expect(link(name)).toBeInTheDocument();
+    for (const name of ['Library', 'Imports', 'Create', 'Sounds'])
+      expect(link(name)).toBeInTheDocument();
 
     // A reload reads the stored preference.
     user.unmount();
@@ -108,9 +109,15 @@ describe('side nav', () => {
 
 describe('pages and routing', () => {
   it('opens a page from its address and titles it', () => {
-    renderApp('/library');
+    const { unmount } = renderApp('/library');
     expect(heading()).toHaveTextContent('Library');
     expect(document.title).toBe('Library · Streusel');
+    unmount();
+
+    renderApp('/sounds');
+    expect(heading()).toHaveTextContent('Sounds');
+    expect(document.title).toBe('Sounds · Streusel');
+    expect(link('Sounds')).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows Create at / and redirects an unknown address to /create', async () => {
@@ -136,7 +143,7 @@ describe('pages and routing', () => {
 
   it('links to the source on every page', async () => {
     const user = renderApp('/');
-    for (const page of ['Library', 'Imports', 'Create']) {
+    for (const page of ['Library', 'Imports', 'Create', 'Sounds']) {
       await user.click(link(page));
       expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0)' })).toHaveAttribute(
         'href',
@@ -203,5 +210,21 @@ describe('pages and routing', () => {
     expect(posted).toHaveBeenCalledTimes(1); // nothing but that stop was sent
     expect(screen.getByTitle('Pattern player')).toBe(frame); // never re-created
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+  });
+
+  it('loads the Sounds player only on the first visit, keeps it, and stops it on leaving', async () => {
+    const user = renderApp('/');
+    expect(screen.queryByTitle('Sound preview player')).not.toBeInTheDocument();
+
+    await user.click(link('Sounds'));
+    const frame = screen.getByTitle('Sound preview player') as HTMLIFrameElement;
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.getAttribute('src')).toBe('/player.html');
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
+
+    await user.click(link('Create'));
+    await user.click(link('Sounds'));
+    expect(screen.getByTitle('Sound preview player')).toBe(frame); // kept, not reloaded
+    expect(posted.mock.calls.map(([msg]) => msg)).toEqual([{ v: 1, type: 'stop' }]);
   });
 });

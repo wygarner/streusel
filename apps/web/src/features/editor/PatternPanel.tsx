@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Card, CardTitle } from '../../components/ui/card';
-import { cn } from '../../lib/utils';
+import { PlayerFrame } from '../player/PlayerFrame';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor } from './CodeEditor';
 
@@ -95,20 +95,10 @@ export function PatternPanel({
         <Alert className="mt-3 font-mono text-xs whitespace-pre-wrap">{status.message}</Alert>
       )}
 
-      {/*
-        The player: opaque origin (no allow-same-origin), so pattern code can't reach this page,
-        its storage or its keys. Hidden unless the browser needs a click inside it to start audio.
-      */}
-      <iframe
-        ref={frameRef}
-        src="/player.html"
+      <PlayerFrame
+        frameRef={frameRef}
         title="Pattern player"
-        sandbox="allow-scripts"
-        allow="autoplay"
-        className={cn(
-          'mt-3 w-full rounded-md border-0',
-          status.kind === 'audio_blocked' ? 'h-12' : 'pointer-events-none h-0',
-        )}
+        blocked={status.kind === 'audio_blocked'}
       />
     </Card>
   );

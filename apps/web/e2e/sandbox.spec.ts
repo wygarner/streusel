@@ -136,3 +136,33 @@ test('the player loads nothing from our server after player.html (works behind a
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
   expect(refused).toEqual([]);
 });
+
+test('the Sounds page’s player is the same sandbox and loads nothing from our server', async ({
+  page,
+  baseURL,
+}) => {
+  const appOrigin = new URL(baseURL!).origin;
+  const refused: string[] = [];
+  await page.route(`${appOrigin}/**`, (route) => {
+    const req = route.request();
+    const fromPlayer = req.frame().url().includes('/player.html') && !req.isNavigationRequest();
+    if (fromPlayer) {
+      refused.push(new URL(req.url()).pathname);
+      return route.fulfill({ status: 302, headers: { location: 'https://login.invalid/' } });
+    }
+    return route.continue();
+  });
+  await page.goto('/sounds');
+  const frame = page.locator('iframe[title="Sound preview player"]');
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(frame).toHaveAttribute('src', '/player.html');
+  const origin = await page
+    .frameLocator('iframe[title="Sound preview player"]')
+    .locator('body')
+    .evaluate(() => window.origin);
+  expect(origin).toBe('null');
+  await expect(page.getByRole('button', { name: 'Preview sawtooth', exact: true })).toBeEnabled({
+    timeout: 20_000,
+  });
+  expect(refused).toEqual([]);
+});
