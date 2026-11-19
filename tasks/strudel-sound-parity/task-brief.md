@@ -2,7 +2,7 @@
 title: Strudel sound parity and a Sounds page in the side nav
 type: enhancement
 issue: 41
-status: proposed
+status: approved
 ---
 
 # Task brief: Strudel sound parity and the Sounds page
@@ -304,6 +304,6 @@ The players run in the sandbox and must not call our server. The Sounds page has
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Product brief, feature doc and this task brief | `enhancement/41-strudel-sound-parity` | `develop`, refs #41, no `Closes` | Open ([#42](https://github.com/wygarner/streusel/pull/42)), re-planned 2026-11-19, awaiting plan approval |
+| Product brief, feature doc and this task brief | `enhancement/41-strudel-sound-parity` | `develop`, refs #41, no `Closes` | Open ([#42](https://github.com/wygarner/streusel/pull/42)), plan approved 2026-11-19, awaiting merge |
 | PR 1: sources, protocol, player loading, catalog and preview, player docs (subtasks 1–3, the player parts of 5 and 6, 7 except the two-iframe note) | `enhancement/41-strudel-sound-player`, cut from `develop` **after #42 merges** | `develop`, refs #41 (does not close it) | Not started |
 | PR 2: nav item, Sounds page, `PlayerFrame`, page tests and docs (subtasks 4, the page parts of 5 and 6, the two-iframe note) | `enhancement/41-strudel-sound-page`, cut from `develop` **after PR 1 merges** (not from the PR 1 branch) | `develop`, `Closes #41` | Not started |
