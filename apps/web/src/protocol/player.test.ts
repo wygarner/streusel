@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFromParent, readFromPlayer, sendToPlayer, truncate } from './player';
+import {
+  ParentToPlayer,
+  PlayerToParent,
+  readFromParent,
+  readFromPlayer,
+  sendToPlayer,
+  truncate,
+} from './player';
 
 describe('player protocol', () => {
   it('sendToPlayer refuses anything that is not a typed parent message', () => {
@@ -38,6 +45,65 @@ describe('player protocol', () => {
     const msg = { v: 1, type: 'stop' };
     expect(readFromParent({ data: msg, source: parent } as MessageEvent, parent)).toEqual(msg);
     expect(readFromParent({ data: msg, source: {} } as MessageEvent, parent)).toBeNull();
+  });
+
+  it('accepts preview and bounded catalog messages', () => {
+    expect(
+      ParentToPlayer.parse({ v: 1, type: 'preview', id: 'p1', group: 'piano', name: 'piano' }),
+    ).toMatchObject({ type: 'preview' });
+    const catalog = {
+      v: 1,
+      type: 'catalog',
+      groups: [
+        {
+          id: 'drum-machines',
+          status: 'ok',
+          entries: [{ name: 'RolandTR808', variants: 2, drums: ['bd', 'sd'] }],
+        },
+      ],
+    };
+    expect(PlayerToParent.parse(catalog)).toEqual(catalog);
+  });
+
+  it('rejects invalid names and catalog size violations', () => {
+    expect(
+      ParentToPlayer.safeParse({
+        v: 1,
+        type: 'preview',
+        id: 'p1',
+        group: 'piano',
+        name: 'a");fetch("x',
+      }).success,
+    ).toBe(false);
+    expect(
+      PlayerToParent.safeParse({
+        v: 1,
+        type: 'catalog',
+        groups: Array.from({ length: 17 }, () => ({ id: 'piano', status: 'ok', entries: [] })),
+      }).success,
+    ).toBe(false);
+    expect(
+      PlayerToParent.safeParse({
+        v: 1,
+        type: 'catalog',
+        groups: [{ id: 'piano', status: 'ok', entries: [{ name: 'piano', variants: 1001 }] }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts stopped with and without an id', () => {
+    expect(PlayerToParent.safeParse({ v: 1, type: 'stopped' }).success).toBe(true);
+    expect(PlayerToParent.safeParse({ v: 1, type: 'stopped', id: 'p1' }).success).toBe(true);
+  });
+
+  it('rejects a catalog from a foreign window', () => {
+    const player = {} as Window;
+    const event = {
+      data: { v: 1, type: 'catalog', groups: [] },
+      source: {},
+      origin: 'null',
+    } as MessageEvent;
+    expect(readFromPlayer(event, player)).toBeNull();
   });
 
   it('truncates long error text', () => {
