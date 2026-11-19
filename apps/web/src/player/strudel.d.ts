@@ -20,6 +20,14 @@ declare module '@strudel/transpiler' {
 }
 
 declare module '@strudel/webaudio' {
+  export interface SoundRegistration {
+    data?: {
+      type?: string;
+      samples?: string[] | Record<string, string[]>;
+      tables?: string[];
+      fonts?: string[];
+    };
+  }
   export interface Repl {
     evaluate(code: string): Promise<unknown>;
     stop(): void;
@@ -31,5 +39,28 @@ declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext;
   export function initAudio(options?: unknown): Promise<void>;
   export function registerSynthSounds(): void;
-  export function samples(map: string | Record<string, string[]>, baseUrl?: string): Promise<void>;
+  export function registerZZFXSounds(): void;
+  export function samples(
+    map: string | Record<string, string | string[] | Record<string, string | string[]>>,
+    baseUrl?: string,
+    options?: { prebake?: boolean; tag?: string },
+  ): Promise<void>;
+  export function aliasBank(aliases: Record<string, string | string[]>): Promise<void>;
+  export const soundMap: { get(): Record<string, SoundRegistration> };
+  export function loadBuffer(
+    url: string,
+    context: AudioContext,
+    label?: string,
+    index?: number,
+  ): Promise<AudioBuffer>;
+}
+
+declare module '@strudel/soundfonts' {
+  export function registerSoundfonts(): void;
+  export function setSoundfontUrl(url: string): void;
+  export function getFontBufferSource(
+    name: string,
+    value: { note: string | number } | { freq: number },
+    context: AudioContext,
+  ): Promise<AudioBufferSourceNode>;
 }

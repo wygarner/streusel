@@ -1,24 +1,52 @@
 // The typed postMessage protocol between the app (parent) and the sandboxed player iframe.
 // Shared by both sides; imports nothing that can evaluate code. See player-sandbox.md.
 import { z } from 'zod';
+import { GROUP_IDS } from '../sounds/sources';
 
 const v = z.literal(1);
 const id = z.string().min(1).max(64);
+// The explicit escaped hyphen mirrors the reviewed wire-contract expression.
+// eslint-disable-next-line no-useless-escape
+export const SoundName = z.string().regex(/^[A-Za-z0-9_.\-]{1,64}$/);
+export type SoundName = z.infer<typeof SoundName>;
+export const GroupId = z.enum(GROUP_IDS);
+export type GroupId = z.infer<typeof GroupId>;
+
+export const CatalogEntry = z.object({
+  name: SoundName,
+  variants: z.number().int().min(1).max(1000).optional(),
+  drums: z.array(SoundName).max(32).optional(),
+});
+export type CatalogEntry = z.infer<typeof CatalogEntry>;
+
+export const CatalogGroup = z.discriminatedUnion('status', [
+  z.object({ id: GroupId, status: z.literal('ok'), entries: z.array(CatalogEntry).max(3000) }),
+  z.object({ id: GroupId, status: z.literal('unavailable') }),
+]);
+export type CatalogGroup = z.infer<typeof CatalogGroup>;
 
 /** Parent → player. Only editor text ever crosses: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(1_000_000) }),
+  z.object({ v, type: z.literal('preview'), id, group: GroupId, name: SoundName }),
   z.object({ v, type: z.literal('stop') }),
 ]);
 export type ParentToPlayer = z.infer<typeof ParentToPlayer>;
 
-export const PLAYER_ERROR_CODES = ['eval', 'audio_blocked', 'internal'] as const;
+export const PLAYER_ERROR_CODES = [
+  'eval',
+  'audio_blocked',
+  'internal',
+  'sound_unavailable',
+  'unknown_sound',
+] as const;
 
 /** Player → parent. */
 export const PlayerToParent = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('ready') }),
+  z.object({ v, type: z.literal('catalog'), groups: z.array(CatalogGroup).max(16) }),
   z.object({ v, type: z.literal('playing'), id }),
-  z.object({ v, type: z.literal('stopped') }),
+  z.object({ v, type: z.literal('stopped'), id: id.optional() }),
   z.object({
     v,
     type: z.literal('error'),

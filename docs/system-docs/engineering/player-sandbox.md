@@ -21,14 +21,17 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 | Direction | Message | Notes |
 |---|---|---|
 | parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing). Never sent automatically: AI output plays only when the user presses Play |
+| parent → player | `{ type: 'preview', id, group, name }` | Requests a catalog entry. The player constructs fixed preview code; the parent never supplies preview code |
 | parent → player | `{ type: 'stop' }` | |
+| player → parent | `{ type: 'catalog', groups }` | The bounded, validated catalog that this player actually registered; sent before `ready` |
 | player → parent | `{ type: 'ready' }` | Strudel loaded and sample maps registered. Play is disabled until then |
-| player → parent | `{ type: 'playing', id }` / `{ type: 'stopped' }` | |
-| player → parent | `{ type: 'error', id?, code, message }` | `code`: `eval` (pattern error, `message` ≤ 500 chars, shown as text), `audio_blocked`, `internal` |
+| player → parent | `{ type: 'playing', id }` / `{ type: 'stopped', id? }` | A preview includes its id when it stops itself |
+| player → parent | `{ type: 'error', id?, code, message }` | `code`: `eval` (pattern error, `message` ≤ 500 chars, shown as text), `audio_blocked`, `internal`, `sound_unavailable`, or `unknown_sound` |
 
 - **Parent:** accepts a message only when `event.source` is the player's window, `event.origin === 'null'`, and the schema parses. It sends only through `sendToPlayer()`, which validates and strips unknown fields. It posts with target `'*'`, the only target that reaches an opaque origin, and this is why only editor text may ever be sent: never keys, tokens or app state.
 - **Player:** accepts only messages from `window.parent` that parse.
 - Pattern code runs in the player's window, so it *can* post messages to the parent that look like player messages. The worst it can do is change the player status the app shows. Error text is rendered as text, never as HTML.
+- A catalog is data from the sandbox. The Sounds page accepts it only from its own iframe, which receives `preview` but never user pattern code. Names are regex-limited and rendered as text. A forged catalog could at worst display incorrect names.
 
 ## CSPs
 
@@ -61,7 +64,15 @@ This is required, not an optimisation. A document with an opaque origin makes cr
 
 The player's function scope is `@strudel/core`, `@strudel/mini`, `@strudel/tonal` (for `scale()`) and `@strudel/webaudio`. The headless evaluator uses the same scope minus audio, so the AI eval accepts what the player can play.
 
-At startup the player registers Strudel's synths, loads `github:tidalcycles/dirt-samples`, then registers the eight drum names pattern-gen emits (`bd sd hh oh cp lt cr rd`) from the Roland TR-909 kit in `felixroos/dough-samples/tidal-drum-machines.json`. Plain dirt-samples has no `oh` or `rd`, and one kit keeps generated drums consistent. Every file comes from `raw.githubusercontent.com`. If the maps can't load, synths still play and drum lines are silent.
+At startup the player registers built-in synths and ZZFX, then General MIDI soundfonts. It fetches all sample maps in parallel and registers them in a fixed order: Dirt-Samples, tidal-drum-machines, piano, VCSL, mridangam, uzu-drumkit, and uzu-wavetables. Drum-machine aliases follow, then the eight bare drum names pattern-gen emits (`bd sd hh oh cp lt cr rd`) are registered from Roland TR-909 last. Thus existing generated drums keep their sound. When names collide, the last registrar owns the catalog name. A source failure marks only that group unavailable and logs only its safe group id.
+
+Every map and its `_base` is pinned to a 40-character commit under `raw.githubusercontent.com`; no branch URL is used. Full repository, revision, license, and attribution details are in the [third-party sounds notice](../../third-party-sounds.md). No sample or soundfont audio is rehosted.
+
+General MIDI comes from `@strudel/soundfonts` 1.3.0. Its `.js` font text is fetched from the pinned `felixroos/webaudiofontdata` revision and evaluated inside the player. It therefore has the same rights and containment as user pattern code; the pin limits execution to one reviewed revision.
+
+Previews are built inside the player from fixed templates: a four-note phrase for pitched groups, a short beat for drum-machine banks, or one hit for one-shot groups, all at `setcps(0.5)`. Before evaluation, samples preload their first URL through `@strudel/webaudio`'s `loadBuffer(url, audioContext, label, 0)`; GM preloads with `getFontBufferSource(font, { note: 'c3' }, audioContext)`. A 10-second timeout reports `sound_unavailable`. Playback stops after one 2-second cycle plus a 0.5-second tail.
+
+Startup budget measurements (2026-11-19, headless Chromium, production preview, live GitHub, median of five new browser contexts): Create's Play-enabled time rose from 410 ms to 630 ms (+220 ms), within the 500 ms budget. The catalog arrived with ready at the same 630 ms median, within the 3-second budget. `player.html` grew from 241.85 KB gzip to 276.35 KB gzip (+34.50 KB), within the 150 KB budget.
 
 ## Starting audio
 
