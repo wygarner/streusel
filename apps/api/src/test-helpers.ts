@@ -10,7 +10,12 @@ export function testConfig(
   env: Record<string, string> = {},
   storageDir = '/nonexistent',
 ): ApiConfig {
-  return { ...loadConfig({ RELEASE: 'test-sha', ...env }), storageDir, logLevel: 'info' };
+  return {
+    ...loadConfig({ RELEASE: 'test-sha', ...env }),
+    storageDir,
+    tracksDir: storageDir,
+    logLevel: 'info',
+  };
 }
 
 export async function tempStorageDir() {
@@ -45,10 +50,19 @@ export class MemoryJobsRepo implements JobsRepo {
       duration_sec: null,
       upload_key: job.uploadKey,
       result: null,
+      imported_at: null,
     });
   }
   async get(id: string) {
     return this.rows.get(id);
+  }
+  async markImported(id: string) {
+    const row = this.rows.get(id);
+    if (!row) return 'not_found' as const;
+    if (row.status !== 'succeeded') return 'not_ready' as const;
+    if (row.imported_at) return 'already_imported' as const;
+    row.imported_at = new Date();
+    return 'ok' as const;
   }
   async clearUploadKeys(keys: string[]) {
     for (const row of this.rows.values()) {

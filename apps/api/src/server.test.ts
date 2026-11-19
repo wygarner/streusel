@@ -7,6 +7,7 @@ import {
 } from '@streusel/shared';
 import { FsUploadStorage } from './jobs/storage.js';
 import { buildServer } from './server.js';
+import { FsTrackStorage } from './tracks/storage.js';
 import {
   captureLogs,
   listUploads,
@@ -21,10 +22,13 @@ async function setup(env: Record<string, string> = {}) {
   const dir = await tempStorageDir();
   const repo = new MemoryJobsRepo();
   const logs = captureLogs();
+  const tracks = new FsTrackStorage(dir);
+  await tracks.ensureReady();
   const app = await buildServer({
     config: testConfig(env, dir),
     repo,
     storage: new FsUploadStorage(dir),
+    tracks,
     logStream: logs.stream,
   });
   return { app, repo, dir, logs };
@@ -46,6 +50,20 @@ describe('GET /health', () => {
   it('returns 503 unavailable when the database is down', async () => {
     const { app, repo } = await setup();
     repo.failPing = true;
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ status: 'unavailable', release: 'test-sha' });
+  });
+
+  it('returns 503 unavailable when the tracks folder is not writable', async () => {
+    const dir = await tempStorageDir();
+    const repo = new MemoryJobsRepo();
+    const app = await buildServer({
+      config: testConfig({}, dir),
+      repo,
+      storage: new FsUploadStorage(dir),
+      tracks: new FsTrackStorage('/dev/null/not-a-directory'),
+    });
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ status: 'unavailable', release: 'test-sha' });

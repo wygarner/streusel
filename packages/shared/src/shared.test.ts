@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ConversionResult, NoteEvent, parseOperatorSettings } from './index.js';
+import {
+  ConversionResult,
+  CreateImportTrackRequest,
+  CreateLibraryTrackRequest,
+  NoteEvent,
+  parseOperatorSettings,
+  RenameTrackRequest,
+  Track,
+  TrackListResponse,
+  TrackName,
+} from './index.js';
 
 describe('NoteEvent', () => {
   it('accepts a pitched note and a drum hit', () => {
@@ -46,6 +56,53 @@ describe('NoteEvent', () => {
 
   it('parses an empty conversion result', () => {
     expect(ConversionResult.parse({ durationSec: 0, tempoBpm: null, notes: [] }).notes).toEqual([]);
+  });
+});
+
+describe('track contracts', () => {
+  it('normalizes safe track names', () => {
+    expect(TrackName.parse('  Cafe\u0301 loop  ')).toBe('Caf\u00e9 loop');
+  });
+
+  it.each([
+    '',
+    '.hidden',
+    'trailing.',
+    'a/b',
+    'a\\b',
+    'bad:name',
+    'bad*name',
+    'bad?name',
+    'bad"name',
+    'bad<name',
+    'bad>name',
+    'bad|name',
+    'bad\u0000name',
+    'x'.repeat(101),
+  ])('rejects unsafe name %j', (name) => {
+    expect(TrackName.safeParse(name).success).toBe(false);
+  });
+
+  it('round-trips every track request and response shape', () => {
+    expect(CreateLibraryTrackRequest.parse({ name: 'Loop', code: 's("bd")' })).toEqual({
+      name: 'Loop',
+      code: 's("bd")',
+    });
+    expect(
+      CreateImportTrackRequest.parse({
+        jobId: '3f1c1b3e-8a1e-4c55-9d43-1b2f5d6e7a8b',
+        name: 'Import',
+        code: 'note("c3")',
+      }),
+    ).toMatchObject({ name: 'Import' });
+    expect(RenameTrackRequest.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    const summary = {
+      section: 'library' as const,
+      name: 'Loop',
+      savedAt: '2026-11-19T12:00:00.000Z',
+    };
+    expect(TrackListResponse.parse({ tracks: [summary] }).tracks).toEqual([summary]);
+    expect(Track.parse({ ...summary, code: 's("bd")' }).code).toBe('s("bd")');
   });
 });
 

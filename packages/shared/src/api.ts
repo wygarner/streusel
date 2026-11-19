@@ -37,6 +37,13 @@ export const API_ERROR_CODES = [
   'not_found',
   'unauthorized',
   'rate_limited',
+  'invalid_name',
+  'name_taken',
+  'read_only',
+  'not_ready',
+  'already_imported',
+  'tracks_full',
+  'tracks_unavailable',
 ] as const;
 export const ApiErrorCode = z.enum(API_ERROR_CODES);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;

@@ -4,11 +4,27 @@ import { PostgresJobsRepo } from './jobs/repo.js';
 import { FsUploadStorage } from './jobs/storage.js';
 import { sweepUploads } from './jobs/sweep.js';
 import { buildServer } from './server.js';
+import { FsTrackStorage, TrackStorageError } from './tracks/storage.js';
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 const repo = new PostgresJobsRepo(db);
-const app = await buildServer({ config, repo, storage: new FsUploadStorage(config.storageDir) });
+const tracks = new FsTrackStorage(config.tracksDir);
+const app = await buildServer({
+  config,
+  repo,
+  storage: new FsUploadStorage(config.storageDir),
+  tracks,
+});
+
+try {
+  await tracks.ensureReady();
+  const removed = await tracks.cleanTemp();
+  app.log.info({ removed }, 'Track temp cleanup');
+} catch (error) {
+  const errCode = error instanceof TrackStorageError ? error.errCode : 'UNKNOWN';
+  app.log.error({ errCode }, 'Tracks folder unavailable');
+}
 
 // Upload sweep, every 5 minutes (architecture.md § No audio retention). The worker runs its own.
 const sweep = setInterval(

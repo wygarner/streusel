@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Nightly Postgres dump for the hosted instance (run by launchd; see install-launchd.sh).
-# Writes BACKUP_DIR/streusel-YYYY-MM-DD.sql.gz and keeps 14 days. The database holds job metadata and
-# note events only: no audio, and no filename column (job-queue.md).
+# Writes separate database and saved-track archives and keeps 14 days. Neither contains audio.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -17,3 +16,13 @@ docker compose --env-file "$ENV_FILE" -f docker-compose.yml exec -T postgres \
 mv "$tmp" "$out"
 find "$BACKUP_DIR" -name 'streusel-*.sql.gz' -mtime +14 -delete
 echo "backup: $(date -u +%FT%TZ) wrote $(basename "$out") ($(wc -c < "$out" | tr -d ' ') bytes)"
+
+TRACKS_HOST_DIR=$(sed -nE 's/^TRACKS_HOST_DIR=(.*)$/\1/p' "$ENV_FILE")
+TRACKS_HOST_DIR=${TRACKS_HOST_DIR:-./tracks}
+[[ -d "$TRACKS_HOST_DIR" ]] || { echo "backup: tracks folder unavailable" >&2; exit 1; }
+tracks_out="$BACKUP_DIR/streusel-tracks-$(date +%F).tar.gz"
+tracks_tmp="$tracks_out.partial"
+tar -czf "$tracks_tmp" -C "$(dirname "$TRACKS_HOST_DIR")" "$(basename "$TRACKS_HOST_DIR")"
+mv "$tracks_tmp" "$tracks_out"
+find "$BACKUP_DIR" -name 'streusel-tracks-*.tar.gz' -mtime +14 -delete
+echo "backup: $(date -u +%FT%TZ) wrote tracks archive ($(wc -c < "$tracks_out" | tr -d ' ') bytes)"

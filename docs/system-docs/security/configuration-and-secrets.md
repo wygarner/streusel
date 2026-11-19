@@ -14,6 +14,7 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `RELEASE` | `dev` | | Deployed commit SHA. `/health` reports it, and deploy verification checks it |
 | `DATABASE_URL` | `postgres://streusel:streusel@localhost:54320/streusel` (dev compose) | **Yes** in any shared environment | Postgres connection |
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
+| `TRACKS_DIR` | `./tracks` | | Library and Imports `.js` files. Track names and paths are user content and must never be logged |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
 
 ## Worker
@@ -53,8 +54,9 @@ Compose passes the operator settings below through to the API and worker, and bu
 | `RELEASE` | `dev` | | Build arg for local `docker compose build`. Release images get the commit SHA from `release.yml` |
 | `NGROK_DOMAIN` | | | Hosted only: the ngrok dev domain (read by `install-launchd.sh`) |
 | `BACKUP_DIR` | | | Hosted only: where `backup.sh` writes nightly dumps (a Time Machine-covered folder) |
+| `TRACKS_HOST_DIR` | `./tracks` | | Host folder bind-mounted read/write into the API at `/tracks` |
 
-Images: API and worker run as uid 10001 and share the `uploads` volume at `/data`. The API image sets `STORAGE_DIR=/data` and `TRUST_PROXY=true` (it always sits behind Caddy).
+Images: API and worker run as uid 10001 and share the `uploads` volume at `/data`. The API image sets `STORAGE_DIR=/data`, `TRACKS_DIR=/tracks` and `TRUST_PROXY=true` (it always sits behind Caddy). Only the API mounts the tracks folder.
 
 ## Web (bundled into the client, so public values only)
 
@@ -71,7 +73,7 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | `streusel.anthropicKey` | The user's own Anthropic API key (**secret**) | The user saves it in *Write with AI*. Removed by *Clear key*. Read only by `features/ai/keyStore.ts` (eslint-enforced) and sent only to `api.anthropic.com` |
 | `streusel.navCollapsed` | `'1'` (side nav collapsed) or `'0'` (expanded). A UI preference, not secret | The user toggles the side nav (#37). Ignored at phone width |
 
-Nothing else is stored: no filenames, no upload history, no patterns, no AI prompts or completions.
+Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions.
 
 ## Secrets on the hosted instance
 

@@ -1,12 +1,14 @@
 import { timingSafeEqual } from 'node:crypto';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import type { ApiErrorResponse, HealthResponse } from '@streusel/shared';
 import type { ApiConfig } from './config.js';
 import type { JobsRepo } from './jobs/repo.js';
 import { jobRoutes } from './jobs/routes.js';
 import type { UploadStorage } from './jobs/storage.js';
+import { trackRoutes } from './tracks/routes.js';
+import { TrackStorageError, type TrackStorage } from './tracks/storage.js';
 
 const SERVICE = 'api';
 
@@ -14,6 +16,7 @@ export interface ServerDeps {
   config: ApiConfig;
   repo: JobsRepo;
   storage: UploadStorage;
+  tracks: TrackStorage;
   /** Tests capture log output here. */
   logStream?: NodeJS.WritableStream;
 }
@@ -25,7 +28,7 @@ function tokenMatches(given: unknown, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function buildServer({ config, repo, storage, logStream }: ServerDeps) {
+export async function buildServer({ config, repo, storage, tracks, logStream }: ServerDeps) {
   const app: FastifyInstance = Fastify({
     logger: {
       level: config.logLevel,
@@ -41,6 +44,19 @@ export async function buildServer({ config, repo, storage, logStream }: ServerDe
     trustProxy: config.trustProxy,
     requestIdHeader: false,
     genReqId: () => crypto.randomUUID(),
+    logController: new LogController({ disableRequestLogging: true }),
+  });
+
+  app.addHook('onResponse', async (request, reply) => {
+    request.log.info(
+      {
+        method: request.method,
+        route: request.routeOptions.url,
+        statusCode: reply.statusCode,
+        responseTime: reply.elapsedTime,
+      },
+      'request completed',
+    );
   });
 
   app.addHook('onSend', async (request, reply) => {
@@ -77,15 +93,24 @@ export async function buildServer({ config, repo, storage, logStream }: ServerDe
   app.get('/health', async (request, reply): Promise<HealthResponse> => {
     try {
       await repo.ping();
-      return { status: 'ok', service: SERVICE, release: config.release };
-    } catch (err) {
-      request.log.warn({ err }, 'Health check: database unreachable');
+    } catch {
+      request.log.warn({ errCode: 'DATABASE_UNAVAILABLE' }, 'Health check: database unreachable');
       reply.code(503);
       return { status: 'unavailable', service: SERVICE, release: config.release };
     }
+    try {
+      await tracks.ensureReady();
+    } catch (error) {
+      const errCode = error instanceof TrackStorageError ? error.errCode : 'UNKNOWN';
+      request.log.warn({ errCode }, 'Tracks folder unavailable');
+      reply.code(503);
+      return { status: 'unavailable', service: SERVICE, release: config.release };
+    }
+    return { status: 'ok', service: SERVICE, release: config.release };
   });
 
   await app.register(jobRoutes, { config, repo, storage });
+  await app.register(trackRoutes, { repo, tracks });
 
   return app;
 }

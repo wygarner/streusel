@@ -27,8 +27,36 @@ for path in /health /api/health; do
 done
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+TRACK_NAME="smoke-$(date +%s)"
+RENAMED_TRACK="$TRACK_NAME-renamed"
+track_created=false
+cleanup() {
+  if [[ "$track_created" == true ]]; then
+    curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/library/$TRACK_NAME" >/dev/null 2>&1 || true
+    curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/library/$RENAMED_TRACK" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
 AUDIO="$WORK/fixture.wav"
+
+created_track=$(curl -fsS ${AUTH[@]+"${AUTH[@]}"} -H 'content-type: application/json' \
+  -d "{\"name\":\"$TRACK_NAME\",\"code\":\"s(\\\"bd\\\")\"}" "$BASE/api/tracks/library") \
+  || fail "POST /api/tracks/library failed"
+[[ "$(echo "$created_track" | field name)" == "$TRACK_NAME" ]] || fail "track create returned wrong name"
+track_created=true
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/library/$TRACK_NAME" | grep -q 's(\\"bd\\")' \
+  || fail "GET track did not return its code"
+renamed_track=$(curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X PATCH -H 'content-type: application/json' \
+  -d "{\"name\":\"$RENAMED_TRACK\"}" "$BASE/api/tracks/library/$TRACK_NAME") \
+  || fail "PATCH track failed"
+[[ "$(echo "$renamed_track" | field name)" == "$RENAMED_TRACK" ]] || fail "track rename returned wrong name"
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/library/$RENAMED_TRACK" >/dev/null \
+  || fail "DELETE track failed"
+track_created=false
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/library" | grep -q "$RENAMED_TRACK" \
+  && fail "deleted track remains in list"
+echo "smoke: track round-trip ok"
 
 # 20 s of a gated 110 Hz tone (a note every 0.5 s), synthesized, so no real recording is involved.
 # shellcheck disable=SC2086
