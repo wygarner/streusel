@@ -1,7 +1,7 @@
 # Saved tracks: Library and Imports
 
 **Issue:** [#40](https://github.com/wygarner/streusel/issues/40)  
-**Status:** Planned, awaiting approval ([product brief](../../../../tasks/saved-tracks/product-brief.md), [task brief](../../../../tasks/saved-tracks/task-brief.md))  
+**Status:** Planned, approved 2026-11-18 ([product brief](../../../../tasks/saved-tracks/product-brief.md), [task brief](../../../../tasks/saved-tracks/task-brief.md))  
 **Builds on:** [Side navigation](../side-navigation/README.md) (#37), which shipped Library and Imports as empty states.
 
 ## User problem and outcome

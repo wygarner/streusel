@@ -2,7 +2,7 @@
 title: Saved tracks as .js files in Library and Imports, with conversion on Imports
 type: new-feature
 issue: 40
-status: awaiting-plan-approval
+status: approved
 ---
 
 # Task brief: Saved tracks
@@ -271,6 +271,6 @@ pnpm stack:up && pnpm smoke
 
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
-| Product brief, feature doc and this task brief | `docs/saved-tracks-product-brief` | `develop`, refs #40, no `Closes` | Open ([#39](https://github.com/wygarner/streusel/pull/39)), awaiting plan approval |
+| Product brief, feature doc and this task brief | `docs/saved-tracks-product-brief` | `develop`, refs #40, no `Closes` | Open ([#39](https://github.com/wygarner/streusel/pull/39)), plan approved 2026-11-18, awaiting merge |
 | PR 1: contracts, migration, API, compose, ops, system docs (subtasks 1–6) | `new-feature/40-saved-tracks-api`, cut from `develop` **after #39 merges** | `develop`, refs #40 (does not close it) | Not started |
 | PR 2: web client and remaining docs (subtasks 7–11) | `new-feature/40-saved-tracks-web`, cut from `develop` **after PR 1 merges** (not from the PR 1 branch) | `develop`, `Closes #40` | Not started |
