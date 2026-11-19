@@ -1,16 +1,17 @@
-// A minimal client-side router for the app's three static pages (task: collapsible-side-nav).
+// A minimal client-side router for the app's static pages (task: collapsible-side-nav).
 // No params, loaders or nesting, so no router dependency. Caddy and `vite preview` serve index.html
 // for any path, so every page can be reloaded or linked to directly.
 
 import { useSyncExternalStore, type MouseEvent } from 'react';
 
-export const ROUTES = ['library', 'imports', 'create'] as const;
+export const ROUTES = ['library', 'imports', 'create', 'sounds'] as const;
 export type Route = (typeof ROUTES)[number];
 
 export const ROUTE_PATHS: Record<Route, string> = {
   library: '/library',
   imports: '/imports',
   create: '/create',
+  sounds: '/sounds',
 };
 
 /** `/` is Create. Returns null for a path that is no page (the app then redirects to Create). */

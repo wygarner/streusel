@@ -8,6 +8,7 @@ import { redirect, ROUTE_PATHS, useRoute } from './lib/router';
 import { CreatePage } from './pages/CreatePage';
 import { ImportsPage } from './pages/ImportsPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { SoundsPage } from './pages/SoundsPage';
 
 export const STARTER_CODE = `setcps(120/60/4)
 
@@ -25,7 +26,7 @@ export interface AppProps {
 }
 
 /**
- * The app shell: side nav and three pages (product doc: side-navigation). Editor text and the
+ * The app shell: side nav and its pages (product doc: side-navigation). Editor text and the
  * conversion live here, above the pages, so moving between pages keeps them.
  */
 export function App({ sourceUrl, timings }: AppProps) {
@@ -33,6 +34,10 @@ export function App({ sourceUrl, timings }: AppProps) {
   const { ask, dialog } = useOperatorTokenPrompt();
   const conversion = useConversion({ ask, onSource: setCode, timings });
   const { route, known } = useRoute();
+  // Sounds loads its own player, so it mounts on the first visit only (Create's player isn't slowed
+  // until then), then stays mounted and hidden like Create, keeping its loaded sounds.
+  const [soundsVisited, setSoundsVisited] = useState(route === 'sounds');
+  if (route === 'sounds' && !soundsVisited) setSoundsVisited(true);
 
   // An address that is no page goes to Create (product decision: no "not found" page).
   useEffect(() => {
@@ -64,6 +69,7 @@ export function App({ sourceUrl, timings }: AppProps) {
           />
           {route === 'library' && <LibraryPage />}
           {route === 'imports' && <ImportsPage />}
+          {soundsVisited && <SoundsPage active={route === 'sounds'} />}
         </main>
         <footer className="mx-auto w-full max-w-4xl px-4 pb-8 text-sm text-muted-foreground">
           {/* AGPL-3.0 §13: offer the source to everyone who uses the app over a network. */}

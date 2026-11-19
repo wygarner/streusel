@@ -14,7 +14,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 | Player CSP | Limits what pattern code can load or send (below). |
 | Lint rule | `no-restricted-imports` bans `@strudel/*`, `superdough` and `@streusel/pattern-gen/headless` everywhere in `apps/web/src` except `src/player/`. The e2e test also checks that the built app bundle has no evaluator in it. |
 | Plain CodeMirror in the app | `@strudel/codemirror` is not used: it bundles the evaluator. The editor is CodeMirror with JavaScript highlighting. |
-| One frame for the app's lifetime | The player lives on the Create page, which stays mounted (hidden) while the user is on Library or Imports, so the frame is never re-created by navigation. Leaving Create sends `stop`. Routes carry no data to the player (#37). |
+| Two frames, each kept for the app's lifetime | **Create** and **Sounds** each have their own player iframe: the same `player.html`, rendered by one `PlayerFrame` component, so the sandbox attributes are defined once. Create's player mounts with the app. The Sounds player mounts on the first visit to `/sounds`, so Create's startup is unaffected until then. Each page stays mounted (hidden) while the user is elsewhere, so navigation never re-creates a frame. Leaving either page sends `stop` to its own player, and the two pages are never visible together, so only one sound plays at a time. The Sounds player receives only `preview` and `stop`, never `evaluate`. Routes carry no data to either player (#37). |
 
 ## Protocol (`v: 1`)
 
@@ -36,6 +36,8 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 ## CSPs
 
 Both are defined in `apps/web/src/csp.ts` and injected as `<meta>` tags into the built HTML (the player's by the inlining plugin, with the inline script's hash). They are not injected in `vite dev`, because HMR needs inline scripts; the sandbox attribute still applies there. Caddy adds the directives that only work as a header (`frame-ancestors 'self'; object-src 'none'; base-uri 'none'`) to every page. Header and meta policies intersect, so a header can only narrow a page's policy.
+
+Both player iframes (Create and Sounds) load the same `player.html`, so they share one CSP.
 
 **Player** (`player.html`):
 
@@ -73,6 +75,8 @@ General MIDI comes from `@strudel/soundfonts` 1.3.0. Its `.js` font text is fetc
 Previews are built inside the player from fixed templates: a four-note phrase for pitched groups, a short beat for drum-machine banks, or one hit for one-shot groups, all at `setcps(0.5)`. Before evaluation, samples preload their first URL through `@strudel/webaudio`'s `loadBuffer(url, audioContext, label, 0)`; GM preloads with `getFontBufferSource(font, { note: 'c3' }, audioContext)`. A 10-second timeout reports `sound_unavailable`. Playback stops after one 2-second cycle plus a 0.5-second tail.
 
 Startup budget measurements (2026-11-19, headless Chromium, production preview, live GitHub, median of five new browser contexts): Create's Play-enabled time rose from 410 ms to 630 ms (+220 ms), within the 500 ms budget. The catalog arrived with ready at the same 630 ms median, within the 3-second budget. `player.html` grew from 241.85 KB gzip to 276.35 KB gzip (+34.50 KB), within the 150 KB budget.
+
+Sounds page (2026-11-19, same method): from navigating to `/sounds` to the catalog listed with a fetched group (Piano), the median was 1,025 ms (runs 950–1,682 ms), within the 3-second budget. Create's Play-enabled median in the same runs was 645 ms. The page adds no code to `player.html`, which is unchanged.
 
 ## Starting audio
 
