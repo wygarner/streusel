@@ -11,6 +11,7 @@ export interface NewJob {
 export interface JobsRepo {
   create(job: NewJob): Promise<void>;
   get(id: string): Promise<JobRow | undefined>;
+  markImported(id: string): Promise<'ok' | 'not_found' | 'not_ready' | 'already_imported'>;
   /** Marks uploads as deleted (sweep). */
   clearUploadKeys(keys: string[]): Promise<void>;
   /** Throws if the database is unreachable. */
@@ -36,12 +37,34 @@ export class PostgresJobsRepo implements JobsRepo {
         duration_sec: null,
         upload_key: job.uploadKey,
         result: null,
+        imported_at: null,
       })
       .execute();
   }
 
   async get(id: string): Promise<JobRow | undefined> {
     return this.db.selectFrom('jobs').selectAll().where('id', '=', id).executeTakeFirst();
+  }
+
+  async markImported(id: string): Promise<'ok' | 'not_found' | 'not_ready' | 'already_imported'> {
+    const updated = await this.db
+      .updateTable('jobs')
+      .set({ imported_at: new Date() })
+      .where('id', '=', id)
+      .where('status', '=', 'succeeded')
+      .where('imported_at', 'is', null)
+      .returning('id')
+      .executeTakeFirst();
+    if (updated) return 'ok';
+
+    const row = await this.db
+      .selectFrom('jobs')
+      .select(['status', 'imported_at'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+    if (!row) return 'not_found';
+    if (row.status !== 'succeeded') return 'not_ready';
+    return 'already_imported';
   }
 
   async clearUploadKeys(keys: string[]): Promise<void> {

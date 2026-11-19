@@ -14,7 +14,7 @@ Every command below is a script in the root `package.json`. Run them from the re
 | `pnpm hosted:rollback` | `deploy.sh --rollback`: redeploys the previously verified version | Mac mini |
 | `pnpm hosted:smoke [url]` | `deploy/smoke.sh` against the hosted stack: health plus a synthesized conversion | Mac mini |
 | `pnpm hosted:status` / `hosted:logs` | `docker compose ps` / `logs -f` for the hosted stack | Mac mini |
-| `pnpm hosted:backup` | `deploy/hosted/backup.sh`: a database dump now (launchd also runs it nightly) | Mac mini |
+| `pnpm hosted:backup` | `deploy/hosted/backup.sh`: database and saved-track archives now (launchd also runs it nightly) | Mac mini |
 
 ## Versioning
 
@@ -49,7 +49,7 @@ Every migration must work with the image released before it, because rollback le
 
 ## Backups and restore
 
-The `local.streusel.backup` launchd agent runs `backup.sh` nightly at 03:30. It writes `BACKUP_DIR/streusel-YYYY-MM-DD.sql.gz` and keeps 14 days. `BACKUP_DIR` should be a folder Time Machine covers. The dumps hold job metadata and note events only, never audio or filenames. `pnpm hosted:backup` takes one now. To restore:
+The `local.streusel.backup` launchd agent runs `backup.sh` nightly at 03:30. It writes `BACKUP_DIR/streusel-YYYY-MM-DD.sql.gz` and `streusel-tracks-YYYY-MM-DD.tar.gz`, and keeps 14 days. `BACKUP_DIR` should be a folder Time Machine covers. The database dump holds job metadata and note events; the track archive holds names and Strudel code. Neither contains audio. `pnpm hosted:backup` takes both now. To restore the database:
 
 ```sh
 C="docker compose --env-file deploy/hosted/.env"
@@ -59,6 +59,8 @@ $C start api worker
 ```
 
 Restore into a fresh database volume (`$C down`, then remove the `streusel_pgdata` volume, then `$C up -d postgres`) when the existing schema is in the way.
+
+Restore tracks while the API is stopped by extracting the tracks archive beside `TRACKS_HOST_DIR`, then start the API and verify `/health`. Preserve the archive's `library/` and `imports/` structure and ensure uid 10001 can write both folders.
 
 ## Hosted instance setup (once, on the Mac mini)
 
@@ -89,6 +91,8 @@ Record each result in the sign-off PR before setting `released: true`.
 
 - [ ] `pnpm hosted:deploy 0.1.0` ends with `deploy: v0.1.0 live and verified`.
 - [ ] `pnpm hosted:smoke` passes.
+- [ ] Save a Library track on the hosted Mac, restart the API, and confirm the track remains readable.
+- [ ] `pnpm hosted:backup` creates the saved-track archive and it contains the Library track without any audio.
 - [ ] **Tunnel body limit:** through the ngrok URL, upload a file of exactly `MAX_UPLOAD_MB` (50 MB) and one just over it. Expected: the first is accepted and the second gets the "too large" message. Record the result in [stack.md § Public URL / tunnel](../engineering/stack.md).
 - [ ] **OAuth:** a private window gets the Google sign-in. The allowed account gets in. A second Google account gets 403.
 - [ ] **Playback:** convert a short track, press Play, and hear it, in Chrome and in Safari. If Safari shows "Click to start audio" inside the player, note it in [player-sandbox.md § Starting audio](../engineering/player-sandbox.md).

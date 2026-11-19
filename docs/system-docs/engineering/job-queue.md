@@ -23,8 +23,12 @@ POST /jobs ──▶ queued ──claim──▶ running ──▶ succeeded
 | `upload_key` | API; worker sets it to null | `uploads/{jobId}` under `STORAGE_DIR`. Null means the file is gone |
 | `result` | Worker | A `ConversionResult` (jsonb). Validated against the shared schema |
 | `duration_sec` | Worker | Probed audio duration |
+| `imported_at` | API | Set once when a succeeded result is saved to Imports; null otherwise |
 
 There is no filename column, and there never will be.
+
+The API conditionally sets `imported_at` only for a `succeeded` job whose value is still null. It is
+not part of claiming, leases or worker completion, and the worker never reads it.
 
 ## Claiming (worker)
 

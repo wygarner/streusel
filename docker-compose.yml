@@ -45,6 +45,21 @@ services:
       disable: true
     restart: 'no'
 
+  # Ensure the bind-mounted track folders are writable by the non-root API process (uid 10001).
+  tracks-init:
+    image: busybox:1.37
+    command:
+      [
+        'sh',
+        '-c',
+        'mkdir -p /tracks/library /tracks/imports && chown -R 10001:10001 /tracks/library /tracks/imports',
+      ]
+    volumes:
+      - ${TRACKS_HOST_DIR:-./tracks}:/tracks
+    healthcheck:
+      disable: true
+    restart: 'no'
+
   api:
     image: ghcr.io/wygarner/streusel-api:${STREUSEL_TAG:-local}
     build: *api-build
@@ -60,8 +75,11 @@ services:
       OPERATOR_TOKEN:
     volumes:
       - uploads:/data
+      - ${TRACKS_HOST_DIR:-./tracks}:/tracks
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      tracks-init:
         condition: service_completed_successfully
     restart: unless-stopped
 
