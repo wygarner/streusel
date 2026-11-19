@@ -1,7 +1,7 @@
 ---
 title: Saved tracks as .js files in Library and Imports, with conversion on Imports
 type: new-feature
-issue: null
+issue: 40
 status: ready-for-engineering-planning
 ---
 
@@ -58,7 +58,7 @@ Full list: [feature doc § Acceptance criteria](../../docs/product-docs/features
 ## Links
 
 - Durable product doc: [Saved tracks](../../docs/product-docs/features/saved-tracks/README.md)
-- Issue: none yet
+- Issue: [#40](https://github.com/wygarner/streusel/issues/40)
 - Builds on: [Side navigation (#37)](../../docs/product-docs/features/side-navigation/README.md) and [Web app](../../docs/product-docs/features/web-app/README.md) (the conversion flow being moved)
 - [Architecture](../../docs/system-docs/engineering/architecture.md): "saved patterns on the server" is out of scope for v1, and this feature changes that. Also covers audio retention, logging and the sandbox.
 - [Stack](../../docs/system-docs/engineering/stack.md): Fastify, compose and the backup row

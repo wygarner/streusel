@@ -1,6 +1,6 @@
 # Saved tracks: Library and Imports
 
-**Issue:** none yet  
+**Issue:** [#40](https://github.com/wygarner/streusel/issues/40)  
 **Status:** Product brief ready for engineering planning ([product brief](../../../../tasks/saved-tracks/product-brief.md))  
 **Builds on:** [Side navigation](../side-navigation/README.md) (#37), which shipped Library and Imports as empty states.
 
