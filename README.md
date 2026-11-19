@@ -23,4 +23,4 @@ Details: [developer setup](docs/system-docs/engineering/developer-setup.md). Rel
 
 ## License
 
-[AGPL-3.0](LICENSE). Streusel is built on Strudel, which is AGPL-3.0-or-later.
+[AGPL-3.0](LICENSE). Streusel is built on Strudel, which is AGPL-3.0-or-later. See the [third-party sounds notice](docs/third-party-sounds.md) for sample and soundfont credits.
