@@ -97,7 +97,7 @@ export function SidePanel({
         {soundsOpened && (
           <SoundsTab
             visible={shown('sounds')}
-            onInsert={(text) => editor.current?.insertInline(text)}
+            onInsert={(entry) => editor.current?.insertSound(entry)}
             onPreviewStart={stopCreate}
             stopRef={stopSounds}
           />

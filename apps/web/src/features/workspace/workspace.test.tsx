@@ -365,6 +365,17 @@ describe('Sounds tab', () => {
     expect(doc()).toBe('s("bd sd")');
   });
 
+  it('with the cursor outside any string, Insert adds a playable s("name"), never a bare name', async () => {
+    fakeApi({});
+    const user = renderApp();
+    const file = 'stack(\n  s("hh*8"),\n)\n';
+    setDoc(file, { anchor: file.length }); // the end of the file
+    await openSounds(user);
+    await user.click(within(panel()).getByRole('button', { name: 'Insert sawtooth' }));
+    expect(doc()).toBe('stack(\n  s("hh*8"),\n)\ns("sawtooth")');
+    expect(within(panel()).getByRole('status')).toHaveTextContent('Inserted s("sawtooth").');
+  });
+
   it('one sound at a time: a preview stops Create, Play stops the preview, leaving the tab stops it', async () => {
     fakeApi({});
     const user = renderApp();

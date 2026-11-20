@@ -154,3 +154,33 @@ test('the Sounds tab loads its own sandboxed player on first use and inserts a n
     panel(page).getByRole('button', { name: 'Preview sawtooth', exact: true }),
   ).toBeEnabled();
 });
+
+test('inserting a sound with the cursor at the end of the file still plays (no "is not defined")', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto('/create');
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await panel(page).getByRole('tab', { name: 'Sounds' }).click();
+  const insert = panel(page).getByRole('button', { name: 'Insert sawtooth', exact: true });
+  await expect(insert).toBeVisible({ timeout: 20_000 });
+  await insert.click();
+  await expect.poll(() => editorText(page)).toContain('s("sawtooth")');
+
+  const play = page.getByRole('button', { name: 'Play' });
+  await expect(play).toBeEnabled({ timeout: 20_000 });
+  await play.click();
+  const start = page.frameLocator('iframe[title="Pattern player"]').getByRole('button', {
+    name: 'Click to start audio',
+  });
+  const playing = page.getByRole('status').filter({ hasText: 'Playing' });
+  const first = await Promise.race([
+    start.waitFor({ timeout: 15_000 }).then(() => 'start' as const),
+    playing.waitFor({ timeout: 15_000 }).then(() => 'playing' as const),
+  ]);
+  if (first === 'start') await start.click();
+  await expect(playing).toBeVisible();
+  await expect(page.getByText('The pattern has an error.')).toHaveCount(0);
+  await expect(page.getByText(/is not defined/)).toHaveCount(0);
+});

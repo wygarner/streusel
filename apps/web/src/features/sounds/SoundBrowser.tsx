@@ -43,8 +43,8 @@ export function SoundBrowser({
   sticky = true,
 }: {
   player: Player;
-  /** Shown as an Insert button per sound (Create's Sounds tab). */
-  onInsert?: (text: string, entry: CatalogEntry) => void;
+  /** Shown as an Insert button per sound (Create's Sounds tab). Returns the text actually inserted. */
+  onInsert?: (entry: CatalogEntry) => string | null | undefined;
   /** Called before a preview starts, so other playback can stop (one sound at a time). */
   onPreviewStart?: () => void;
   headingLevel?: 2 | 3;
@@ -111,9 +111,8 @@ export function SoundBrowser({
 
   const insert = onInsert
     ? (entry: CatalogEntry) => {
-        const text = copyText(entry);
-        onInsert(text, entry);
-        setNotice(`Inserted ${text}.`);
+        const inserted = onInsert(entry);
+        if (inserted) setNotice(`Inserted ${inserted}.`);
       }
     : undefined;
 

@@ -155,7 +155,10 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 - A fifth tab, **Sounds**, after Imports. It shows the same sound list as the [Sounds page](../strudel-sound-parity/README.md#sounds-page): groups that can be collapsed, search that ignores case and matches part of a name, an "Unavailable right now" group, and "No sounds match" with Clear search.
 - Each sound has **Preview**, **Copy** and **Insert**.
-  - **Insert** puts the sound's text **inline at the cursor**, or over the selection: the name (`piano`), or `.bank("RolandTR808")` for a drum-machine bank. It adds no line breaks, so the user can type `s("` and then pick a sound. One Insert is one undo step, and it never plays.
+  - **Insert** puts the sound in **at the cursor, always as valid code**. One Insert is one undo step, it adds no line breaks, and it never plays.
+    - Cursor inside a pattern string (`s("bd |")`): the name, spaced from its neighbours (`s("bd piano")`).
+    - Cursor outside a string: `s("piano")`. A bare name there would be read as a JavaScript variable and fail with "piano is not defined" (fixed 2026-11-20).
+    - A drum-machine bank: `.bank("RolandTR808")` chained onto the call whose string the cursor is in, or right after a `)`. Anywhere else it inserts a short starter, `s("bd sd").bank("RolandTR808")`.
   - **Preview** plays the same short phrase as on the Sounds page. **One sound at a time:** a preview stops what Create is playing, pressing Play stops a preview, and leaving the tab, hiding the panel or leaving Create stops it.
 - The tab's player loads the first time the tab is opened, so Create's startup is unchanged.
 - The credits stay on the Sounds page.
