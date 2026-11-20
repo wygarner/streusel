@@ -29,6 +29,8 @@ export interface EditorHandle {
   cancelAi(): void;
   /** True when the user changed the document after the last committed AI change. */
   editedSinceLastAi(): boolean;
+  /** Replaces the whole document as one undo step (Revert, so the revert itself can be undone). */
+  replace(code: string): void;
 }
 
 /** Marks changes the app makes itself (sync, streaming, restore), as opposed to user edits. */
@@ -231,6 +233,11 @@ export function CodeEditor({
         restore(v, started.state);
       },
       editedSinceLastAi: () => editedSinceAi.current,
+      replace(code) {
+        const v = view.current;
+        if (!v || ai.current || v.state.doc.toString() === code) return;
+        replaceAll(v, code, true, 'ai.revert');
+      },
     }),
     [],
   );

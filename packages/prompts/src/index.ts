@@ -4,7 +4,10 @@ import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/m
 import { SYSTEM_V1 } from './v1/system.js';
 import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 
-/** The version behind `buildRequest` (one-shot new/edit). Removed with it once the chat UI ships (#46). */
+/**
+ * The version behind `buildRequest` (one-shot new/edit). The app no longer uses it (the chat, #46,
+ * uses v2); it stays so the eval keeps scoring the v1 fixtures comparably.
+ */
 export const PROMPT_VERSION = 'v1';
 /** The version behind `buildChatRequest` (the Create workspace chat). */
 export const CHAT_PROMPT_VERSION = 'v2';

@@ -8,7 +8,8 @@ import {
   ResizablePanel,
   type PanelImperativeHandle,
 } from '../components/ui/resizable';
-import { AiPanel } from '../features/ai/AiPanel';
+import { ChatTab } from '../features/ai/chat/ChatTab';
+import { useChat } from '../features/ai/chat/useChat';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { PatternPanel } from '../features/editor/PatternPanel';
 import type { Tracks } from '../features/tracks/useTracks';
@@ -62,7 +63,20 @@ export function CreatePage({
   const closeSheet = useCallback(() => setSheetOpen(false), []);
   const togglePanel = () => (desktop ? prefs.setOpen(!prefs.open) : setSheetOpen((o) => !o));
 
-  const chat = <AiPanel code={code} onCode={setCode} />;
+  // The chat lives here, on a page that is never unmounted, so it survives navigation (C16). It is
+  // cleared whenever a different document is loaded (Open, New): the editor resets its state first
+  // (a child effect), so a reply that was streaming can't write into the newly loaded track.
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const getCode = useCallback(() => codeRef.current, []);
+  const conversation = useChat({ editor, getCode });
+  const clearChat = conversation.clear;
+  const firstLoad = useRef(tracks.loadId);
+  useEffect(() => {
+    if (tracks.loadId !== firstLoad.current) clearChat();
+  }, [tracks.loadId, clearChat]);
+
+  const chat = <ChatTab chat={conversation} />;
   const sidePanel = (
     <SidePanel
       tracks={tracks}

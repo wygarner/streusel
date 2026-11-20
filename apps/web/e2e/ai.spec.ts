@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-// The provider call from a real browser under the production CSP. The provider is faked by Playwright
-// (no real key, no cost): the test checks the request leaves the browser for api.anthropic.com only,
-// and the streamed code lands in the editor without playing.
+// The Create chat (#46) from a real browser under the production CSP. The provider is faked by
+// Playwright (no real key, no cost): the test checks the request leaves the browser for
+// api.anthropic.com only, the reply shows in the chat, and its file lands in the editor without
+// playing, as one undo step.
 const CODE = 'setcps(96/60/4)\n\n// E2E-COMPLETION\nstack(\n  s("bd ~ sd ~"),\n)\n';
+const REPLY = `Here is a simple beat at 96 BPM.\n<file>\n${CODE}</file>`;
 
 function sse(text: string) {
   const ev = (type: string, data: object) =>
@@ -32,7 +34,7 @@ function sse(text: string) {
   ].join('');
 }
 
-test('AI generation streams into the editor from the browser, under the app CSP', async ({
+test('chat streams a file into the editor from the browser, under the app CSP', async ({
   page,
   baseURL,
 }) => {
@@ -51,7 +53,7 @@ test('AI generation streams into the editor from the browser, under the app CSP'
     await route.fulfill({
       status: 200,
       headers: { ...cors, 'content-type': 'text/event-stream' },
-      body: sse(CODE),
+      body: sse(REPLY),
     });
   });
   const otherRequests: string[] = [];
@@ -69,17 +71,25 @@ test('AI generation streams into the editor from the browser, under the app CSP'
     if (/Content Security Policy/i.test(m.text())) cspViolations.push(m.text());
   });
 
-  await page.goto('/');
+  await page.goto('/create');
+  const before = await page.locator('.cm-content').innerText();
   await page.getByLabel('Anthropic API key').fill('sk-ant-e2e-fake-key');
   await page.getByRole('button', { name: 'Save key' }).click();
-  await page.getByLabel('Prompt', { exact: true }).fill('a simple beat at 96 BPM');
-  await page.getByRole('button', { name: 'Generate' }).click();
+  await page.getByLabel('Message', { exact: true }).fill('a simple beat at 96 BPM');
+  await page.keyboard.press('Enter');
 
-  await expect(page.getByText('Done. Review the code, then press Play.')).toBeVisible({
-    timeout: 15_000,
-  });
+  const log = page.getByRole('log', { name: 'Conversation' });
+  await expect(log.getByText('Changed the file')).toBeVisible({ timeout: 15_000 });
+  await expect(log).toContainText('Here is a simple beat at 96 BPM.');
+  await expect(log).not.toContainText('<file>');
   await expect(page.locator('.cm-content')).toContainText('E2E-COMPLETION');
   await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toHaveCount(0);
+
+  // One undo step puts the file back.
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.cm-content')).not.toContainText('E2E-COMPLETION');
+  expect(await page.locator('.cm-content').innerText()).toBe(before);
   expect(
     providerCalls.some((c) => c.startsWith('POST https://api.anthropic.com/v1/messages')),
   ).toBe(true);

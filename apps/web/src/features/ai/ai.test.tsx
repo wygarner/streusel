@@ -1,3 +1,6 @@
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { CHANGED_FILE_MARK } from '@streusel/prompts';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,36 +9,99 @@ import {
   anthropicStream,
   FAST,
   fakeApi,
+  FakeTracks,
   job,
   json,
   RESULT,
   type Recorded,
 } from '../../test/fake-api';
-import { GENERATION_MESSAGES } from './AiPanel';
+import { GENERATION_MESSAGES } from './generate';
 
 const KEY = 'sk-ant-TEST-SENTINEL-KEY-0001';
-const PROMPT = 'PROMPT-SENTINEL a dub techno groove';
-const COMPLETION = 'setcps(118/60/4)\n\n// COMPLETION-SENTINEL\nstack(\n  s("bd*4"),\n)\n';
+const PROMPT = 'PROMPT-SENTINEL add a dub techno groove';
+const FILE = 'setcps(118/60/4)\n\n// COMPLETION-SENTINEL\nstack(\n  s("bd*4"),\n)\n';
+const REPLY = `REPLY-SENTINEL Added a four-on-the-floor kick.\n<file>\n${FILE}</file>`;
 
-const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
-
-function renderApp() {
+function renderApp(path = '/create') {
+  window.history.replaceState(null, '', path);
   const user = userEvent.setup();
   render(<App sourceUrl="https://example.org/src" timings={FAST} />);
   return user;
 }
+
+const view = () =>
+  EditorView.findFromDOM(
+    screen.getByTestId('code-editor').querySelector<HTMLElement>('.cm-editor')!,
+  )!;
+const doc = () => view().state.doc.toString();
+const setDoc = (text: string) =>
+  act(() => view().dispatch({ changes: { from: 0, to: view().state.doc.length, insert: text } }));
+const conversation = () => screen.queryByRole('log', { name: 'Conversation' });
 
 async function saveKey(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Anthropic API key'), KEY);
   await user.click(screen.getByRole('button', { name: 'Save key' }));
 }
 
-async function generate(user: ReturnType<typeof userEvent.setup>, prompt = PROMPT) {
-  await user.type(screen.getByLabelText('Prompt'), prompt);
-  await user.click(screen.getByRole('button', { name: 'Generate' }));
+async function send(user: ReturnType<typeof userEvent.setup>, message = PROMPT) {
+  await user.type(screen.getByLabelText('Message'), message);
+  await user.click(screen.getByRole('button', { name: 'Send' }));
 }
 
-/** Everything a request carried, as text: URL, headers and body. */
+/** Provider replies in order; the last repeats. */
+function replies(...list: ((init?: RequestInit) => Response)[]) {
+  let n = 0;
+  return (init?: RequestInit) => list[Math.min(n++, list.length - 1)]!(init);
+}
+
+const providerBodies = (requests: Recorded[]) =>
+  requests
+    .filter((r) => r.url.startsWith('https://api.anthropic.com/'))
+    .map(
+      (r) =>
+        JSON.parse(r.body as string) as {
+          system: string;
+          messages: { role: string; content: { text: string }[] }[];
+        },
+    );
+
+/** A stream that sends a partial file and then waits until it is aborted, like a real fetch. */
+function hangingStream(partial: string) {
+  return (init?: RequestInit) => {
+    const enc = new TextEncoder();
+    const ev = (type: string, data: object) =>
+      enc.encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(
+          ev('message_start', {
+            message: {
+              id: 'msg_hang',
+              type: 'message',
+              role: 'assistant',
+              model: 'claude-opus-5-5',
+              content: [],
+              stop_reason: null,
+              stop_sequence: null,
+              usage: { input_tokens: 1, output_tokens: 1 },
+            },
+          }),
+        );
+        c.enqueue(
+          ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
+        );
+        c.enqueue(
+          ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: partial } }),
+        );
+        init?.signal?.addEventListener('abort', () =>
+          c.error(new DOMException('The operation was aborted.', 'AbortError')),
+        );
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+}
+
 function serialize(r: Recorded): string {
   const headers = [...r.headers].map(([k, v]) => `${k}: ${v}`).join('\n');
   let body = '';
@@ -56,11 +122,11 @@ describe('AI key settings', () => {
   it('saves the key only in this browser and clears it', async () => {
     fakeApi({});
     const user = renderApp();
-    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
+    expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
     await saveKey(user);
     expect(localStorage.getItem('streusel.anthropicKey')).toBe(KEY);
     expect(document.body.textContent).not.toContain(KEY);
-    expect(screen.queryByLabelText('Anthropic API key')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Message')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear key' }));
     expect(localStorage.getItem('streusel.anthropicKey')).toBeNull();
@@ -68,52 +134,110 @@ describe('AI key settings', () => {
   });
 });
 
-describe('generation', () => {
-  it('new track: streams the code into the editor and does not play it', async () => {
+describe('chat', () => {
+  it('streams a changed file into the editor as one undo step, without playing it', async () => {
     const { requests } = fakeApi({
-      anthropic: anthropicStream([
-        '```js\nsetcps(118',
-        '/60/4)\n\n// COMPLETION-SENTINEL\nstack(\n  s("bd*4"),\n)\n```',
-      ]),
+      anthropic: anthropicStream([REPLY.slice(0, 40), REPLY.slice(40, 90), REPLY.slice(90)]),
     });
     const user = renderApp();
     const player = (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!;
     const posted = vi.spyOn(player, 'postMessage');
+    setDoc('s("hh*8")');
     await saveKey(user);
-    await generate(user);
+    await send(user);
 
-    await screen.findByText('Done. Review the code, then press Play.');
-    expect(editorText()).toContain('COMPLETION-SENTINEL');
-    expect(editorText()).not.toContain('```');
-    expect(posted).not.toHaveBeenCalled(); // no autoplay
+    const log = await screen.findByRole('log', { name: 'Conversation' });
+    await within(log).findByText('Changed the file');
+    expect(log).toHaveTextContent('REPLY-SENTINEL Added a four-on-the-floor kick.');
+    expect(log).not.toHaveTextContent('<file>');
+    expect(doc()).toBe(FILE);
+    expect(posted).not.toHaveBeenCalled(); // never plays
+
+    view().focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe('s("hh*8")');
 
     const call = requests.find((r) => r.url.startsWith('https://api.anthropic.com/'))!;
     expect(call.url).toBe('https://api.anthropic.com/v1/messages');
-    // SDK 1.x sends the key in the authorization header.
     expect(call.headers.get('authorization')).toContain(KEY);
     expect(call.headers.get('anthropic-dangerous-direct-browser-access')).toBe('true');
-    const body = JSON.parse(call.body as string);
+    const [body] = providerBodies(requests);
     expect(body).toMatchObject({ model: 'claude-opus-5-5', stream: true, fallbacks: 'default' });
-    expect(body.messages[0].content).toEqual([{ type: 'text', text: PROMPT }]);
+    expect(body!.system).toContain('<file>');
+    expect(body!.messages).toHaveLength(1);
+    expect(body!.messages[0]!.content.map((c) => c.text)).toEqual([
+      expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),
+      PROMPT,
+    ]);
   });
 
-  it('edit mode sends the current pattern as context, and the previous code can be restored', async () => {
-    const { requests } = fakeApi({ anthropic: anthropicStream([COMPLETION]) });
+  it('sends the conversation and the current file, including hand edits, on every turn', async () => {
+    const { requests } = fakeApi({
+      anthropic: replies(
+        anthropicStream([`Here is a beat.\n<file>\n${FILE}</file>`]),
+        anthropicStream(['It is 118 BPM.']),
+      ),
+    });
     const user = renderApp();
-    const before = editorText();
     await saveKey(user);
-    await user.click(screen.getByLabelText('Edit current pattern'));
-    await generate(user, 'make it faster');
-    await screen.findByText('Done. Review the code, then press Play.');
+    await send(user, 'write a beat');
+    await screen.findByText('Changed the file');
+    setDoc(`${FILE}// my own edit\n`);
+    await send(user, 'what tempo?');
+    await screen.findByText('It is 118 BPM.');
 
-    const body = JSON.parse(requests.find((r) => r.url.includes('anthropic'))!.body as string);
-    expect(body.messages[0].content[0].text).toContain('<pattern>');
-    expect(body.messages[0].content[0].text).toContain('setcps(120/60/4)');
-    expect(body.messages[0].content[1].text).toBe('make it faster');
-    expect(editorText()).toContain('COMPLETION-SENTINEL');
+    const [, second] = providerBodies(requests);
+    expect(second!.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(second!.messages[0]!.content[0]!.text).toBe('write a beat');
+    expect(second!.messages[1]!.content[0]!.text).toBe(`Here is a beat.\n\n${CHANGED_FILE_MARK}`);
+    expect(second!.messages[1]!.content[0]!.text).not.toContain('setcps');
+    expect(second!.messages[2]!.content[0]!.text).toContain('// my own edit');
+    expect(second!.messages[2]!.content[1]!.text).toBe('what tempo?');
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Restore previous code' }));
-    expect(editorText()).toBe(before);
+  it('a reply without a file leaves the editor untouched', async () => {
+    fakeApi({ anthropic: anthropicStream(['It runs at 120 BPM. Try:\n```js\nsetcps(1)\n```']) });
+    const user = renderApp();
+    const before = doc();
+    await saveKey(user);
+    await send(user, 'what tempo?');
+    await screen.findByText(/It runs at 120 BPM/);
+    expect(doc()).toBe(before);
+    expect(screen.queryByText('Changed the file')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revert this change' })).not.toBeInTheDocument();
+  });
+
+  it('Revert puts the file back, and is offered only until the user edits by hand', async () => {
+    fakeApi({ anthropic: anthropicStream([REPLY]) });
+    const user = renderApp();
+    setDoc('original');
+    await saveKey(user);
+    await send(user);
+    await user.click(await screen.findByRole('button', { name: 'Revert this change' }));
+    expect(doc()).toBe('original');
+    expect(screen.queryByRole('button', { name: 'Revert this change' })).not.toBeInTheDocument();
+
+    await send(user);
+    await screen.findByRole('button', { name: 'Revert this change' });
+    setDoc(`${FILE}// hand edit`);
+    expect(screen.queryByRole('button', { name: 'Revert this change' })).not.toBeInTheDocument();
+  });
+
+  it('the editor is read-only while a reply streams; Stop restores the file and keeps the chat', async () => {
+    fakeApi({ anthropic: hangingStream('Working on it.\n<file>\nsetcps(1)\ns("half') });
+    const user = renderApp();
+    setDoc('before');
+    await saveKey(user);
+    await send(user);
+    await waitFor(() => expect(doc()).toContain('s("half'));
+    expect(view().state.facet(EditorState.readOnly)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Stop reply' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Stop reply' }));
+    await screen.findByText('Stopped. The file is unchanged.');
+    expect(doc()).toBe('before');
+    expect(view().state.facet(EditorState.readOnly)).toBe(false);
+    expect(conversation()).toHaveTextContent(PROMPT);
   });
 
   it.each([
@@ -135,37 +259,108 @@ describe('generation', () => {
         ),
       GENERATION_MESSAGES.rate_limit,
     ],
-  ])('shows a plain message on %s, never the provider body', async (_name, reply, text) => {
+  ])('shows a plain message on %s; the file and the question stay', async (_name, reply, text) => {
     fakeApi({ anthropic: reply });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const user = renderApp();
+    setDoc('unchanged');
     await saveKey(user);
-    await generate(user);
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(text);
+    await send(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(doc()).toBe('unchanged');
+    expect(conversation()).toHaveTextContent(PROMPT);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('PROMPT-SENTINEL');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY);
   });
 
-  it('warns when the output was cut off', async () => {
-    fakeApi({ anthropic: anthropicStream([COMPLETION], 'max_tokens') });
+  it('says when the reply was cut off', async () => {
+    fakeApi({ anthropic: anthropicStream([`Here.\n<file>\n${FILE}`], 'max_tokens') });
     const user = renderApp();
     await saveKey(user);
-    await generate(user);
-    expect(await screen.findByRole('alert')).toHaveTextContent('cut off');
+    await send(user);
+    expect(await screen.findByText(/cut off/)).toBeInTheDocument();
+    expect(doc()).toBe(FILE);
   });
 
-  it('keeps no prompt or completion history', async () => {
-    fakeApi({ anthropic: anthropicStream([COMPLETION]) });
+  it('Enter sends and Shift+Enter adds a new line', async () => {
+    const { requests } = fakeApi({ anthropic: anthropicStream(['Ok.']) });
     const user = renderApp();
     await saveKey(user);
-    await generate(user);
-    await screen.findByText('Done. Review the code, then press Play.');
+    await user.type(
+      screen.getByLabelText('Message'),
+      'line one{Shift>}{Enter}{/Shift}line two{Enter}',
+    );
+    await screen.findByText('Ok.');
+    const [body] = providerBodies(requests);
+    expect(body!.messages[0]!.content[1]!.text).toBe('line one\nline two');
+    expect(screen.getByLabelText('Message')).toHaveValue('');
+  });
+
+  it('Clear chat, New and Open each clear the conversation', async () => {
+    fakeApi({
+      anthropic: anthropicStream(['Ok.']),
+      tracks: new FakeTracks({ library: [{ name: 'Other', code: 's("cp")' }] }),
+    });
+    const user = renderApp();
+    await saveKey(user);
+
+    await send(user);
+    await screen.findByText('Ok.');
+    await user.click(screen.getByRole('button', { name: 'Clear chat' }));
+    expect(conversation()).not.toBeInTheDocument();
+
+    await send(user);
+    await screen.findByText('Ok.');
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    const discard = screen.queryByRole('alertdialog');
+    if (discard) await user.click(within(discard).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(conversation()).not.toBeInTheDocument());
+
+    await send(user);
+    await screen.findByText('Ok.');
+    await user.click(screen.getByRole('tab', { name: 'Tracks' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Other' }));
+    const confirm = screen.queryByRole('alertdialog');
+    if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(doc()).toBe('s("cp")'));
+    await user.click(screen.getByRole('tab', { name: 'Chat' }));
+    expect(conversation()).not.toBeInTheDocument();
+  });
+
+  it('opening a track while a reply streams loads that track, untouched by the reply', async () => {
+    fakeApi({
+      anthropic: hangingStream('Working.\n<file>\npartial'),
+      tracks: new FakeTracks({ library: [{ name: 'Other', code: 's("cp")' }] }),
+    });
+    const user = renderApp();
+    await saveKey(user);
+    await send(user);
+    await waitFor(() => expect(doc()).toContain('partial'));
+    await user.click(screen.getByRole('tab', { name: 'Tracks' }));
+    await user.click(await screen.findByRole('button', { name: 'Open Other' }));
+    const confirm = screen.queryByRole('alertdialog');
+    if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(doc()).toBe('s("cp")'));
+    expect(view().state.facet(EditorState.readOnly)).toBe(false);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(doc()).toBe('s("cp")');
+  });
+
+  it('stores nothing but the key: no conversation in browser storage', async () => {
+    fakeApi({ anthropic: anthropicStream([REPLY]) });
+    const user = renderApp();
+    await saveKey(user);
+    await send(user);
+    await screen.findByText('Changed the file');
     expect(Object.keys(localStorage)).toEqual(['streusel.anthropicKey']);
+    expect(sessionStorage.length).toBe(0);
   });
 });
 
 describe('key isolation (issue #8 done-when)', () => {
-  it('the key, prompt and completion never reach the Streusel API, and the key and prompt never reach the player', async () => {
+  it('the key, messages and replies never reach the Streusel API, and the key and messages never reach the player', async () => {
     const { requests } = fakeApi({
-      anthropic: anthropicStream([COMPLETION]),
+      anthropic: anthropicStream([REPLY]),
       polls: [json(job({ status: 'succeeded', result: RESULT }))],
     });
     const user = renderApp();
@@ -182,10 +377,9 @@ describe('key isolation (issue #8 done-when)', () => {
       );
     });
 
-    // AI generation, then play the generated code.
     await saveKey(user);
-    await generate(user);
-    await screen.findByText('Done. Review the code, then press Play.');
+    await send(user);
+    await screen.findByText('Changed the file');
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
     // A conversion afterwards (on Imports, #40), so the Streusel API is exercised with the key in
@@ -197,7 +391,6 @@ describe('key isolation (issue #8 done-when)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Convert' }));
     await screen.findByText(/Saved to Imports as/);
-    await waitFor(() => expect(requests.some((r) => r.url.startsWith('/api/jobs/'))).toBe(true));
 
     const streusel = requests.filter((r) => r.url.startsWith('/api'));
     const provider = requests.filter((r) => r.url.startsWith('https://api.anthropic.com/'));
@@ -207,9 +400,9 @@ describe('key isolation (issue #8 done-when)', () => {
       const text = serialize(r);
       expect(text).not.toContain(KEY);
       expect(text).not.toContain('PROMPT-SENTINEL');
+      expect(text).not.toContain('REPLY-SENTINEL');
       expect(text).not.toContain('COMPLETION-SENTINEL');
     }
-    // The key goes to the provider, in its auth header only (never in the body).
     expect(provider[0]!.headers.get('authorization')).toContain(KEY);
     expect(String(provider[0]!.body)).not.toContain(KEY);
 
@@ -218,9 +411,9 @@ describe('key isolation (issue #8 done-when)', () => {
       const text = JSON.stringify(message);
       expect(text).not.toContain(KEY);
       expect(text).not.toContain('PROMPT-SENTINEL');
+      expect(text).not.toContain('REPLY-SENTINEL');
       expect(['evaluate', 'stop']).toContain((message as { type: string }).type);
     }
-    // Only requests to these two places were made at all.
     for (const r of requests) {
       expect(r.url.startsWith('/api/') || r.url.startsWith('https://api.anthropic.com/')).toBe(
         true,
