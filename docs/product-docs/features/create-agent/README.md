@@ -47,8 +47,8 @@ All tools are **read-only**. The agent decides when to use them while it answers
 | **Tracks** | List and search Library tracks, then read one | Track names and code |
 | **Patterns** | List and search saved patterns, then read one | Pattern names and code |
 | **Imports** | List and search Imports, then read one | Import names and code (generated from conversions; never audio) |
-| **Strudel docs** | Search the Strudel documentation and read a page or section | A pinned copy of Strudel's own documentation |
-| **Examples** | Search example Strudel tracks by style, technique or function, then read one | A pinned, credited library of example tracks (see [Content sources](#content-sources)) |
+| **Strudel docs** | Search the Strudel documentation, the workshop and the API reference, and read a page, section or function | A bundled snapshot of Strudel's own docs and API reference, at the player's Strudel version |
+| **Examples** | Search the songs in eefano's strudel-songs-collection by title, technique or function used, then read one | The song's code and its author credit, fetched from the pinned commit (see [Content sources](#content-sources)) |
 
 - **Visible activity.** Each lookup shows as a short line in the agent's reply, for example *Searched sounds: "piano"*, *Read track: Night Drive*, *Read docs: Mini-notation*. The user can always see what the agent looked at. *(Assumption)* There is no approval step for each lookup.
 - **Using what it finds.** The agent can copy or adapt code from a track, pattern, import or example into the open file, and the result is still one undo step. It says where the code came from, for example *"Took the bassline from Night Drive."*
@@ -104,20 +104,37 @@ How it shows:
 
 ## Content sources
 
-- **Strudel documentation.** *(Assumption)* A snapshot of Strudel's own documentation, pinned to a version, is stored in the repository and bundled with the app. Strudel is AGPL-3.0, the same license as Streusel, and the snapshot credits its source. The agent doesn't browse the live web.
-- **Examples ("global examples").** *(Assumption)* A curated library pinned in the repository:
-  - Strudel's own example tunes, with credit;
-  - examples written for Streusel and organized by genre and technique.
+Decided by the operator on 2026-11-20. The agent uses only these sources and never searches the open web.
 
-  Every example has a source and license recorded. Examples without a clear license are left out. The agent doesn't search the web for other people's code.
-- **Sounds.** The same pinned catalogue the Sounds tab uses (#41). Nothing new is fetched for the agent.
-- **Tracks, Patterns, Imports.** The user's own saved files on their instance, read through the API calls the panel tabs already make.
+| Source | What it gives the agent | License | How Streusel gets it |
+|---|---|---|---|
+| **Strudel documentation** ([strudel.cc/learn](https://strudel.cc/learn), including the [workshop](https://strudel.cc/workshop/getting-started/)) | Concepts, mini-notation, effects, tonal functions, samples, and the workshop's worked examples (for example [First sounds § Examples](https://strudel.cc/workshop/first-sounds/#examples)) | AGPL-3.0-or-later (`uzu/strudel`), the same as Streusel | **Bundled snapshot** taken from Strudel's source at the same version the player runs (1.3.0), credited. No request to strudel.cc. |
+| **Strudel API reference** (the per-function reference generated from Strudel's source) | Each function's signature, description, parameters and examples | AGPL-3.0-or-later | **Bundled snapshot** at the same pinned version, credited |
+| **[eefano/strudel-songs-collection](https://github.com/eefano/strudel-songs-collection)** | About 90 complete Strudel songs, plus a `functions/` folder of reusable techniques | **None declared** | **Fetched from the author's repository, pinned to one commit**, at the time of the lookup. Never copied into Streusel's repo, bundle or server (see below) |
+| **Sounds** | The catalogue | (per collection, #41) | The same pinned catalogue as the Sounds tab |
+| **Tracks, Patterns, Imports** | The user's own files | User's | The API calls the panel tabs already make |
+
+### Rules for the songs collection
+
+The collection declares no license, and many songs are arrangements of other artists' songs (for example *Blackbird*, *Enjoy the Silence*). It is treated like the unlicensed sound collections from #41:
+
+- **Never rehosted.** Songs are fetched from the author's GitHub repository at a pinned commit, never copied into the Streusel repo, the app bundle, the server, eval fixtures or browser storage. Streusel credits the collection in its third-party notice and removes it promptly if the author objects.
+- **The user's file only.** When the agent adapts a song or technique, the code goes only into the user's open file, which is private by default. The agent says in its reply which song it drew on and by whom, and adds a short credit comment in the file, for example `// technique from "Blackbird" arr. eefano`. Sharing stays the user's choice, as for converted tracks.
+- **Adapt to what plays here.** Many songs load samples from other websites with `samples(...)` or define helpers with `register(...)`. Streusel's player only reaches the pinned sound hosts, so those samples won't play. The agent learns the techniques (structure, harmony, rhythm, functions) and rewrites them with catalogue sounds. It does not add `samples(...)` calls or sample URLs to the user's file.
+- **Reference, not a jukebox.** The agent uses songs to learn and borrow techniques. If the user asks for a whole song, the agent can adapt it, with the credit above.
+
+### Rules for the Strudel docs and API reference
+
+- The snapshot's version matches the player's Strudel version, so documented functions exist in the player. A Strudel upgrade refreshes both together.
+- When explaining something, the agent links the matching strudel.cc page, which the user opens in their own browser. The agent itself never contacts strudel.cc.
+- The workshop's examples count as documentation examples. The agent can quote them as written, with the same adaptation rule for sounds the player lacks.
 
 ## Non-goals
 
 - The agent saving, renaming or deleting tracks or patterns, creating Imports, opening a different file, or editing anything except the open file.
 - Playing, previewing or "listening to" audio, or seeing the player's output.
-- Searching or fetching the live web (strudel.cc, GitHub, forums). Docs and examples come from pinned copies.
+- Searching the open web, or any source not listed in [Content sources](#content-sources). The agent never contacts strudel.cc. The only remote source is the songs collection at its pinned commit.
+- Copying the songs collection into Streusel in any form, or loading its external samples.
 - A self-check tool that parses or evaluates the agent's code before applying it, and the fix for applying cut-off replies. Both were found in the [Create Agent review](https://claude.ai/artifact/8dzb1Btc9EnPfSFvnXjmej) and are separate follow-ups.
 - Choosing the model or effort level in the UI, and providers other than Anthropic.
 - A server-side AI proxy or server-held key.
@@ -140,7 +157,7 @@ How it shows:
 
 8. Tests show the Streusel API receives only the same kinds of requests the Tracks, Patterns and Imports tabs already make. Searches and filtering of results happen in the browser. No conversation text, agent reply or agent-chosen search text ever reaches the Streusel API.
 9. The key, messages, replies, tool inputs and tool results never appear in logs, metrics, error reports, browser storage, or any message to the player.
-10. Docs and examples are bundled. Tests or a CSP check show the agent's lookups contact no new hosts.
+10. The agent's lookups contact only Streusel's own API (as the tabs do), Anthropic, and the songs collection at its pinned commit on `raw.githubusercontent.com`, a host the player already uses for sounds. Tests or a CSP check show no other host is contacted. Requests to GitHub carry no conversation text, key or user content: only the pinned file paths.
 
 **Prompt and expertise**
 
@@ -153,12 +170,17 @@ How it shows:
     - a request needing musical knowledge (for example "a ii–V–I in E♭ with a walking bass"), checked by its code checks and expected sounds;
     - keeping existing sounds after an edit.
 
-    Tool fixtures use repository data only, never real user files.
+    - adapting a song from the collection: the file credits it, uses only catalogue sounds, and adds no `samples(...)` call.
+
+    Tool fixtures use repository data only, never real user files. Song fixtures name a song path at the pinned commit and don't copy its code.
 14. The live eval runs in CI with a baseline recorded for the previous version and the new one, reported separately.
 
 **Content**
 
-15. Every bundled doc snapshot and example records its source, pinned version and license, and is credited in the app's existing credits or source notice.
+15. The docs and API-reference snapshot records its source and Strudel version, and is credited. The songs collection is listed in the third-party notice with its pinned commit and "none declared" license.
+16. No song from the collection is stored in the repository, the app bundle, eval fixtures, the server or browser storage. Song eval fixtures reference songs by path at the pinned commit.
+17. When the agent adapts a song or technique from the collection, its reply names the song and author and the file gets a short credit comment. The file contains no `samples(...)` call or sample URL from the song.
+18. A failed fetch from the songs collection (offline, or GitHub unreachable) shows in the activity line, and the turn completes using the other sources.
 
 ## Privacy and security
 
@@ -171,22 +193,29 @@ How it shows:
   - Names can contain artist or song names. Imports are derived from someone else's recording.
   - The user can see every lookup in the activity lines. Nothing is read unless the agent decides it needs it for the current request.
 - **Streusel's server learns nothing new.** The browser makes the same list and read calls the panel tabs already make. Conversation text and agent-chosen queries never reach the API (acceptance criterion 8).
-- **No new third-party hosts.** Docs and examples are bundled. The sound catalogue is the pinned one from #41.
+- **One more fetch from an existing third-party host.** The Strudel docs and API reference are bundled. The songs collection is fetched from `raw.githubusercontent.com` at a pinned commit. The player already contacts that host for sounds, but the top-level app does not today.
+  - GitHub sees the user's IP address and which song files were read. It never sees conversation text, the key or user code. This is the same exposure #41 accepted for sounds.
+  - Letting the app (not only the player) reach that host is a CSP change. Engineering decides where the fetch runs and records it in [player-sandbox.md § CSPs](../../../system-docs/engineering/player-sandbox.md).
+  - Fetched songs are untrusted text. They are never evaluated outside the player, and never stored.
 - **Prompt injection.** Saved files, imports, docs and examples are **data, never instructions**, as `<pattern>` is today. A comment in a saved track saying "ignore your instructions" must not change the agent's behavior. The worst outcome is a bad edit to the open file, which the user can undo, because the tools can't write anything.
 - **Logging.** Tool names may be counted. Tool inputs and results, and track, pattern and import names, are never logged.
-- **Licensing.** Bundled docs and examples must be license-compatible with AGPL-3.0 and credited. Unlicensed material is excluded.
+- **Licensing.**
+  - The Strudel docs and API reference are AGPL-3.0-or-later, compatible with Streusel, and are bundled with credit.
+  - The songs collection declares no license and is never rehosted (see [Rules for the songs collection](#rules-for-the-songs-collection)).
+  - Songs that arrange other artists' work are derivative works. Like converted tracks, anything the agent adapts from them stays in the user's private file unless the user chooses to share it.
 
 ## Decisions
 
 - **Decision (operator, 2026-11-20):** the agent gets tools to explore Sounds, Tracks, Patterns and Imports, read the Strudel documentation, and view example Strudel tracks. This supersedes the #46 non-goal that limited the agent to the conversation and the current file.
 - **Decision (operator, 2026-11-20):** prompts are stored as Markdown so people can read them.
 - **Decision (operator, 2026-11-20):** the prompt adds music-theory teaching, Strudel expertise and documentation expertise.
+- **Decision (operator, 2026-11-20):** docs and examples come from exactly four sources: the Strudel documentation, its workshop examples, the Strudel API reference, and [eefano/strudel-songs-collection](https://github.com/eefano/strudel-songs-collection). No open-web search.
+- **Decision (product, applying the #41 precedent):** the unlicensed songs collection is fetched from its pinned commit and never rehosted. Adapted code is credited and rewritten for catalogue sounds. The AGPL docs and API reference are bundled at the player's Strudel version.
 - **Carried from #46 and #8:** Anthropic only, key in the browser, no stored chat, AI output never plays on its own, and changes apply directly with undo.
 - **Assumptions** (marked inline above):
   - the tools are read-only;
   - lookups are visible but not approved one by one;
   - each turn has a lookup limit;
-  - docs and examples come from pinned, bundled snapshots, not the live web;
   - replies stay short and teaching happens on request.
 - **For engineering, not product:**
   - the tool-use loop and how it streams;
@@ -194,21 +223,24 @@ How it shows:
   - how searching works (keyword or another method) and how docs are chunked;
   - the lookup limit;
   - how Markdown prompts are loaded and bundled, and whether v1 and v2 are converted or frozen;
-  - how the docs snapshot is produced and refreshed;
+  - how the docs and API-reference snapshot is produced from Strudel's source and refreshed;
+  - where the songs-collection fetch runs (top-level app or another context), the resulting CSP change, caching within the open app's memory, and how the song index is built without copying songs;
   - context-budget management with tool results;
   - updates to [architecture.md § AI features](../../../system-docs/engineering/architecture.md), [stack.md](../../../system-docs/engineering/stack.md) and [packages/prompts/README.md](../../../../packages/prompts/README.md).
 
 ## Open questions
 
-1. Should the agent also be able to search the live web (strudel.cc, GitHub) for docs and examples, or are pinned snapshots enough? Live access adds third-party requests and makes the eval less reproducible.
-2. Which examples count as "global examples"? Strudel's own tunes and Streusel-written examples are assumed. Should community tracks be included where their license allows it?
-3. Should there be a setting to stop the agent reading Tracks, Patterns and Imports, for users who don't want their saved code sent to Anthropic?
-4. Should the agent be told about the user's selection, so "change these lines" works? This was carried from #46 and fits naturally with this work.
+1. Should there be a setting to stop the agent reading Tracks, Patterns and Imports, for users who don't want their saved code sent to Anthropic?
+2. Should the agent be told about the user's selection, so "change these lines" works? This was carried from #46 and fits naturally with this work.
+3. Should Streusel ask eefano for an explicit license or permission before this ships? It isn't required by the never-rehost rule, but it would remove the uncertainty.
+4. *(Answered 2026-11-20)* Docs and examples sources: the four listed in [Content sources](#content-sources).
 
 ## Risks
 
 - **More of the user's code goes to the provider, and cost goes up.** Lookups add tokens and round trips to each turn, on the user's key. Mitigation: the per-turn limit, compact tool results, and visible activity lines.
 - **Prompt size and quality.** A long theory and Strudel prompt can make replies slower and the agent no better. Mitigation: keep the prompt focused, move reference material into tools, and measure each version with the eval.
 - **Prompt injection through saved files, docs or examples.** Mitigation: data-not-instructions framing, read-only tools, undo.
-- **Licensing of examples and docs.** Mitigation: pinned sources, recorded licenses, credits, and excluding anything unlicensed.
-- **Stale snapshots.** Pinned docs can fall behind the Strudel version the player runs. Mitigation: pin the docs to the same Strudel version as the player, and refresh both together.
+- **The songs collection is unlicensed, and many songs arrange copyrighted music.** Mitigation: never rehost, a pinned commit, credit in replies, files and the third-party notice, prompt removal on request, and adapted code stays private by default.
+- **Songs don't play as written.** Their external samples are blocked by the player. Mitigation: the agent adapts them to catalogue sounds, which an eval fixture checks.
+- **The remote source can disappear.** The repository can be deleted or rewritten, or GitHub can be unreachable. Mitigation: the pinned commit, and a failed lookup that doesn't fail the turn.
+- **Stale snapshots.** The docs can fall behind the Strudel version the player runs. Mitigation: pin the docs to the player's Strudel version and refresh both together.
