@@ -1,0 +1,434 @@
+import { EditorView } from '@codemirror/view';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { STORAGE_KEYS } from '../../lib/storage';
+import {
+  created,
+  FAST,
+  fakeApi,
+  FakeTracks,
+  job,
+  json,
+  RESULT,
+  type Recorded,
+} from '../../test/fake-api';
+import { savedAgo } from './TrackList';
+
+const SECRET_NAME = 'My Artist - Secret Track.wav';
+
+function renderApp(path = '/') {
+  window.history.replaceState(null, '', path);
+  const user = userEvent.setup();
+  render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+  return user;
+}
+
+const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
+
+/** Replaces the editor's document through CodeMirror, so the app sees a real edit. */
+function setEditor(text: string) {
+  const dom = screen.getByTestId('code-editor').querySelector<HTMLElement>('.cm-editor')!;
+  const view = EditorView.findFromDOM(dom)!;
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }));
+}
+
+const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0]!;
+const goTo = (user: ReturnType<typeof userEvent.setup>, page: string) =>
+  user.click(within(mainNav()).getByRole('link', { name: page }));
+
+const calls = (requests: Recorded[]) => requests.map((r) => `${r.method} ${r.url}`);
+const bodyOf = (r: Recorded) => JSON.parse(String(r.body)) as Record<string, string>;
+
+async function convert(user: ReturnType<typeof userEvent.setup>) {
+  await user.upload(
+    screen.getByLabelText('Audio file'),
+    new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Convert' }));
+}
+
+const succeeded = () => ({
+  post: created(),
+  polls: [json(job({ status: 'succeeded', result: RESULT }))],
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('auto-saving conversions to Imports', () => {
+  it('keeps the code when saving fails: open, download, then retry', async () => {
+    let failSave = true;
+    const { requests, tracks } = fakeApi({
+      ...succeeded(),
+      trackReplies: {
+        'POST /api/tracks/imports': () =>
+          failSave ? json({ error: 'tracks_unavailable' }, 503) : undefined,
+      },
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp('/imports');
+    await convert(user);
+
+    const alert = await screen.findByText(/couldn’t be saved to Imports/);
+    expect(alert).toHaveTextContent('Saved tracks are unavailable right now.');
+    expect(warn).toHaveBeenCalledWith('[streusel] import save failed', {
+      code: 'tracks_unavailable',
+      jobId: expect.any(String),
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('setcps');
+
+    // Download offers the code as a .js file.
+    // jsdom has no object URLs: stub them for this download only.
+    const created: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => {
+      created.push(b);
+      return 'blob:x';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('streusel-pattern.js');
+    });
+    await user.click(screen.getByRole('button', { name: 'Download .js' }));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(await created[0]!.text()).toContain('setcps(120/60/4)');
+
+    // Retry saves it.
+    failSave = false;
+    await user.click(screen.getByRole('button', { name: 'Retry save' }));
+    await screen.findByText(/Saved to Imports as/);
+    expect(tracks.names('imports')).toHaveLength(1);
+    expect(calls(requests).filter((c) => c === 'POST /api/tracks/imports')).toHaveLength(2);
+  });
+
+  it('opens the unsaved code in Create as a new track', async () => {
+    fakeApi({
+      ...succeeded(),
+      trackReplies: { 'POST /api/tracks/imports': json({ error: 'tracks_full' }, 507) },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp('/imports');
+    await convert(user);
+    await user.click(await screen.findByRole('button', { name: 'Open in Create' }));
+    expect(window.location.pathname).toBe('/create');
+    expect(editorText()).toContain('setcps(120/60/4)');
+    expect(screen.getByText('Unsaved track')).toBeVisible();
+  });
+
+  it('treats already_imported as saved', async () => {
+    fakeApi({
+      ...succeeded(),
+      trackReplies: { 'POST /api/tracks/imports': json({ error: 'already_imported' }, 409) },
+    });
+    const user = renderApp('/imports');
+    await convert(user);
+    expect(await screen.findByText('This conversion is already saved in Imports.')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens a just-saved import in Create as a copy', async () => {
+    const { tracks } = fakeApi(succeeded());
+    const user = renderApp('/imports');
+    await convert(user);
+    await screen.findByText(/Saved to Imports as/);
+    await user.click(screen.getByRole('button', { name: 'Open in Create' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    expect(screen.getByText(`Copy of import “${tracks.names('imports')[0]}”`)).toBeVisible();
+    expect(editorText()).toContain('setcps(120/60/4)');
+  });
+});
+
+describe('saving from Create', () => {
+  it('first save asks for a name and creates a Library track; the next save overwrites it', async () => {
+    const { requests, tracks } = fakeApi({});
+    const user = renderApp('/create');
+    setEditor('s("bd*4")');
+    expect(screen.getByText(/Unsaved changes/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Name') as HTMLInputElement;
+    expect(name.value).toMatch(/^Track \d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/);
+    await user.clear(name);
+    await user.type(name, 'Night bass');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await screen.findByText('Saved to Library as “Night bass”.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(tracks.sections.library).toEqual([
+      expect.objectContaining({ name: 'Night bass', code: 's("bd*4")' }),
+    ]);
+    expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+
+    setEditor('s("bd*4, hh*8")');
+    expect(screen.getByText(/Unsaved changes/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(tracks.sections.library).toHaveLength(1);
+    expect(tracks.sections.library[0]!.code).toBe('s("bd*4, hh*8")');
+    expect(calls(requests)).toEqual([
+      'POST /api/tracks/library',
+      'PUT /api/tracks/library/Night%20bass',
+    ]);
+  });
+
+  it('rejects a taken or invalid name inline and overwrites nothing', async () => {
+    const { tracks } = fakeApi({
+      tracks: new FakeTracks({ library: [{ name: 'Loop', code: 'one' }] }),
+    });
+    const user = renderApp('/create');
+    setEditor('two');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Name');
+
+    await user.clear(name);
+    await user.type(name, 'loop');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already uses that name');
+    expect(tracks.sections.library[0]!.code).toBe('one');
+
+    await user.clear(name);
+    await user.type(name, 'a/b');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Use 1–100 characters');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(tracks.sections.library).toHaveLength(1);
+  });
+
+  it('a Library track deleted elsewhere: Save keeps the code and asks for a name next time', async () => {
+    fakeApi({
+      tracks: new FakeTracks({ library: [{ name: 'Gone', code: 'x' }] }),
+      trackReplies: { 'PUT /api/tracks/library/Gone': json({ error: 'not_found' }, 404) },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp('/library');
+    await user.click(await screen.findByRole('button', { name: 'Open Gone' }));
+    setEditor('changed');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer exists');
+    expect(editorText()).toContain('changed');
+    expect(screen.getByText('Unsaved track')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
+  it('New asks before discarding unsaved changes', async () => {
+    fakeApi({});
+    const user = renderApp('/create');
+    setEditor('my work');
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    let confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent('Discard unsaved changes?');
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(editorText()).toContain('my work');
+
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    expect(editorText()).toContain('Write your own pattern here');
+  });
+
+  it('New on an unchanged track does not ask', async () => {
+    fakeApi({});
+    const user = renderApp('/create');
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('Library and Imports lists', () => {
+  const seeded = () =>
+    new FakeTracks({
+      library: [
+        { name: 'Older', code: 's("sd")' },
+        { name: 'Newer', code: 's("bd")' },
+      ],
+      imports: [{ name: 'Import 2026-11-18 14.32', code: 'setcps(1)\ns("hh")' }],
+    });
+
+  it('lists newest first with the time saved, as text', async () => {
+    fakeApi({ tracks: seeded() });
+    renderApp('/library');
+    const list = await screen.findByRole('list', { name: 'Library tracks' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('p')!.textContent)).toEqual(['Newer', 'Older']);
+    expect(items[0]!.querySelector('time')).toHaveAttribute('datetime');
+  });
+
+  it('opens a Library track into Create without playing it, asking first if Create has changes', async () => {
+    fakeApi({ tracks: seeded() });
+    const user = renderApp('/create');
+    const posted = vi.spyOn(
+      (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!,
+      'postMessage',
+    );
+    setEditor('unsaved work');
+    await goTo(user, 'Library');
+    await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
+    const confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(window.location.pathname).toBe('/library');
+
+    await user.click(screen.getByRole('button', { name: 'Open Newer' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    expect(editorText()).toContain('s("bd")');
+    expect(screen.getByText('Newer')).toBeVisible();
+    expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+    // Leaving Create sent one stop; opening never sent the code to the player.
+    expect(posted.mock.calls.map(([m]) => (m as { type: string }).type)).not.toContain('evaluate');
+  });
+
+  it('an opened import is a copy: Save creates a Library track and never writes the import', async () => {
+    const { requests, tracks } = fakeApi({ tracks: seeded() });
+    const user = renderApp('/imports');
+    await user.click(await screen.findByRole('button', { name: 'Open Import 2026-11-18 14.32' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    expect(screen.getByText('Copy of import “Import 2026-11-18 14.32”')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Import 2026-11-18 14.32 edit');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved to Library as “Import 2026-11-18 14.32 edit”.');
+
+    expect(tracks.names('library')).toContain('Import 2026-11-18 14.32 edit');
+    expect(tracks.sections.imports[0]!.code).toBe('setcps(1)\ns("hh")');
+    expect(calls(requests).some((c) => c.startsWith('PUT /api/tracks/imports'))).toBe(false);
+    expect(bodyOf(requests.find((r) => r.method === 'POST')!)).toEqual({
+      name: 'Import 2026-11-18 14.32 edit',
+      code: 'setcps(1)\ns("hh")',
+    });
+  });
+
+  it('renames the open track, and its new name shows in Create', async () => {
+    const { tracks } = fakeApi({ tracks: seeded() });
+    const user = renderApp('/library');
+    await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
+    await goTo(user, 'Library');
+    await user.click(await screen.findByRole('button', { name: 'Rename Newer' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Older');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already uses that name');
+    await user.clear(name);
+    await user.type(name, 'Renamed');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(tracks.names('library')).toEqual(expect.arrayContaining(['Renamed', 'Older']));
+    expect(await screen.findByRole('button', { name: 'Open Renamed' })).toBeVisible();
+    await goTo(user, 'Create');
+    expect(screen.getByText('Renamed')).toBeVisible();
+  });
+
+  it('deletes after confirmation; deleting the open track keeps its code unsaved', async () => {
+    const { tracks } = fakeApi({ tracks: seeded() });
+    const user = renderApp('/library');
+    await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
+    await goTo(user, 'Library');
+
+    await user.click(await screen.findByRole('button', { name: 'Delete Newer' }));
+    let confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent('Delete “Newer”?');
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(tracks.names('library')).toContain('Newer');
+
+    await user.click(screen.getByRole('button', { name: 'Delete Newer' }));
+    confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Open Newer' })).not.toBeInTheDocument(),
+    );
+    expect(tracks.names('library')).toEqual(['Older']);
+
+    await goTo(user, 'Create');
+    expect(editorText()).toContain('s("bd")');
+    expect(screen.getByText('Unsaved track')).toBeVisible();
+  });
+
+  it('shows an error with Retry when the list cannot load', async () => {
+    let fail = true;
+    fakeApi({
+      tracks: seeded(),
+      trackReplies: {
+        'GET /api/tracks/library': () =>
+          fail ? json({ error: 'tracks_unavailable' }, 503) : undefined,
+      },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp('/library');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Saved tracks are unavailable right now.');
+    fail = false;
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('list', { name: 'Library tracks' })).toBeVisible();
+  });
+
+  it('rejects a list containing a name the API would never produce', async () => {
+    fakeApi({ tracks: new FakeTracks({ library: [{ name: 'a &amp; b <!-- c', code: 'x' }] }) });
+    // `<` is not a valid name, so the client rejects the list instead of rendering it.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderApp('/library');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The server sent a response we didn’t understand.',
+    );
+  });
+
+  it('renders a name with markup-like characters literally', async () => {
+    fakeApi({
+      tracks: new FakeTracks({ library: [{ name: 'Tom &amp; Jerry’s {beat}', code: 'x' }] }),
+    });
+    renderApp('/library');
+    const list = await screen.findByRole('list', { name: 'Library tracks' });
+    expect(within(list).getByText('Tom &amp; Jerry’s {beat}')).toBeVisible();
+  });
+});
+
+describe('privacy', () => {
+  it('after a full flow, stores nothing new in the browser and never sends the filename', async () => {
+    const { requests } = fakeApi(succeeded());
+    const user = renderApp('/imports');
+    await convert(user);
+    await screen.findByText(/Saved to Imports as/);
+    await user.click(screen.getByRole('button', { name: 'Open in Create' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
+    );
+    await screen.findByText(/Saved to Library as/);
+
+    const allowed = new Set<string>(Object.values(STORAGE_KEYS));
+    for (let i = 0; i < localStorage.length; i++) expect(allowed).toContain(localStorage.key(i));
+    expect(sessionStorage.length).toBe(0);
+    for (const r of requests) {
+      expect(`${r.url} ${String(r.body ?? '')}`).not.toContain('Secret');
+    }
+  });
+});
+
+describe('savedAgo', () => {
+  const now = Date.parse('2026-11-18T12:00:00Z');
+  it('reads naturally', () => {
+    expect(savedAgo('2026-11-18T11:59:50Z', now)).toMatch(/now/);
+    expect(savedAgo('2026-11-18T11:55:00Z', now)).toMatch(/5 minutes ago/);
+    expect(savedAgo('2026-11-18T09:00:00Z', now)).toMatch(/3 hours ago/);
+    expect(savedAgo('2026-11-17T12:00:00Z', now)).toMatch(/yesterday/);
+    expect(savedAgo('2026-10-01T12:00:00Z', now)).toMatch(/2026/);
+  });
+});

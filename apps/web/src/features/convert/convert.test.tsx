@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { UPLOAD_FILENAME } from '../../api/client';
-import { created, FAST, fakeApi, job, json, RESULT } from '../../test/fake-api';
+import { created, FAST, fakeApi, JOB_ID, job, json, RESULT } from '../../test/fake-api';
 import { FAILURE_MESSAGES } from './messages';
 
 const SECRET_NAME = 'My Artist - Secret Track.wav';
 const audio = () => new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' });
 
 async function submit(file = audio()) {
+  // Conversion lives on Imports (#40).
+  window.history.replaceState(null, '', '/imports');
   const user = userEvent.setup();
   render(<App sourceUrl="https://example.org/src" timings={FAST} />);
   await user.upload(screen.getByLabelText('Audio file'), file);
@@ -21,14 +23,15 @@ async function submit(file = audio()) {
 const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('conversion flow', () => {
-  it('shows each stage, then loads generated source into the editor', async () => {
+  it('shows each stage, then saves the generated source to Imports without touching the editor', async () => {
     const stagesSeen = new Set<string>();
-    fakeApi({
+    const { requests, tracks } = fakeApi({
       post: created(),
       polls: [
         json(job({ status: 'queued' })),
@@ -43,7 +46,7 @@ describe('conversion flow', () => {
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });
     await submit();
-    await screen.findByText('Done. Your pattern is in the editor below.');
+    await screen.findByText(/Saved to Imports as/);
     observer.disconnect();
     expect([...stagesSeen]).toEqual(
       expect.arrayContaining([
@@ -53,10 +56,25 @@ describe('conversion flow', () => {
         'Transcribing notes',
       ]),
     );
-    expect(editorText()).toContain('setcps(120/60/4)');
-    expect(editorText()).toContain('s("<[bd ~ ~ ~');
-    expect(editorText()).toContain('s("<[~ ~ ~ ~ sd');
-    expect(editorText()).toContain('note("<[c2@4');
+    const saves = requests.filter((r) => r.method === 'POST' && r.url === '/api/tracks/imports');
+    expect(saves).toHaveLength(1);
+    const body = JSON.parse(String(saves[0]!.body)) as {
+      jobId: string;
+      name: string;
+      code: string;
+    };
+    expect(body.jobId).toBe(JOB_ID);
+    expect(body.name).toMatch(/^Import \d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/);
+    expect(body.code).toContain('setcps(120/60/4)');
+    expect(body.code).toContain('s("<[bd ~ ~ ~');
+    expect(body.code).toContain('note("<[c2@4');
+    expect(tracks.names('imports')).toEqual([body.name]);
+    // Listed, marked New, and not opened or played.
+    const list = await screen.findByRole('list', { name: 'Imported tracks' });
+    await waitFor(() => expect(list).toHaveTextContent(body.name));
+    expect(list).toHaveTextContent('New');
+    expect(editorText()).toContain('Write your own pattern here');
+    expect(editorText()).not.toContain('note("<[c2@4');
   });
 
   it.each(JOB_ERROR_CODES)('shows a plain message when the job fails with %s', async (code) => {
@@ -100,7 +118,7 @@ describe('conversion flow', () => {
     };
     fakeApi({ post: created(), polls: [flaky] });
     await submit();
-    await screen.findByText('Done. Your pattern is in the editor below.');
+    await screen.findByText(/Saved to Imports as/);
     expect(calls).toBe(3);
   });
 
@@ -126,13 +144,14 @@ describe('filename privacy', () => {
       polls: [json(job({ status: 'succeeded', result: RESULT }))],
     });
     await submit();
-    await screen.findByText('Done. Your pattern is in the editor below.');
+    await screen.findByText(/Saved to Imports as/);
 
     const upload = requests.find((r) => r.method === 'POST');
     const part = (upload?.body as FormData).get('file') as File;
     expect(part.name).toBe(UPLOAD_FILENAME);
     for (const r of requests) {
       expect(r.url).not.toContain('Secret');
+      expect(String(r.body ?? '')).not.toContain('Secret');
       for (const [, v] of r.headers) expect(v).not.toContain('Secret');
     }
     expect(document.body.textContent).not.toContain('Secret Track');
@@ -155,9 +174,9 @@ describe('operator token', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Token'), 'operator-token-1234567');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await screen.findByText('Done. Your pattern is in the editor below.');
+    await screen.findByText(/Saved to Imports as/);
 
-    const posts = requests.filter((r) => r.method === 'POST');
+    const posts = requests.filter((r) => r.method === 'POST' && r.url === '/api/jobs');
     expect(posts).toHaveLength(2);
     expect(posts[0]!.headers.get('x-operator-token')).toBeNull();
     expect(posts[1]!.headers.get('x-operator-token')).toBe('operator-token-1234567');

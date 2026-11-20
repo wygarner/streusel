@@ -15,8 +15,8 @@ The target user is the single user of the hosted instance, plus the users a self
 
 | Page | Purpose (long term) | Behavior in this feature |
 |---|---|---|
-| **Library** | Tracks the user created (hand-written or AI-written) | Empty state only |
-| **Imports** | Tracks produced by the Audio-to-Strudel conversion | Empty state only |
+| **Library** | Tracks the user created (hand-written or AI-written) | Empty state here; saved-track lists since [#40](../saved-tracks/README.md) |
+| **Imports** | Tracks produced by the Audio-to-Strudel conversion | Empty state here; conversion and saved imports since [#40](../saved-tracks/README.md) |
 | **Create** | The studio where users make new tracks | Today's app, unchanged: audio conversion, editor, sandboxed player, *Write with AI* |
 
 ## Product behavior
@@ -39,17 +39,11 @@ The target user is the single user of the hosted instance, plus the users a self
 - While the app stays open, moving to Library or Imports and back to Create keeps the editor's current code and the progress of any running conversion. A reload still starts fresh, as it does today.
 - Playback may stop when the user leaves Create. *(Assumption.)*
 
-### Library (empty state)
+### Library and Imports
 
-- Says that Streusel does not save tracks yet, and that the way to keep a track is to copy it or download it from Create.
-- Offers one clear action that goes to Create.
-- Must not suggest that any tracks have been saved, synced or uploaded.
+> **Superseded by [Saved tracks](../saved-tracks/README.md) (#40).** These pages shipped here as empty states. Saved tracks replaced them with real lists, moved audio conversion to Imports, and rewrote the empty states. The rules below about uploads still apply.
 
-### Imports (empty state)
-
-- Explains that audio conversions appear in Create and that converted tracks are not kept after the session. It also says the uploaded audio is deleted once the conversion finishes.
-- Offers one clear action that goes to Create to convert audio.
-- Shows no upload history, filenames or past jobs.
+- Imports shows no upload history, filenames or past jobs: only saved tracks.
 
 ## Non-goals
 

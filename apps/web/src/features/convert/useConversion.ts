@@ -1,14 +1,22 @@
 import { generatePattern } from '@streusel/pattern-gen';
-import type { JobStatusResponse } from '@streusel/shared';
+import type { JobStatusResponse, TrackSummary } from '@streusel/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, createJob, getJob } from '../../api/client';
 import { withOperatorToken, type AskForToken } from '../../api/operator-token';
+import { createImportTrack } from '../../api/tracks';
+import { importName } from '../tracks/names';
 import type { FailureCode, Stage } from './messages';
 
 export type ConversionState =
   | { phase: 'idle' }
   | { phase: 'running'; stage: Stage; reconnecting: boolean }
-  | { phase: 'ready' }
+  /** Saved to Imports. `track` is null when the API says this job was already imported. */
+  | { phase: 'saved'; track: TrackSummary | null }
+  /**
+   * Converted, but saving to Imports failed. `source` is the generated code, kept only in memory so
+   * the user can still open or download it (product doc: the result is never silently lost).
+   */
+  | { phase: 'save_failed'; code: FailureCode; source: string }
   | { phase: 'failed'; code: FailureCode };
 
 export interface ConversionTimings {
@@ -37,19 +45,74 @@ function logFailure(code: FailureCode, jobId?: string) {
   console.warn('[streusel] conversion failed', { code, jobId });
 }
 
+/** Client-side log line for a failed auto-save: the API error code and job ID only. */
+function logSaveFailure(code: FailureCode, jobId: string) {
+  console.warn('[streusel] import save failed', { code, jobId });
+}
+
+interface PendingSave {
+  jobId: string;
+  name: string;
+  source: string;
+}
+
 export function useConversion(opts: {
   ask: AskForToken;
-  onSource: (code: string) => void;
+  /** Called after a conversion is saved to Imports (null: it already was), so lists can refresh. */
+  onSaved?: (track: TrackSummary | null) => void;
   timings?: ConversionTimings;
 }) {
-  const { ask, onSource, timings = DEFAULT_TIMINGS } = opts;
+  const { ask, onSaved, timings = DEFAULT_TIMINGS } = opts;
   const [state, setState] = useState<ConversionState>({ phase: 'idle' });
   const runId = useRef(0);
+  const pending = useRef<PendingSave | null>(null);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
   useEffect(
     () => () => {
       runId.current++; // unmount: stop any polling loop
     },
     [],
+  );
+
+  /** Saves a finished conversion to Imports: one retry after a network error, then `save_failed`. */
+  const save = useCallback(
+    async (run: number, toSave: PendingSave) => {
+      const alive = () => runId.current === run;
+      pending.current = toSave;
+      setState({ phase: 'running', stage: 'saving', reconnecting: false });
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const track = await withOperatorToken(
+            () =>
+              createImportTrack({ jobId: toSave.jobId, name: toSave.name, code: toSave.source }),
+            ask,
+          );
+          if (!alive()) return;
+          pending.current = null;
+          setState({ phase: 'saved', track });
+          onSavedRef.current?.(track);
+          return;
+        } catch (e) {
+          if (!alive()) return;
+          const code: FailureCode = e instanceof ApiError ? e.code : 'network';
+          if (code === 'already_imported') {
+            pending.current = null;
+            setState({ phase: 'saved', track: null });
+            onSavedRef.current?.(null);
+            return;
+          }
+          if (code === 'network' && attempt === 0) {
+            await sleep(timings.backoffMs[0] ?? timings.pollMs);
+            continue;
+          }
+          logSaveFailure(code, toSave.jobId);
+          setState({ phase: 'save_failed', code, source: toSave.source });
+          return;
+        }
+      }
+    },
+    [ask, timings],
   );
 
   const start = useCallback(
@@ -105,21 +168,29 @@ export function useConversion(opts: {
             return fail('pattern_failed', jobId);
           }
           if (!alive()) return;
-          onSource(code);
-          setState({ phase: 'ready' });
+          // The name comes from the clock, never from the uploaded file.
+          await save(run, { jobId, name: importName(), source: code });
           return;
         }
         setState({ phase: 'running', stage: runningStage(job), reconnecting: false });
         await sleep(timings.pollMs);
       }
     },
-    [ask, onSource, timings],
+    [ask, save, timings],
   );
+
+  /** Tries the failed auto-save again with the same job, name and code. */
+  const retrySave = useCallback(async () => {
+    const toSave = pending.current;
+    if (!toSave) return;
+    await save(++runId.current, toSave);
+  }, [save]);
 
   const reset = useCallback(() => {
     runId.current++;
+    pending.current = null;
     setState({ phase: 'idle' });
   }, []);
 
-  return { state, start, reset };
+  return { state, start, retrySave, reset };
 }

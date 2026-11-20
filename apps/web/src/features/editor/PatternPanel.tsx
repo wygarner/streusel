@@ -4,9 +4,10 @@ import { Button } from '../../components/ui/button';
 import { Card, CardTitle } from '../../components/ui/card';
 import { PlayerFrame } from '../player/PlayerFrame';
 import { usePlayer } from '../player/usePlayer';
+import { downloadCode } from '../../lib/download';
 import { CodeEditor } from './CodeEditor';
 
-export const DOWNLOAD_NAME = 'streusel-pattern.js';
+export { DOWNLOAD_NAME } from '../../lib/download';
 
 /** The editor, export (copy / download only: no share links) and the sandboxed player. */
 export function PatternPanel({
@@ -14,6 +15,7 @@ export function PatternPanel({
   onCodeChange,
   active = true,
   children,
+  trackActions,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -24,6 +26,8 @@ export function PatternPanel({
   active?: boolean;
   /** Extra controls above the editor (AI generation, #8). */
   children?: React.ReactNode;
+  /** Track actions (Save, New) shown before Copy and Download (saved tracks, #40). */
+  trackActions?: React.ReactNode;
 }) {
   const { frameRef, status, play, stop } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
@@ -45,14 +49,7 @@ export function PatternPanel({
     }
   };
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = DOWNLOAD_NAME;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const download = () => downloadCode(code);
 
   const statusText: Record<typeof status.kind, string> = {
     loading: 'Loading the player…',
@@ -80,6 +77,7 @@ export function PatternPanel({
           Stop
         </Button>
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        {trackActions}
         <Button variant="outline" onClick={() => void copy()} disabled={empty}>
           Copy
         </Button>

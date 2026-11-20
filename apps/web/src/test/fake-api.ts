@@ -1,4 +1,10 @@
-import type { ConversionResult, JobStatusResponse } from '@streusel/shared';
+import {
+  TrackName,
+  TrackSection,
+  type ConversionResult,
+  type JobStatusResponse,
+  type TrackSummary,
+} from '@streusel/shared';
 import { vi } from 'vitest';
 
 export const JOB_ID = '7f1d6a2e-3b4c-4d5e-8f90-a1b2c3d4e5f6';
@@ -31,19 +37,136 @@ export interface Recorded {
 
 type Reply = Response | Error | (() => Response | Error);
 
+export interface StoredTrack {
+  name: string;
+  code: string;
+  savedAt: string;
+}
+
+/**
+ * An in-memory tracks backend with the API's rules (saved-tracks task brief, contract table):
+ * newest first, case-insensitive no-clobber names, read-only imports, one import per job.
+ */
+export class FakeTracks {
+  readonly sections: Record<TrackSection, StoredTrack[]> = {
+    library: [],
+    imports: [],
+    patterns: [],
+  };
+  private readonly importedJobs = new Set<string>();
+  private clock = Date.parse('2026-11-18T12:00:00Z');
+
+  constructor(initial: Partial<Record<TrackSection, { name: string; code: string }[]>> = {}) {
+    for (const section of TrackSection.options) {
+      for (const t of initial[section] ?? []) this.add(section, t.name, t.code);
+    }
+  }
+
+  private now() {
+    this.clock += 60_000;
+    return new Date(this.clock).toISOString();
+  }
+
+  private find(section: TrackSection, name: string) {
+    const folded = name.toLocaleLowerCase('en-US');
+    return this.sections[section].find((t) => t.name.toLocaleLowerCase('en-US') === folded);
+  }
+
+  add(section: TrackSection, name: string, code: string): StoredTrack {
+    const track = { name, code, savedAt: this.now() };
+    this.sections[section].push(track);
+    return track;
+  }
+
+  names(section: TrackSection) {
+    return this.list(section).map((t) => t.name);
+  }
+
+  list(section: TrackSection): TrackSummary[] {
+    return [...this.sections[section]]
+      .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+      .map(({ name, savedAt }) => ({ section, name, savedAt }));
+  }
+
+  /** Handles /api/tracks/*. Returns undefined for any other URL. */
+  handle(method: string, url: string, body: unknown): Response | undefined {
+    const match = /^\/api\/tracks\/([^/]+)(?:\/([^/]+))?$/.exec(url);
+    if (!match) return undefined;
+    const sectionParse = TrackSection.safeParse(match[1]);
+    const rawName = match[2] === undefined ? undefined : decodeURIComponent(match[2]);
+    const data = typeof body === 'string' ? (JSON.parse(body) as Record<string, unknown>) : {};
+    const error = (code: string, status: number) => json({ error: code }, status);
+    const summary = (section: TrackSection, t: StoredTrack) => ({
+      section,
+      name: t.name,
+      savedAt: t.savedAt,
+    });
+    if (!sectionParse.success) return error('bad_request', 400);
+    const section = sectionParse.data;
+
+    if (rawName === undefined) {
+      if (method === 'GET') return json({ tracks: this.list(section) });
+      if (method !== 'POST') return error('bad_request', 400);
+      const name = TrackName.safeParse(data.name);
+      if (!name.success) return error('invalid_name', 400);
+      if (section === 'imports') {
+        const jobId = String(data.jobId);
+        if (this.importedJobs.has(jobId)) return error('already_imported', 409);
+        let unique = name.data;
+        for (let n = 2; this.find('imports', unique); n++) unique = `${name.data} (${n})`;
+        this.importedJobs.add(jobId);
+        return json(summary(section, this.add(section, unique, String(data.code))), 201);
+      }
+      if (this.find(section, name.data)) return error('name_taken', 409);
+      return json(summary(section, this.add(section, name.data, String(data.code))), 201);
+    }
+
+    const track = this.find(section, rawName);
+    if (method === 'PUT') {
+      if (section !== 'library') return error('read_only', 405);
+      if (!track) return error('not_found', 404);
+      track.code = String(data.code);
+      track.savedAt = this.now();
+      return json(summary(section, track));
+    }
+    if (!track) return error('not_found', 404);
+    if (method === 'GET') return json({ ...summary(section, track), code: track.code });
+    if (method === 'PATCH') {
+      const name = TrackName.safeParse(data.name);
+      if (!name.success) return error('invalid_name', 400);
+      const other = this.find(section, name.data);
+      if (other && other !== track) return error('name_taken', 409);
+      track.name = name.data;
+      return json(summary(section, track));
+    }
+    if (method === 'DELETE') {
+      this.sections[section] = this.sections[section].filter((t) => t !== track);
+      return new Response(null, { status: 204 });
+    }
+    return error('bad_request', 400);
+  }
+}
+
 /**
  * Stubs `fetch`. `post` answers POST /api/jobs; `polls` answers successive GET /api/jobs/:id calls
- * (the last one repeats). Every request is recorded.
+ * (the last one repeats). `/api/tracks/*` goes to an in-memory `FakeTracks`, unless `trackReplies`
+ * has an entry for `"METHOD /api/tracks/..."` (a Reply, used once per matching call). Every request is
+ * recorded.
  */
 export function fakeApi({
   post = created(),
   polls = [],
   anthropic,
+  tracks = new FakeTracks(),
+  trackReplies = {},
 }: {
   post?: Reply;
   polls?: Reply[];
   /** Answers POST https://api.anthropic.com/v1/messages (see `anthropicStream`). */
   anthropic?: Reply;
+  tracks?: FakeTracks;
+  /** A function returning undefined falls through to the in-memory backend. */
+  trackReplies?: Record<string, Reply | Reply[] | (() => Response | Error | undefined)>;
 }) {
   const requests: Recorded[] = [];
   let poll = 0;
@@ -61,6 +184,21 @@ export function fakeApi({
       return resolve(anthropic);
     }
     if (method === 'POST' && url === '/api/jobs') return resolve(post);
+    if (url.startsWith('/api/tracks/')) {
+      const override = trackReplies[`${method} ${url}`];
+      if (override !== undefined) {
+        // A list is used in order; its last reply repeats.
+        const next = Array.isArray(override)
+          ? override.length > 1
+            ? override.shift()!
+            : override[0]!
+          : override;
+        const value = typeof next === 'function' ? next() : next;
+        if (value !== undefined) return resolve(value);
+      }
+      const reply = tracks.handle(method, url, init.body);
+      if (reply) return reply;
+    }
     if (method === 'GET' && url === `/api/jobs/${JOB_ID}`) {
       const r = polls[Math.min(poll, polls.length - 1)];
       poll++;
@@ -70,7 +208,7 @@ export function fakeApi({
     throw new Error(`unexpected request ${method} ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
-  return { requests };
+  return { requests, tracks };
 }
 
 export const json = (body: unknown, status = 200) =>

@@ -272,5 +272,5 @@ pnpm stack:up && pnpm smoke
 | Purpose | Branch | PR target | Status |
 |---|---|---|---|
 | Product brief, feature doc and this task brief | `docs/saved-tracks-product-brief` | `develop`, refs #40, no `Closes` | Merged ([#39](https://github.com/wygarner/streusel/pull/39)); plan approved 2026-11-18 |
-| PR 1: contracts, migration, API, compose, ops, system docs (subtasks 1–6) | `new-feature/40-saved-tracks-api`, cut from `develop` **after #39 merges** | `develop`, refs #40 (does not close it) | Open ([#43](https://github.com/wygarner/streusel/pull/43)), awaiting engineering review |
-| PR 2: web client and remaining docs (subtasks 7–11) | `new-feature/40-saved-tracks-web`, cut from `develop` **after PR 1 merges** (not from the PR 1 branch) | `develop`, `Closes #40` | Not started |
+| PR 1: contracts, migration, API, compose, ops, system docs (subtasks 1–6) | `new-feature/40-saved-tracks-api`, cut from `develop` **after #39 merges** | `develop`, refs #40 (does not close it) | Merged ([#43](https://github.com/wygarner/streusel/pull/43)) |
+| PR 2: web client and remaining docs (subtasks 7–11) | `new-feature/40-saved-tracks-web`, cut from `develop` **after PR 1 merges** (not from the PR 1 branch) | `develop`, `Closes #40` | In review. #40 was closed by #39 by mistake and reopened 2026-11-20 |
