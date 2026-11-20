@@ -1,4 +1,5 @@
 import {
+  patternPreview,
   TrackName,
   TrackSection,
   type ConversionResult,
@@ -105,7 +106,14 @@ export class FakeTracks {
     const section = sectionParse.data;
 
     if (rawName === undefined) {
-      if (method === 'GET') return json({ tracks: this.list(section) });
+      if (method === 'GET') {
+        const tracks = this.list(section).map((t) =>
+          section === 'patterns'
+            ? { ...t, preview: patternPreview(this.find(section, t.name)!.code) }
+            : t,
+        );
+        return json({ tracks });
+      }
       if (method !== 'POST') return error('bad_request', 400);
       const name = TrackName.safeParse(data.name);
       if (!name.success) return error('invalid_name', 400);
@@ -117,12 +125,16 @@ export class FakeTracks {
         this.importedJobs.add(jobId);
         return json(summary(section, this.add(section, unique, String(data.code))), 201);
       }
-      if (this.find(section, name.data)) return error('name_taken', 409);
-      return json(summary(section, this.add(section, name.data, String(data.code))), 201);
+      if (section === 'library' || section === 'patterns') {
+        if (this.find(section, name.data)) return error('name_taken', 409);
+        return json(summary(section, this.add(section, name.data, String(data.code))), 201);
+      }
+      return error('bad_request', 400);
     }
 
     const track = this.find(section, rawName);
     if (method === 'PUT') {
+      // Imports (E8) and patterns (C2) are never overwritten.
       if (section !== 'library') return error('read_only', 405);
       if (!track) return error('not_found', 404);
       track.code = String(data.code);

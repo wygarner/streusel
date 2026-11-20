@@ -20,7 +20,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 
 | Direction | Message | Notes |
 |---|---|---|
-| parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing). Never sent automatically: AI output, an opened saved track or a conversion result plays only when the user presses Play. The Library and Imports lists, Open, Save and the conversion's auto-save never send anything to the player (#40) |
+| parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing). Never sent automatically: AI output, an opened saved track or a conversion result plays only when the user presses Play. The Library and Imports lists, Open, Save and the conversion's auto-save never send anything to the player (#40). Nor do the Create side panel's tabs: Insert and Open only change the editor's text, and pattern previews are shown as text (#46) |
 | parent → player | `{ type: 'preview', id, group, name }` | Requests a catalog entry. The player constructs fixed preview code; the parent never supplies preview code |
 | parent → player | `{ type: 'stop' }` | |
 | player → parent | `{ type: 'catalog', groups }` | The bounded, validated catalog that this player actually registered; sent before `ready` |

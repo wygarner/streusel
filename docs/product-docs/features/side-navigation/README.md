@@ -45,6 +45,10 @@ The target user is the single user of the hosted instance, plus the users a self
 
 - Imports shows no upload history, filenames or past jobs: only saved tracks.
 
+### Later changes
+
+- **Create collapses the nav (#46).** Opening Create shows the icon rail without changing the remembered preference, and the source link moved from the page footer into the nav. See [Create workspace](../create-workspace/README.md).
+
 ## Non-goals
 
 - Saving, listing, renaming or deleting tracks, whether on the server or in the browser. This will be a separate feature, and it will need a privacy and architecture decision. Now specified in [Saved tracks](../saved-tracks/README.md).

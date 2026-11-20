@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
@@ -33,23 +33,71 @@ afterEach(() => {
 
 describe('side nav', () => {
   it('lists Library, Imports, Create and Sounds in order, and marks the current page', async () => {
-    const user = renderApp('/');
+    const user = renderApp('/library');
     const names = within(mainNav())
       .getAllByRole('link')
       .map((a) => a.textContent);
     expect(names).toEqual(['Library', 'Imports', 'Create', 'Sounds']);
-    expect(link('Create')).toHaveAttribute('aria-current', 'page');
-    expect(link('Library')).not.toHaveAttribute('aria-current');
+    expect(link('Library')).toHaveAttribute('aria-current', 'page');
+    expect(link('Create')).not.toHaveAttribute('aria-current');
 
     await user.click(link('Imports'));
     expect(window.location.pathname).toBe('/imports');
     expect(link('Imports')).toHaveAttribute('aria-current', 'page');
-    expect(link('Create')).not.toHaveAttribute('aria-current');
+    expect(link('Library')).not.toHaveAttribute('aria-current');
     expect(heading()).toHaveTextContent('Imports');
+
+    await user.click(link('Create'));
+    expect(link('Create')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('Create collapses the nav without changing the remembered preference (#46)', async () => {
+    const user = renderApp('/library');
+    const toggle = () => screen.getByRole('button', { name: 'Side navigation' });
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(link('Create'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem(STORAGE_KEYS.navCollapsed)).toBeNull();
+
+    // Expanding on Create lasts until the user leaves, and is not stored.
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(localStorage.getItem(STORAGE_KEYS.navCollapsed)).toBeNull();
+
+    await user.click(link('Sounds'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true'); // the stored (expanded) preference
+    await user.click(link('Create'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false'); // collapsed again on the next visit
+  });
+
+  it('a stored collapsed preference stays collapsed after leaving Create', async () => {
+    localStorage.setItem(STORAGE_KEYS.navCollapsed, '1');
+    const user = renderApp('/create');
+    const toggle = () => screen.getByRole('button', { name: 'Side navigation' });
+    await user.click(toggle()); // expand on Create only
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    await user.click(link('Library'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem(STORAGE_KEYS.navCollapsed)).toBe('1');
+  });
+
+  it('Create opens with the nav collapsed on reload, Back and Forward', async () => {
+    const user = renderApp('/create');
+    const toggle = () => screen.getByRole('button', { name: 'Side navigation' });
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(link('Library'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('collapses to an icon rail that keeps accessible names, and remembers the choice', async () => {
-    const user = renderApp('/');
+    const user = renderApp('/library');
     const toggle = screen.getByRole('button', { name: 'Side navigation' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(toggle).toHaveAttribute('aria-controls', mainNav().id);
@@ -62,7 +110,7 @@ describe('side nav', () => {
 
     // A reload reads the stored preference.
     user.unmount();
-    renderApp('/');
+    renderApp('/library');
     expect(screen.getByRole('button', { name: 'Side navigation' })).toHaveAttribute(
       'aria-expanded',
       'false',
@@ -76,7 +124,7 @@ describe('side nav', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    const user = renderApp('/');
+    const user = renderApp('/library');
     const toggle = screen.getByRole('button', { name: 'Side navigation' });
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

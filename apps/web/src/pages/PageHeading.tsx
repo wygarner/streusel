@@ -9,14 +9,17 @@ export function PageHeading({
   route,
   title,
   children,
+  srOnly = false,
 }: {
   route: Route;
   title: string;
   /** A short description under the heading. */
   children?: ReactNode;
+  /** Visually hidden (Create's full-screen workspace) but still the page's heading for assistive tech. */
+  srOnly?: boolean;
 }) {
   return (
-    <header>
+    <header className={srOnly ? 'sr-only' : undefined}>
       <h1
         data-page-heading={route}
         tabIndex={-1}

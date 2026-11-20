@@ -57,7 +57,7 @@ test('Back and Forward move between pages', async ({ page }) => {
 });
 
 test('the collapsed side nav survives a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/library');
   const toggle = page.getByRole('button', { name: 'Side navigation' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
@@ -69,6 +69,25 @@ test('the collapsed side nav survives a reload', async ({ page }) => {
     'aria-expanded',
     'false',
   );
+});
+
+test('Create collapses the nav without changing the preference, on reload, Back and Forward', async ({
+  page,
+}) => {
+  const toggle = page.getByRole('button', { name: 'Side navigation' });
+  await page.goto('/library');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await nav(page).getByRole('link', { name: 'Create' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.goBack();
+  await expect(heading(page)).toHaveText('Library');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.goForward();
+  await expect(heading(page)).toHaveText('Create');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('streusel.navCollapsed'))).toBeNull();
 });
 
 test('at phone width: no sideways scroll, and the nav is a drawer', async ({ page }) => {

@@ -1,9 +1,11 @@
 // Saved tracks (#40): one typed function per route. Names are URL-encoded here and validated again by
 // the API. Track names and code are user content: callers must never log them.
 import {
+  PatternListResponse,
   Track,
   TrackListResponse,
   TrackSummary,
+  type PatternSummary,
   type CreateImportTrackRequest,
   type TrackSection,
 } from '@streusel/shared';
@@ -55,4 +57,14 @@ export function renameTrack(
 
 export async function deleteTrack(section: TrackSection, name: string): Promise<void> {
   await request(path(section, name), { method: 'DELETE' }, z.undefined());
+}
+
+/** Patterns (#46): newest first, each with a short text preview. Never code to run. */
+export async function listPatterns(): Promise<PatternSummary[]> {
+  return (await request(path('patterns'), { method: 'GET' }, PatternListResponse)).tracks;
+}
+
+/** A new pattern. Patterns are write-once: a taken name is `name_taken`, and there is no overwrite. */
+export function createPattern(name: string, code: string): Promise<TrackSummary> {
+  return request(path('patterns'), { method: 'POST', ...jsonBody({ name, code }) }, TrackSummary);
 }

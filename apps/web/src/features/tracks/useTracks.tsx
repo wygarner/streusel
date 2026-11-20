@@ -4,6 +4,7 @@ import { ApiError, type ClientErrorCode } from '../../api/client';
 import { withOperatorToken, type AskForToken } from '../../api/operator-token';
 import {
   createLibraryTrack,
+  createPattern,
   deleteTrack,
   getTrack,
   overwriteLibraryTrack,
@@ -39,6 +40,11 @@ export function isDirty(current: CurrentTrack, code: string, starter: string): b
 
 const codeOf = (e: unknown): ClientErrorCode => (e instanceof ApiError ? e.code : 'network');
 
+/** The first word in the selection (e.g. `note` for `note("c3")`), or '' (task brief step 14). */
+export function suggestPatternName(selection: string): string {
+  return /\p{L}[\p{L}\p{N}_-]*/u.exec(selection)?.[0].slice(0, 100) ?? '';
+}
+
 /**
  * The editor's code and current track, and every track action (saved-tracks task brief, subtasks
  * 9–10). Track names and code are never logged: failures log the action and API error code only.
@@ -49,6 +55,12 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
   const [status, setStatus] = useState<TrackStatus | null>(null);
   /** Bumped after every change on the server, so visible lists refetch. */
   const [savedVersion, setSavedVersion] = useState(0);
+  /**
+   * Bumped whenever a different document is loaded (Open, New, open unsaved). The editor clears its
+   * undo history on it (#46 C13), and later the chat clears its conversation.
+   */
+  const [loadId, setLoadId] = useState(0);
+  const loaded = useCallback(() => setLoadId((n) => n + 1), []);
   /** Imports auto-saved while the app has been open: shown with a "New" badge. Memory only. */
   const [newImports, setNewImports] = useState<ReadonlySet<string>>(new Set());
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
@@ -138,7 +150,8 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
     setCode(starterCode);
     setCurrent({ kind: 'new' });
     setStatus(null);
-  }, [confirmDiscard, starterCode]);
+    loaded();
+  }, [confirmDiscard, loaded, starterCode]);
 
   /** Loads a saved track into Create (a copy, for an import) and goes there. Never plays it. */
   const open = useCallback(
@@ -153,13 +166,14 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
             : { kind: 'library', name: track.name, savedCode: track.code },
         );
         setStatus(null);
+        loaded();
         navigate(ROUTE_PATHS.create);
         return null;
       } catch (e) {
         return fail('open', e);
       }
     },
-    [ask, confirmDiscard, fail],
+    [ask, confirmDiscard, fail, loaded],
   );
 
   /** Opens code that isn't saved anywhere (a conversion whose save failed) as a new track. */
@@ -169,9 +183,34 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
       setCode(source);
       setCurrent({ kind: 'new' });
       setStatus(null);
+      loaded();
       navigate(ROUTE_PATHS.create);
     },
-    [confirmDiscard],
+    [confirmDiscard, loaded],
+  );
+
+  /** Saves `selection` (exact text) as a new pattern. Patterns are write-once: no overwrite (C2). */
+  const savePattern = useCallback(
+    (selection: string) => {
+      if (!selection) return;
+      setNameRequest({
+        title: 'Save as pattern',
+        description: 'Saves the selected code to Patterns, so you can insert it into any track.',
+        submitLabel: 'Save pattern',
+        initialName: suggestPatternName(selection),
+        onSubmit: async (name) => {
+          try {
+            const pattern = await withOperatorToken(() => createPattern(name, selection), ask);
+            setStatus({ text: `Saved pattern “${pattern.name}”.`, error: false });
+            bump();
+            return null;
+          } catch (e) {
+            return fail('create', e);
+          }
+        },
+      });
+    },
+    [ask, bump, fail],
   );
 
   const rename = useCallback(
@@ -179,9 +218,9 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
       setNameRequest({
         title: 'Rename track',
         description:
-          section === 'imports'
-            ? 'Renaming an import doesn’t change its code.'
-            : 'The file on disk is renamed too.',
+          section === 'library'
+            ? 'The file on disk is renamed too.'
+            : `Renaming ${section === 'imports' ? 'an import' : 'a pattern'} doesn’t change its code.`,
         submitLabel: 'Rename',
         initialName: name,
         onSubmit: async (newName) => {
@@ -256,7 +295,9 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
     dirty,
     status,
     savedVersion,
+    loadId,
     newImports,
+    savePattern,
     save,
     newTrack,
     open,

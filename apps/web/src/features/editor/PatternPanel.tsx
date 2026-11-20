@@ -1,33 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
-import { Card, CardTitle } from '../../components/ui/card';
+import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
 import { usePlayer } from '../player/usePlayer';
-import { downloadCode } from '../../lib/download';
-import { CodeEditor } from './CodeEditor';
+import { CodeEditor, type EditorHandle } from './CodeEditor';
 
 export { DOWNLOAD_NAME } from '../../lib/download';
 
-/** The editor, export (copy / download only: no share links) and the sandboxed player. */
+/**
+ * Create's editor pane (#46): one toolbar with every Create control, the editor filling the rest, and
+ * the sandboxed player. Export is copy and download only: no share links.
+ */
 export function PatternPanel({
   code,
   onCodeChange,
   active = true,
-  children,
   trackActions,
+  leading,
+  trailing,
+  editorRef,
+  resetKey,
+  onSelectionChange,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
   /**
-   * False while the user is on another page. The panel stays mounted (the player keeps its samples),
+   * False while the user is on another page. The pane stays mounted (the player keeps its samples),
    * but playback stops when the user leaves, so no audio plays without controls on screen.
    */
   active?: boolean;
-  /** Extra controls above the editor (AI generation, #8). */
-  children?: React.ReactNode;
   /** Track actions (Save, New) shown before Copy and Download (saved tracks, #40). */
-  trackActions?: React.ReactNode;
+  trackActions?: ReactNode;
+  /** Shown first in the toolbar: the current track's name and state. */
+  leading?: ReactNode;
+  /** Shown last in the toolbar: Save as pattern and the side-panel toggle. */
+  trailing?: ReactNode;
+  editorRef?: Ref<EditorHandle>;
+  resetKey?: number;
+  onSelectionChange?: (hasSelection: boolean) => void;
 }) {
   const { frameRef, status, play, stop } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,8 +60,6 @@ export function PatternPanel({
     }
   };
 
-  const download = () => downloadCode(code);
-
   const statusText: Record<typeof status.kind, string> = {
     loading: 'Loading the player…',
     ready: 'Ready',
@@ -61,43 +70,63 @@ export function PatternPanel({
   };
 
   return (
-    <Card aria-labelledby="pattern-title">
-      <CardTitle id="pattern-title">Pattern</CardTitle>
-      {children}
-      <CodeEditor value={code} onChange={onCodeChange} label="Strudel pattern code" />
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+    <section aria-label="Editor" className="flex h-full min-h-0 min-w-0 flex-col">
+      <div
+        role="toolbar"
+        aria-label="Track"
+        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+      >
+        {leading}
         <Button
+          size="sm"
           onClick={() => play(code)}
           disabled={empty || status.kind === 'loading' || status.kind === 'starting'}
         >
           {status.kind === 'playing' ? 'Update' : 'Play'}
         </Button>
-        <Button variant="outline" onClick={stop} disabled={status.kind === 'loading'}>
+        <Button size="sm" variant="outline" onClick={stop} disabled={status.kind === 'loading'}>
           Stop
         </Button>
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
         {trackActions}
-        <Button variant="outline" onClick={() => void copy()} disabled={empty}>
+        <Button size="sm" variant="outline" onClick={() => void copy()} disabled={empty}>
           Copy
         </Button>
-        <Button variant="outline" onClick={download} disabled={empty}>
+        <Button size="sm" variant="outline" onClick={() => downloadCode(code)} disabled={empty}>
           Download .js
         </Button>
+        {trailing}
         <span className="ml-auto text-sm text-muted-foreground" role="status">
           {notice ?? statusText[status.kind]}
         </span>
       </div>
 
       {status.kind === 'error' && (
-        <Alert className="mt-3 font-mono text-xs whitespace-pre-wrap">{status.message}</Alert>
+        <Alert className="m-3 mb-0 shrink-0 font-mono text-xs whitespace-pre-wrap">
+          {status.message}
+        </Alert>
       )}
+      <div className="shrink-0 px-3">
+        <PlayerFrame
+          frameRef={frameRef}
+          title="Pattern player"
+          blocked={status.kind === 'audio_blocked'}
+          spacing={status.kind === 'audio_blocked' ? 'my-2' : ''}
+        />
+      </div>
 
-      <PlayerFrame
-        frameRef={frameRef}
-        title="Pattern player"
-        blocked={status.kind === 'audio_blocked'}
+      <CodeEditor
+        ref={editorRef}
+        value={code}
+        onChange={(next) => {
+          setNotice(null);
+          onCodeChange(next);
+        }}
+        label="Strudel pattern code"
+        resetKey={resetKey}
+        onSelectionChange={onSelectionChange}
+        className="min-h-0 flex-1 overflow-hidden"
       />
-    </Card>
+    </section>
   );
 }

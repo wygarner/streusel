@@ -1,6 +1,54 @@
 import { javascript } from '@codemirror/lang-javascript';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  Transaction,
+  type Extension,
+} from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+
+/**
+ * What the workspace can do to the editor (#46, task brief C10–C13). Every change made through here
+ * is one undo step at most, and AI streaming leaves no history until it is committed.
+ */
+export interface EditorHandle {
+  /** Inserts code at the cursor (or over the selection) as one undo step; never splices mid-line. */
+  insert(code: string): void;
+  /** The selected text, or '' when nothing is selected. */
+  getSelection(): string;
+  focus(): void;
+  /** Starts an AI change: remembers the document and makes the editor read-only. */
+  beginAi(): void;
+  /** Shows streamed AI code. Adds nothing to the undo history. */
+  streamAi(code: string): void;
+  /** Ends an AI change as exactly one undo step from the starting document to `code`. */
+  commitAi(code: string): void;
+  /** Ends an AI change by restoring the starting document. Adds nothing to the history. */
+  cancelAi(): void;
+  /** True when the user changed the document after the last committed AI change. */
+  editedSinceLastAi(): boolean;
+}
+
+/** Marks changes the app makes itself (sync, streaming, restore), as opposed to user edits. */
+const fromApp = Annotation.define<boolean>();
+
+/** Where `code` goes and what's added around it so it sits on its own lines (C12). */
+export function insertion(
+  doc: string,
+  from: number,
+  to: number,
+  code: string,
+): { from: number; to: number; insert: string; cursor: number } {
+  if (from !== to) return { from, to, insert: code, cursor: from + code.length };
+  const lineStart = doc.lastIndexOf('\n', from - 1) + 1;
+  const before = from > lineStart && doc.slice(lineStart, from).trim() !== '' ? '\n' : '';
+  const atEnd = from === doc.length;
+  const after = code.endsWith('\n') || atEnd ? '' : '\n';
+  const insert = `${before}${code}${after}`;
+  return { from, to, insert, cursor: from + before.length + code.length };
+}
 
 /**
  * Plain CodeMirror with JavaScript highlighting. @strudel/codemirror is not used: it bundles Strudel's
@@ -10,61 +58,188 @@ export function CodeEditor({
   value,
   onChange,
   label,
+  resetKey,
+  onSelectionChange,
+  ref,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  /** Changing it replaces the document and clears undo history (a different track was loaded, C13). */
+  resetKey?: number;
+  /** Called with whether any text is selected. */
+  onSelectionChange?: (hasSelection: boolean) => void;
+  ref?: Ref<EditorHandle>;
+  className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const extensions = useRef<Extension[]>([]);
+  const readOnly = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onSelectionRef = useRef(onSelectionChange);
+  onSelectionRef.current = onSelectionChange;
+  /**
+   * The state when an AI change began. Streaming edits the document without history, but CodeMirror
+   * still maps history entries through those edits, which would erase the user's earlier undo steps.
+   * So commit and cancel restore this exact state (document, selection and history) first.
+   */
+  const ai = useRef<{ state: EditorState } | null>(null);
+  const editedSinceAi = useRef(false);
 
   useEffect(() => {
     if (!host.current) return;
+    extensions.current = [
+      basicSetup,
+      javascript(),
+      EditorView.lineWrapping,
+      readOnly.current.of(EditorState.readOnly.of(false)),
+      EditorView.contentAttributes.of({ 'aria-label': label }),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged) {
+          if (!u.transactions.some((t) => t.annotation(fromApp))) editedSinceAi.current = true;
+          onChangeRef.current(u.state.doc.toString());
+        }
+        if (u.selectionSet || u.docChanged) {
+          onSelectionRef.current?.(u.state.selection.ranges.some((r) => !r.empty));
+        }
+      }),
+      EditorView.theme({
+        '&': {
+          height: '100%',
+          fontSize: '13px',
+          backgroundColor: 'var(--card)',
+          color: 'var(--foreground)',
+        },
+        '.cm-scroller': { overflow: 'auto' },
+        '.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
+        '.cm-gutters': {
+          backgroundColor: 'var(--muted)',
+          borderRight: '1px solid var(--border)',
+        },
+        '&.cm-focused': { outline: '2px solid var(--ring)', outlineOffset: '-2px' },
+      }),
+    ];
     const v = new EditorView({
       parent: host.current,
-      doc: value,
-      extensions: [
-        basicSetup,
-        javascript(),
-        EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': label }),
-        EditorView.updateListener.of((u) => {
-          if (u.docChanged) onChangeRef.current(u.state.doc.toString());
-        }),
-        EditorView.theme({
-          '&': { fontSize: '13px', backgroundColor: 'var(--card)', color: 'var(--foreground)' },
-          '.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' },
-          '.cm-gutters': {
-            backgroundColor: 'var(--muted)',
-            borderRight: '1px solid var(--border)',
-          },
-          '&.cm-focused': { outline: '2px solid var(--ring)' },
-        }),
-      ],
+      state: EditorState.create({ doc: value, extensions: extensions.current }),
     });
     view.current = v;
     return () => {
       v.destroy();
       view.current = null;
     };
-    // Created once; later `value` changes are applied by the effect below.
+    // Created once; later `value` changes are applied by the effects below.
   }, []);
 
-  // External replacement (new conversion result, later AI output): swap the document.
+  // A new document (Open, New): fresh state, so undo can't cross into the previous track.
+  const lastReset = useRef(resetKey);
   useEffect(() => {
     const v = view.current;
-    if (v && v.state.doc.toString() !== value) {
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
+    if (!v || resetKey === lastReset.current) return;
+    lastReset.current = resetKey;
+    ai.current = null;
+    editedSinceAi.current = false;
+    v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
+    onSelectionRef.current?.(false);
+  }, [resetKey, value]);
+
+  // Other outside changes to `value` (the stopgap AI panel): swap the document without history.
+  useEffect(() => {
+    const v = view.current;
+    if (v && v.state.doc.toString() !== value && !ai.current) {
+      v.dispatch({
+        changes: { from: 0, to: v.state.doc.length, insert: value },
+        annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
+      });
     }
   }, [value]);
+
+  const replaceAll = (v: EditorView, code: string, history: boolean, userEvent?: string) =>
+    v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: code },
+      annotations: [fromApp.of(true), ...(history ? [] : [Transaction.addToHistory.of(false)])],
+      ...(userEvent ? { userEvent } : {}),
+    });
+
+  /** Puts back a saved state. `setState` fires no update listeners, so report the document here. */
+  const restore = (v: EditorView, state: EditorState) => {
+    v.setState(state);
+    onChangeRef.current(state.doc.toString());
+    onSelectionRef.current?.(state.selection.ranges.some((r) => !r.empty));
+  };
+
+  const setReadOnly = (v: EditorView, on: boolean) =>
+    v.dispatch({ effects: readOnly.current.reconfigure(EditorState.readOnly.of(on)) });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insert(code) {
+        const v = view.current;
+        if (!v || ai.current) return;
+        const { from, to } = v.state.selection.main;
+        const change = insertion(v.state.doc.toString(), from, to, code);
+        v.dispatch({
+          changes: { from: change.from, to: change.to, insert: change.insert },
+          selection: { anchor: change.cursor },
+          scrollIntoView: true,
+          userEvent: 'input.paste',
+        });
+        v.focus();
+      },
+      getSelection() {
+        const v = view.current;
+        if (!v) return '';
+        return v.state.selection.ranges
+          .filter((r) => !r.empty)
+          .map((r) => v.state.sliceDoc(r.from, r.to))
+          .join('\n');
+      },
+      focus() {
+        view.current?.focus();
+      },
+      beginAi() {
+        const v = view.current;
+        if (!v || ai.current) return;
+        ai.current = { state: v.state };
+        setReadOnly(v, true);
+      },
+      streamAi(code) {
+        const v = view.current;
+        if (!v || !ai.current || v.state.doc.toString() === code) return;
+        replaceAll(v, code, false);
+      },
+      commitAi(code) {
+        const v = view.current;
+        const started = ai.current;
+        if (!v || !started) return;
+        // Back to the exact starting state, then one recorded change: a single undo step that
+        // leaves the user's earlier history intact.
+        ai.current = null;
+        restore(v, started.state);
+        if (code !== started.state.doc.toString()) replaceAll(v, code, true, 'ai.edit');
+        editedSinceAi.current = false;
+      },
+      cancelAi() {
+        const v = view.current;
+        const started = ai.current;
+        if (!v || !started) return;
+        ai.current = null;
+        restore(v, started.state);
+      },
+      editedSinceLastAi: () => editedSinceAi.current,
+    }),
+    [],
+  );
 
   return (
     <div
       ref={host}
       data-testid="code-editor"
-      className="max-h-[60vh] min-h-48 overflow-auto rounded-md border border-border"
+      className={className ?? 'max-h-[60vh] min-h-48 overflow-auto rounded-md border border-border'}
     />
   );
 }

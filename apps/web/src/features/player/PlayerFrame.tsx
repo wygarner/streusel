@@ -10,11 +10,14 @@ export function PlayerFrame({
   frameRef,
   title,
   blocked,
+  spacing = 'mt-3',
 }: {
   frameRef: RefObject<HTMLIFrameElement | null>;
   title: string;
   /** True while the player is waiting for a click to start audio. */
   blocked: boolean;
+  /** Space above the frame. Create's workspace adds it only while the frame is showing. */
+  spacing?: string;
 }) {
   return (
     <iframe
@@ -24,7 +27,8 @@ export function PlayerFrame({
       sandbox="allow-scripts"
       allow="autoplay"
       className={cn(
-        'mt-3 w-full rounded-md border-0',
+        spacing,
+        'w-full rounded-md border-0',
         blocked ? 'h-12' : 'pointer-events-none h-0',
       )}
     />

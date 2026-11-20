@@ -1,7 +1,7 @@
 # Create workspace: full-screen editor with a side panel
 
 **Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
-**Status:** Planned. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
+**Status:** In progress: patterns API (#48), chat prompt (#49), workspace layout and browse tabs (PR 3); chat (PR 4) next. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
 **Builds on:** [Side navigation](../side-navigation/README.md) (#37), [Saved tracks](../saved-tracks/README.md) (#40), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41)
 
 ## User problem and outcome

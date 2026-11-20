@@ -5,6 +5,7 @@ import type { Route } from '../../lib/router';
 import { readStored, STORAGE_KEYS, writeStored } from '../../lib/storage';
 import { cn } from '../../lib/utils';
 import { NavLinks } from './NavLinks';
+import { SourceLink } from './SourceLink';
 
 const LINKS_ID = 'side-nav-links';
 
@@ -12,12 +13,37 @@ const LINKS_ID = 'side-nav-links';
  * The desktop side nav (md and up). Collapses to an icon-only rail. The choice is remembered in this
  * browser under `streusel.navCollapsed` (configuration-and-secrets.md § Browser storage); when storage
  * is unavailable it lasts for the page only.
+ *
+ * With `autoCollapse` (Create's workspace, #46 C6) the rail is shown regardless of that preference.
+ * The toggle then only expands it until the user leaves the page, and never writes the preference.
  */
-export function SideNav({ route, className }: { route: Route; className?: string }) {
-  const [collapsed, setCollapsed] = useState(() => readStored(STORAGE_KEYS.navCollapsed) === '1');
+export function SideNav({
+  route,
+  sourceUrl,
+  autoCollapse = false,
+  className,
+}: {
+  route: Route;
+  sourceUrl: string;
+  autoCollapse?: boolean;
+  className?: string;
+}) {
+  const [stored, setStored] = useState(() => readStored(STORAGE_KEYS.navCollapsed) === '1');
+  const [expandedHere, setExpandedHere] = useState(false);
+  // Leaving the auto-collapsing page resets the temporary expansion, so the next visit collapses again.
+  const [wasAuto, setWasAuto] = useState(autoCollapse);
+  if (wasAuto !== autoCollapse) {
+    setWasAuto(autoCollapse);
+    if (!autoCollapse) setExpandedHere(false);
+  }
+  const collapsed = autoCollapse ? !expandedHere : stored;
 
   const toggle = () => {
-    setCollapsed((c) => {
+    if (autoCollapse) {
+      setExpandedHere((e) => !e);
+      return;
+    }
+    setStored((c) => {
       writeStored(STORAGE_KEYS.navCollapsed, c ? '0' : '1');
       return !c;
     });
@@ -52,6 +78,9 @@ export function SideNav({ route, className }: { route: Route; className?: string
         </Button>
       </div>
       <NavLinks id={LINKS_ID} route={route} collapsed={collapsed} />
+      <div className="mt-auto">
+        <SourceLink href={sourceUrl} collapsed={collapsed} />
+      </div>
     </aside>
   );
 }
