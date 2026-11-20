@@ -1,6 +1,6 @@
 import type { ClientErrorCode } from '../../api/client';
 
-/** Every way a conversion can end without source in the editor. */
+/** Every way a conversion (or its save to Imports) can fail. */
 export type FailureCode = ClientErrorCode | 'expired' | 'pattern_failed';
 
 /** Plain, safe copy for each failure. Typed as a full record: a new code fails the typecheck. */
@@ -29,7 +29,8 @@ export const FAILURE_MESSAGES: Record<FailureCode, string> = {
     'We converted your audio but couldn’t build a pattern from it. Try converting again.',
 };
 
-export type Stage = 'uploading' | 'queued' | 'separating' | 'transcribing' | 'generating';
+export type Stage =
+  'uploading' | 'queued' | 'separating' | 'transcribing' | 'generating' | 'saving';
 
 export const STAGES: readonly { stage: Stage; label: string }[] = [
   { stage: 'uploading', label: 'Uploading' },
@@ -37,4 +38,5 @@ export const STAGES: readonly { stage: Stage; label: string }[] = [
   { stage: 'separating', label: 'Separating stems' },
   { stage: 'transcribing', label: 'Transcribing notes' },
   { stage: 'generating', label: 'Writing the pattern' },
+  { stage: 'saving', label: 'Saving to Imports' },
 ];

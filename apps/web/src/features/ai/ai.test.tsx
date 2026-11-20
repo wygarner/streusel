@@ -47,6 +47,7 @@ function serialize(r: Recorded): string {
 }
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -187,13 +188,15 @@ describe('key isolation (issue #8 done-when)', () => {
     await screen.findByText('Done. Review the code, then press Play.');
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    // A conversion afterwards, so the Streusel API is exercised with the key present in storage.
+    // A conversion afterwards (on Imports, #40), so the Streusel API is exercised with the key in
+    // storage. Its auto-save sends only the conversion's code, never the AI's.
+    await user.click(screen.getAllByRole('link', { name: 'Imports' })[0]!);
     await user.upload(
       screen.getByLabelText('Audio file'),
       new File([new Uint8Array([1])], 'a.wav', { type: 'audio/wav' }),
     );
     await user.click(screen.getByRole('button', { name: 'Convert' }));
-    await screen.findByText('Done. Your pattern is in the editor below.');
+    await screen.findByText(/Saved to Imports as/);
     await waitFor(() => expect(requests.some((r) => r.url.startsWith('/api/jobs/'))).toBe(true));
 
     const streusel = requests.filter((r) => r.url.startsWith('/api'));

@@ -36,7 +36,8 @@ export const operatorToken = {
   clear: () => removeStored(STORAGE_KEYS.operatorToken),
 };
 
-async function request<T>(
+/** One API call: operator token, ngrok header, JSON error codes, and schema-checked success body. */
+export async function request<T>(
   path: string,
   init: RequestInit,
   schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
@@ -60,6 +61,12 @@ async function request<T>(
     // Non-JSON body: handled below.
   }
   if (res.status === 401) throw new OperatorTokenRequired();
+  if (res.status === 204) {
+    // No content (DELETE): the schema must accept `undefined`.
+    const empty = schema.safeParse(undefined);
+    if (!empty.success) throw new ApiError('bad_response', 204);
+    return empty.data;
+  }
   if (!res.ok) {
     const parsed = ApiErrorResponse.safeParse(body);
     throw new ApiError(parsed.success ? parsed.data.error : 'bad_response', res.status);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTracks } from './features/tracks/useTracks';
 import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
 import { PAGE_LABELS } from './features/nav/items';
@@ -12,7 +13,7 @@ import { SoundsPage } from './pages/SoundsPage';
 
 export const STARTER_CODE = `setcps(120/60/4)
 
-// Convert a track above, or write your own pattern here.
+// Write your own pattern here, or convert audio on Imports.
 stack(
   s("bd ~ sd ~"),
   s("hh*8"),
@@ -26,13 +27,14 @@ export interface AppProps {
 }
 
 /**
- * The app shell: side nav and its pages (product doc: side-navigation). Editor text and the
- * conversion live here, above the pages, so moving between pages keeps them.
+ * The app shell: side nav and its pages (product doc: side-navigation). Editor text, the current
+ * track and the conversion live here, above the pages, so moving between pages keeps them, and a
+ * conversion is still saved to Imports when it finishes while the user is elsewhere.
  */
 export function App({ sourceUrl, timings }: AppProps) {
-  const [code, setCode] = useState(STARTER_CODE);
   const { ask, dialog } = useOperatorTokenPrompt();
-  const conversion = useConversion({ ask, onSource: setCode, timings });
+  const tracks = useTracks({ ask, starterCode: STARTER_CODE });
+  const conversion = useConversion({ ask, onSaved: tracks.importSaved, timings });
   const { route, known } = useRoute();
   // Sounds loads its own player, so it mounts on the first visit only (Create's player isn't slowed
   // until then), then stays mounted and hidden like Create, keeping its loaded sounds.
@@ -61,14 +63,9 @@ export function App({ sourceUrl, timings }: AppProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav route={route} className="md:hidden" />
         <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
-          <CreatePage
-            active={route === 'create'}
-            code={code}
-            onCodeChange={setCode}
-            conversion={conversion}
-          />
-          {route === 'library' && <LibraryPage />}
-          {route === 'imports' && <ImportsPage />}
+          <CreatePage active={route === 'create'} tracks={tracks} />
+          {route === 'library' && <LibraryPage tracks={tracks} ask={ask} />}
+          {route === 'imports' && <ImportsPage tracks={tracks} ask={ask} conversion={conversion} />}
           {soundsVisited && <SoundsPage active={route === 'sounds'} />}
         </main>
         <footer className="mx-auto w-full max-w-4xl px-4 pb-8 text-sm text-muted-foreground">
@@ -78,6 +75,7 @@ export function App({ sourceUrl, timings }: AppProps) {
           </a>
         </footer>
       </div>
+      {tracks.dialogs}
       {dialog}
     </div>
   );

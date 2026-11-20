@@ -4,10 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { followLink, ROUTE_PATHS } from '../lib/router';
 
-/**
- * An empty page's card with one action to Create. Static: it reads no app state or storage and makes
- * no requests (task brief: collapsible-side-nav § Pages).
- */
+/** An empty section's card, with an optional link to Create. Static: no state, storage or requests. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -16,7 +13,8 @@ export function EmptyState({
 }: {
   icon: LucideIcon;
   title: string;
-  action: string;
+  /** Label of a link to Create. Omitted when the page's own controls are the next step. */
+  action?: string;
   children: ReactNode;
 }) {
   return (
@@ -24,11 +22,13 @@ export function EmptyState({
       <Icon className="size-10 text-muted-foreground" aria-hidden />
       <h2 className="text-lg font-semibold">{title}</h2>
       <div className="max-w-md space-y-2 text-sm text-muted-foreground">{children}</div>
-      <Button asChild className="mt-2">
-        <a href={ROUTE_PATHS.create} onClick={(e) => followLink(e, ROUTE_PATHS.create)}>
-          {action}
-        </a>
-      </Button>
+      {action && (
+        <Button asChild className="mt-2">
+          <a href={ROUTE_PATHS.create} onClick={(e) => followLink(e, ROUTE_PATHS.create)}>
+            {action}
+          </a>
+        </Button>
+      )}
     </Card>
   );
 }

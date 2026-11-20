@@ -152,22 +152,27 @@ describe('pages and routing', () => {
     }
   });
 
-  it('Library and Imports are empty states that call no API', async () => {
+  it('Library and Imports list their own section only, with empty states', async () => {
     const { requests } = fakeApi({});
     const user = renderApp('/library');
-    expect(screen.getByText('No saved tracks yet')).toBeVisible();
+    expect(await screen.findByText('Nothing saved yet')).toBeVisible();
     await user.click(link('Imports'));
-    expect(screen.getByText('No imported tracks yet')).toBeVisible();
-    expect(requests).toHaveLength(0);
+    expect(await screen.findByText('Nothing saved yet')).toBeVisible();
+    expect(screen.getByText(/Convert an audio file above/)).toBeVisible();
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      'GET /api/tracks/library',
+      'GET /api/tracks/imports',
+    ]);
 
-    await user.click(screen.getByRole('link', { name: 'Convert audio in Create' }));
+    await user.click(link('Library'));
+    await user.click(await screen.findByRole('link', { name: 'Go to Create' }));
     expect(window.location.pathname).toBe('/create');
     expect(heading()).toHaveTextContent('Create');
   });
 
-  it('keeps the editor and a running conversion across pages, and never shows the filename', async () => {
+  it('keeps the editor and a running conversion across pages, saves it there, and never shows the filename', async () => {
     let finished = false;
-    fakeApi({
+    const { tracks } = fakeApi({
       post: created(),
       polls: [
         () =>
@@ -176,7 +181,8 @@ describe('pages and routing', () => {
             : json(job({ status: 'running', stage: 'separating' })),
       ],
     });
-    const user = renderApp('/');
+    const user = renderApp('/imports');
+    const before = editorText();
     await user.upload(
       screen.getByLabelText('Audio file'),
       new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' }),
@@ -184,16 +190,18 @@ describe('pages and routing', () => {
     await user.click(screen.getByRole('button', { name: 'Convert' }));
     await screen.findByText('Separating stems');
 
-    // Leave while the job is running; it finishes while the user is elsewhere.
-    await user.click(link('Imports'));
+    // Leave while the job is running; it finishes, and is saved, while the user is elsewhere.
+    await user.click(link('Library'));
     finished = true;
-    await waitFor(() => expect(editorText()).toContain('note("<[c2@4'));
+    await waitFor(() => expect(tracks.names('imports')).toHaveLength(1));
+    expect(tracks.names('imports')[0]).not.toContain('Secret');
     expect(document.body.textContent).not.toContain(SECRET_NAME);
     expect(JSON.stringify({ ...localStorage })).not.toContain(SECRET_NAME);
+    expect(editorText()).toBe(before);
 
-    await user.click(link('Create'));
-    expect(screen.getByText('Done. Your pattern is in the editor below.')).toBeVisible();
-    expect(editorText()).toContain('note("<[c2@4');
+    await user.click(link('Imports'));
+    expect(screen.getByText(/Saved to Imports as/)).toBeVisible();
+    expect(await screen.findByRole('list', { name: 'Imported tracks' })).toHaveTextContent('New');
   });
 
   it('stops playback once when leaving Create, and keeps the same sandboxed player', async () => {

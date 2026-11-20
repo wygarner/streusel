@@ -349,9 +349,9 @@ There are no nested branches. Each implementation branch is cut from `develop` a
 | PR | Branch | Base | Links | Depends on | Status |
 |---|---|---|---|---|---|
 | Docs (product + this plan) | `new-feature/46-create-workspace` | `develop` | Refs #46 | none | [#47](https://github.com/wygarner/streusel/pull/47), merged 2026-11-20 (plan approved) |
-| Prereq: saved-tracks web | `new-feature/40-saved-tracks-web` | `develop` | Closes #40 (reopen first) | none | not opened |
+| Prereq: saved-tracks web | `new-feature/40-saved-tracks-web` | `develop` | Closes #40 (reopened 2026-11-20) | none | in review |
 | 1: patterns API | `new-feature/46-create-workspace-patterns-api` | `develop` | Refs #46 | Docs PR merged | [#48](https://github.com/wygarner/streusel/pull/48), merged |
-| 2: chat prompt v2 + eval | `new-feature/46-create-workspace-chat-prompt` | `develop` | Refs #46 | Docs PR merged | in review |
+| 2: chat prompt v2 + eval | `new-feature/46-create-workspace-chat-prompt` | `develop` | Refs #46 | Docs PR merged | [#49](https://github.com/wygarner/streusel/pull/49), merged. Live eval skipped (no `ANTHROPIC_API_KEY` repo secret) |
 | 3: workspace layout + browse tabs | `new-feature/46-create-workspace-web` | `develop` | Refs #46 | Prereq, PR 1 | planned |
 | 4: chat | `new-feature/46-create-workspace-chat` | `develop` | **Closes #46** | PR 2, PR 3 | planned |
 
