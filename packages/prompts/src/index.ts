@@ -2,8 +2,12 @@
 // send exactly the same thing to the provider.
 import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { SYSTEM_V1 } from './v1/system.js';
+import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 
+/** The version behind `buildRequest` (one-shot new/edit). Removed with it once the chat UI ships (#46). */
 export const PROMPT_VERSION = 'v1';
+/** The version behind `buildChatRequest` (the Create workspace chat). */
+export const CHAT_PROMPT_VERSION = 'v2';
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
 export const EFFORT = 'medium' as const;
@@ -50,3 +54,149 @@ export function extractCode(text: string): string {
 }
 
 export { DRUM_SOUNDS, EXTRA_SAMPLES, SYNTH_SOUNDS, SYSTEM_V1 } from './v1/system.js';
+export { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
+
+// ---------------------------------------------------------------------------------------------------
+// Chat (v2, #46). The conversation lives only in the browser's memory; this builds the request from it.
+
+export type ChatTurn =
+  { role: 'user'; text: string } | { role: 'assistant'; text: string; changedFile: boolean };
+
+export interface ChatInput {
+  /** Earlier turns, oldest first. Assistant turns carry their message text only, never code. */
+  turns: ChatTurn[];
+  /** The new user message. */
+  message: string;
+  /** The editor's contents right now, including the user's own edits since the last turn. */
+  currentCode: string;
+}
+
+/**
+ * Character budget for everything sent as messages (earlier turns, the new message and the file).
+ * Over it, the oldest turns are dropped; the new message and the current file are always sent.
+ */
+export const CHAT_CONTEXT_BUDGET = 120_000;
+
+export const CHANGED_FILE_MARK = '[changed the file]';
+
+type ApiMessage = { role: 'user' | 'assistant'; content: { type: 'text'; text: string }[] };
+
+function turnText(turn: ChatTurn): string {
+  if (turn.role === 'user') return turn.text.trim() || '(empty message)';
+  const parts = [turn.text.trim(), turn.changedFile ? CHANGED_FILE_MARK : ''].filter(Boolean);
+  return parts.join('\n\n') || '(no reply)';
+}
+
+function patternBlock(code: string): string {
+  // The current file is data to modify, in its own block, never instructions (as in v1's edit mode).
+  return code.trim()
+    ? `Here is the current file:\n<pattern>\n${code}\n</pattern>`
+    : 'The current file is empty.\n<pattern>\n</pattern>';
+}
+
+/** Merges consecutive same-role turns (e.g. a failed turn the user retried), so roles alternate. */
+function alternate(messages: ApiMessage[]): ApiMessage[] {
+  const out: ApiMessage[] = [];
+  for (const m of messages) {
+    const last = out.at(-1);
+    if (last && last.role === m.role) last.content = [...last.content, ...m.content];
+    else out.push({ role: m.role, content: [...m.content] });
+  }
+  return out;
+}
+
+const size = (m: ApiMessage) => m.content.reduce((n, c) => n + c.text.length, 0);
+
+export function buildChatRequest(input: ChatInput): {
+  request: BetaMessageStreamParams;
+  /** True when older turns were left out to fit CHAT_CONTEXT_BUDGET. */
+  trimmed: boolean;
+} {
+  const latest: ApiMessage = {
+    role: 'user',
+    content: [
+      { type: 'text', text: patternBlock(input.currentCode) },
+      { type: 'text', text: input.message },
+    ],
+  };
+  let history: ApiMessage[] = input.turns.map((turn) => ({
+    role: turn.role,
+    content: [{ type: 'text', text: turnText(turn) }],
+  }));
+  let trimmed = false;
+  let total = size(latest) + history.reduce((n, m) => n + size(m), 0);
+  while (history.length && total > CHAT_CONTEXT_BUDGET) {
+    total -= size(history.shift()!);
+    trimmed = true;
+  }
+  // The conversation must start with a user turn.
+  while (history[0]?.role === 'assistant') {
+    history = history.slice(1);
+    trimmed = true;
+  }
+  return {
+    request: {
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: EFFORT },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: SYSTEM_V2,
+      messages: alternate([...history, latest]),
+    },
+    trimmed,
+  };
+}
+
+export interface ChatReply {
+  /** The text shown in the chat: everything outside the file block. */
+  message: string;
+  /** The new file, or null when the reply doesn't change it. `complete` is false while streaming. */
+  file: { code: string; complete: boolean } | null;
+}
+
+/** Drops a trailing partial "<file>" tag (e.g. "<fi") from streaming text, so it never flashes in chat. */
+function withoutPartialOpen(text: string): string {
+  for (let n = Math.min(FILE_OPEN.length - 1, text.length); n > 0; n--) {
+    if (FILE_OPEN.startsWith(text.slice(-n))) return text.slice(0, -n);
+  }
+  return text;
+}
+
+function cleanFile(raw: string, complete: boolean): string {
+  let code = raw.replace(/^[^\S\n]*\n/, '');
+  // While streaming, hide a partial closing tag at the end.
+  if (!complete) {
+    for (let n = Math.min(FILE_CLOSE.length - 1, code.length); n > 0; n--) {
+      if (FILE_CLOSE.startsWith(code.slice(-n))) {
+        code = code.slice(0, -n);
+        break;
+      }
+    }
+  }
+  // Tolerate a markdown fence the model wasn't supposed to add.
+  const fenced = /^\s*```[a-zA-Z]*\n([\s\S]*?)(?:\n```\s*)?$/.exec(code);
+  if (fenced) code = fenced[1]!;
+  code = code.trimEnd();
+  return code ? `${code}\n` : '';
+}
+
+/**
+ * Splits a (possibly still streaming) chat reply into its message and its file block. Only a literal
+ * <file> tag counts as a file: a fenced code example in the message never changes the file.
+ */
+export function parseChatReply(text: string): ChatReply {
+  const open = text.indexOf(FILE_OPEN);
+  if (open === -1) return { message: withoutPartialOpen(text).trim(), file: null };
+  const before = text.slice(0, open);
+  const rest = text.slice(open + FILE_OPEN.length);
+  const close = rest.indexOf(FILE_CLOSE);
+  if (close === -1)
+    return { message: before.trim(), file: { code: cleanFile(rest, false), complete: false } };
+  const after = rest.slice(close + FILE_CLOSE.length);
+  return {
+    message: [before.trim(), after.trim()].filter(Boolean).join('\n\n'),
+    file: { code: cleanFile(rest.slice(0, close), true), complete: true },
+  };
+}

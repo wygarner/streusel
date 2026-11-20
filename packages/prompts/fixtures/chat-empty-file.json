@@ -1,0 +1,12 @@
+{
+  "id": "chat-empty-file",
+  "mode": "chat",
+  "message": "A slow ambient pad in A minor at 70 BPM using a triangle synth.",
+  "currentCode": "",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 70,
+    "instruments": ["triangle"]
+  },
+  "reference": "Here's a slow A minor pad on a triangle synth, alternating two chords with a long release and some reverb.\n<file>\nsetcps(70/60/4)\n\nstack(\n  note(\"<[a2,c3,e3] [f2,a2,c3]>\").s(\"triangle\").attack(0.5).release(1).room(0.6),\n)\n</file>"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "chat-question",
+  "mode": "chat",
+  "message": "What tempo is this at, and how would I make it faster?",
+  "currentCode": "setcps(110/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n)\n",
+  "expectFile": false,
+  "constraints": {},
+  "reference": "It runs at 110 BPM, set by the first line. To make it faster, raise the first number, for example:\n```js\nsetcps(128/60/4)\n```\nAsk me if you'd like me to change it."
+}
