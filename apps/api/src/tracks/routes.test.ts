@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TRACK_BYTES, Track, TrackListResponse, TrackSummary } from '@streusel/shared';
+import {
+  MAX_TRACK_BYTES,
+  PatternListResponse,
+  Track,
+  TrackListResponse,
+  TrackSummary,
+} from '@streusel/shared';
 import { FsUploadStorage } from '../jobs/storage.js';
 import { buildServer } from '../server.js';
 import { captureLogs, MemoryJobsRepo, tempStorageDir, testConfig } from '../test-helpers.js';
@@ -184,5 +190,131 @@ describe('track routes', () => {
     expect(output).not.toContain('SECRET_CODE_MARKER');
     expect(output).not.toContain('/tracks/library/My');
     expect(output).toContain('/tracks/:section/:name');
+  });
+
+  it('creates, lists with preview, reads, renames and deletes a pattern', async () => {
+    const { app } = await setup();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/tracks/patterns',
+      payload: { name: 'Groove', code: '\ns("bd*4")\n.gain(0.8)\n.room(1)' },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(TrackSummary.parse(created.json())).toMatchObject({
+      section: 'patterns',
+      name: 'Groove',
+    });
+    const list = PatternListResponse.parse(
+      (await app.inject({ method: 'GET', url: '/tracks/patterns' })).json(),
+    );
+    expect(list.tracks).toEqual([
+      expect.objectContaining({ name: 'Groove', preview: 's("bd*4")\n.gain(0.8)' }),
+    ]);
+    expect(
+      Track.parse((await app.inject({ method: 'GET', url: '/tracks/patterns/Groove' })).json())
+        .code,
+    ).toBe('\ns("bd*4")\n.gain(0.8)\n.room(1)');
+    const renamed = await app.inject({
+      method: 'PATCH',
+      url: '/tracks/patterns/Groove',
+      payload: { name: 'Beat' },
+    });
+    expect(renamed.json()).toMatchObject({ section: 'patterns', name: 'Beat' });
+    expect((await app.inject({ method: 'DELETE', url: '/tracks/patterns/Beat' })).statusCode).toBe(
+      204,
+    );
+    expect(
+      PatternListResponse.parse(
+        (await app.inject({ method: 'GET', url: '/tracks/patterns' })).json(),
+      ).tracks,
+    ).toEqual([]);
+  });
+
+  it('makes patterns write-once and returns contract errors', async () => {
+    const { app, tracks } = await setup();
+    await app.inject({
+      method: 'POST',
+      url: '/tracks/patterns',
+      payload: { name: 'Groove', code: 'one' },
+    });
+    const taken = await app.inject({
+      method: 'POST',
+      url: '/tracks/patterns',
+      payload: { name: 'GROOVE', code: 'two' },
+    });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toEqual({ error: 'name_taken' });
+    const overwrite = await app.inject({
+      method: 'PUT',
+      url: '/tracks/patterns/Groove',
+      payload: { code: 'changed' },
+    });
+    expect(overwrite.statusCode).toBe(405);
+    expect(overwrite.json()).toEqual({ error: 'read_only' });
+    expect((await tracks.read('patterns', 'Groove')).code).toBe('one');
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/tracks/patterns',
+          payload: { name: 'a/b', code: '' },
+        })
+      ).json(),
+    ).toEqual({ error: 'invalid_name' });
+    const large = await app.inject({
+      method: 'POST',
+      url: '/tracks/patterns',
+      payload: { name: 'Huge', code: 'x'.repeat(MAX_TRACK_BYTES + 1) },
+    });
+    expect(large.statusCode).toBe(413);
+    // Library and Patterns never see each other's files.
+    await app.inject({
+      method: 'POST',
+      url: '/tracks/library',
+      payload: { name: 'Song', code: 's("bd")' },
+    });
+    expect(
+      TrackListResponse.parse(
+        (await app.inject({ method: 'GET', url: '/tracks/library' })).json(),
+      ).tracks.map((t) => t.name),
+    ).toEqual(['Song']);
+    expect(
+      PatternListResponse.parse(
+        (await app.inject({ method: 'GET', url: '/tracks/patterns' })).json(),
+      ).tracks.map((t) => t.name),
+    ).toEqual(['Groove']);
+  });
+
+  it('never logs pattern names, code or previews', async () => {
+    const { app, logs } = await setup();
+    const name = 'My Artist - Secret Song';
+    const encoded = encodeURIComponent(name);
+    await app.inject({
+      method: 'POST',
+      url: '/tracks/patterns',
+      payload: { name, code: 'SECRET_CODE_MARKER\nSECRET_PREVIEW_LINE' },
+    });
+    await app.inject({ method: 'POST', url: '/tracks/patterns', payload: { name, code: 'x' } });
+    await app.inject({ method: 'GET', url: '/tracks/patterns' });
+    await app.inject({ method: 'GET', url: `/tracks/patterns/${encoded}` });
+    await app.inject({ method: 'PUT', url: `/tracks/patterns/${encoded}`, payload: { code: 'y' } });
+    await app.inject({
+      method: 'PATCH',
+      url: `/tracks/patterns/${encoded}`,
+      payload: { name: 'Another Secret Name' },
+    });
+    await app.inject({ method: 'DELETE', url: '/tracks/patterns/Another%20Secret%20Name' });
+    const output = logs.lines.join('\n');
+    for (const secret of [
+      'My Artist',
+      'Secret Song',
+      'Another Secret',
+      'SECRET_CODE_MARKER',
+      'SECRET_PREVIEW_LINE',
+      '/tracks/patterns/My',
+    ]) {
+      expect(output).not.toContain(secret);
+    }
+    expect(output).toContain('"section":"patterns"');
   });
 });

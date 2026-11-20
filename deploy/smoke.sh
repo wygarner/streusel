@@ -29,11 +29,18 @@ done
 WORK=$(mktemp -d)
 TRACK_NAME="smoke-$(date +%s)"
 RENAMED_TRACK="$TRACK_NAME-renamed"
+PATTERN_NAME="$TRACK_NAME-pattern"
+RENAMED_PATTERN="$PATTERN_NAME-renamed"
 track_created=false
+pattern_created=false
 cleanup() {
   if [[ "$track_created" == true ]]; then
     curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/library/$TRACK_NAME" >/dev/null 2>&1 || true
     curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/library/$RENAMED_TRACK" >/dev/null 2>&1 || true
+  fi
+  if [[ "$pattern_created" == true ]]; then
+    curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/patterns/$PATTERN_NAME" >/dev/null 2>&1 || true
+    curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/patterns/$RENAMED_PATTERN" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK"
 }
@@ -57,6 +64,30 @@ track_created=false
 curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/library" | grep -q "$RENAMED_TRACK" \
   && fail "deleted track remains in list"
 echo "smoke: track round-trip ok"
+
+# Patterns (#46): create, list with preview, read, write-once, rename, delete.
+created_pattern=$(curl -fsS ${AUTH[@]+"${AUTH[@]}"} -H 'content-type: application/json' \
+  -d "{\"name\":\"$PATTERN_NAME\",\"code\":\"s(\\\"hh*8\\\")\"}" "$BASE/api/tracks/patterns") \
+  || fail "POST /api/tracks/patterns failed"
+[[ "$(echo "$created_pattern" | field name)" == "$PATTERN_NAME" ]] || fail "pattern create returned wrong name"
+pattern_created=true
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/patterns" | grep -q '"preview":"s(\\"hh\*8\\")"' \
+  || fail "pattern list has no preview"
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/patterns/$PATTERN_NAME" | grep -q 's(\\"hh\*8\\")' \
+  || fail "GET pattern did not return its code"
+put_status=$(curl -sS -o /dev/null -w '%{http_code}' ${AUTH[@]+"${AUTH[@]}"} -X PUT \
+  -H 'content-type: application/json' -d '{"code":"x"}' "$BASE/api/tracks/patterns/$PATTERN_NAME")
+[[ "$put_status" == 405 ]] || fail "pattern overwrite returned $put_status, expected 405"
+renamed_pattern=$(curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X PATCH -H 'content-type: application/json' \
+  -d "{\"name\":\"$RENAMED_PATTERN\"}" "$BASE/api/tracks/patterns/$PATTERN_NAME") \
+  || fail "PATCH pattern failed"
+[[ "$(echo "$renamed_pattern" | field name)" == "$RENAMED_PATTERN" ]] || fail "pattern rename returned wrong name"
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} -X DELETE "$BASE/api/tracks/patterns/$RENAMED_PATTERN" >/dev/null \
+  || fail "DELETE pattern failed"
+pattern_created=false
+curl -fsS ${AUTH[@]+"${AUTH[@]}"} "$BASE/api/tracks/patterns" | grep -q "$RENAMED_PATTERN" \
+  && fail "deleted pattern remains in list"
+echo "smoke: pattern round-trip ok"
 
 # 20 s of a gated 110 Hz tone (a note every 0.5 s), synthesized, so no real recording is involved.
 # shellcheck disable=SC2086

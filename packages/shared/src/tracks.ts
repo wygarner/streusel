@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const TRACK_SECTIONS = ['library', 'imports'] as const;
+export const TRACK_SECTIONS = ['library', 'imports', 'patterns'] as const;
 export const TrackSection = z.enum(TRACK_SECTIONS);
 export type TrackSection = z.infer<typeof TrackSection>;
 
@@ -55,3 +55,38 @@ export type OverwriteTrackRequest = z.infer<typeof OverwriteTrackRequest>;
 
 export const RenameTrackRequest = z.object({ name: TrackName });
 export type RenameTrackRequest = z.infer<typeof RenameTrackRequest>;
+
+// Patterns (#46): user-saved snippets in their own section. Write-once: create, rename, delete.
+
+/** The pattern list shows at most this many non-blank lines from the start of each pattern. */
+export const PATTERN_PREVIEW_LINES = 2;
+/** And at most this many characters in total. */
+export const PATTERN_PREVIEW_MAX = 160;
+
+export const PatternSummary = TrackSummary.extend({
+  section: z.literal('patterns'),
+  preview: z.string().max(PATTERN_PREVIEW_MAX),
+});
+export type PatternSummary = z.infer<typeof PatternSummary>;
+
+export const PatternListResponse = z.object({ tracks: z.array(PatternSummary) });
+export type PatternListResponse = z.infer<typeof PatternListResponse>;
+
+export const CreatePatternRequest = z.object({ name: TrackName, code: TrackCode });
+export type CreatePatternRequest = z.infer<typeof CreatePatternRequest>;
+
+/** The first non-blank lines of `code`, trimmed at the end, capped at PATTERN_PREVIEW_MAX characters. */
+export function patternPreview(code: string): string {
+  const lines = code
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0)
+    .slice(0, PATTERN_PREVIEW_LINES);
+  // Cap by string length (what the schema checks) without splitting a surrogate pair.
+  let preview = '';
+  for (const char of lines.join('\n')) {
+    if (preview.length + char.length > PATTERN_PREVIEW_MAX) break;
+    preview += char;
+  }
+  return preview;
+}

@@ -1,3 +1,5 @@
+import { chmod } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ApiErrorResponse,
@@ -68,6 +70,24 @@ describe('GET /health', () => {
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ status: 'unavailable', release: 'test-sha' });
   });
+  it.skipIf(process.getuid?.() === 0)(
+    'returns 503 unavailable when the patterns folder is not writable',
+    async () => {
+      const dir = await tempStorageDir();
+      const tracks = new FsTrackStorage(dir);
+      await tracks.ensureReady();
+      await chmod(join(dir, 'patterns'), 0o500);
+      const app = await buildServer({
+        config: testConfig({}, dir),
+        repo: new MemoryJobsRepo(),
+        storage: new FsUploadStorage(dir),
+        tracks,
+      });
+      const res = await app.inject({ method: 'GET', url: '/health' });
+      await chmod(join(dir, 'patterns'), 0o755);
+      expect(res.statusCode).toBe(503);
+    },
+  );
 });
 
 describe('POST /jobs', () => {

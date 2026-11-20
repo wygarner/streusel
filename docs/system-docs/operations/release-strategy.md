@@ -60,7 +60,7 @@ $C start api worker
 
 Restore into a fresh database volume (`$C down`, then remove the `streusel_pgdata` volume, then `$C up -d postgres`) when the existing schema is in the way.
 
-Restore tracks while the API is stopped by extracting the tracks archive beside `TRACKS_HOST_DIR`, then start the API and verify `/health`. Preserve the archive's `library/` and `imports/` structure and ensure uid 10001 can write both folders.
+Restore tracks while the API is stopped by extracting the tracks archive beside `TRACKS_HOST_DIR`, then start the API and verify `/health`. Preserve the archive's `library/`, `imports/` and `patterns/` structure and ensure uid 10001 can write all three folders.
 
 ## Hosted instance setup (once, on the Mac mini)
 
@@ -93,6 +93,7 @@ Record each result in the sign-off PR before setting `released: true`.
 - [ ] `pnpm hosted:smoke` passes.
 - [ ] Save a Library track on the hosted Mac, restart the API, and confirm the track remains readable.
 - [ ] `pnpm hosted:backup` creates the saved-track archive and it contains the Library track without any audio.
+- [ ] **Patterns folder (#46):** after the first deploy that includes patterns, `TRACKS_HOST_DIR/patterns/` exists and is writable by uid 10001 (`pnpm hosted:smoke` covers the pattern round-trip), and the next backup archive includes it.
 - [ ] **Tunnel body limit:** through the ngrok URL, upload a file of exactly `MAX_UPLOAD_MB` (50 MB) and one just over it. Expected: the first is accepted and the second gets the "too large" message. Record the result in [stack.md § Public URL / tunnel](../engineering/stack.md).
 - [ ] **OAuth:** a private window gets the Google sign-in. The allowed account gets in. A second Google account gets 403.
 - [ ] **Playback:** convert a short track, press Play, and hear it, in Chrome and in Safari. If Safari shows "Click to start audio" inside the player, note it in [player-sandbox.md § Starting audio](../engineering/player-sandbox.md).

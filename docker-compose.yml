@@ -52,7 +52,7 @@ services:
       [
         'sh',
         '-c',
-        'mkdir -p /tracks/library /tracks/imports && chown -R 10001:10001 /tracks/library /tracks/imports',
+        'mkdir -p /tracks/library /tracks/imports /tracks/patterns && chown -R 10001:10001 /tracks/library /tracks/imports /tracks/patterns',
       ]
     volumes:
       - ${TRACKS_HOST_DIR:-./tracks}:/tracks
