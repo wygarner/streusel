@@ -124,9 +124,33 @@ test('at phone width the editor is full width and the panel is a sheet', async (
   await toggle.click();
   const sheet = page.getByRole('dialog', { name: 'Side panel' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('tab')).toHaveCount(4);
+  await expect(sheet.getByRole('tab')).toHaveCount(5);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(toggle).toBeFocused();
+});
+
+test('the Sounds tab loads its own sandboxed player on first use and inserts a name inline', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto('/create');
+  await expect(page.locator('iframe[title="Panel sound player"]')).toHaveCount(0);
+  await setEditor(page, 's("")');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+
+  await panel(page).getByRole('tab', { name: 'Sounds' }).click();
+  const frame = page.locator('iframe[title="Panel sound player"]');
+  await expect(frame).toHaveCount(1);
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  // Synths always load, even with the sample maps blocked.
+  const insert = panel(page).getByRole('button', { name: 'Insert sawtooth', exact: true });
+  await expect(insert).toBeVisible({ timeout: 20_000 });
+  await insert.click();
+  await expect.poll(() => editorText(page)).toContain('s("sawtooth")');
+  await expect(
+    panel(page).getByRole('button', { name: 'Preview sawtooth', exact: true }),
+  ).toBeEnabled();
 });

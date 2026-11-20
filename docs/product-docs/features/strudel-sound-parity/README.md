@@ -104,7 +104,7 @@ The eight drum names that pattern-gen emits (`bd sd hh oh cp lt cr rd`) keep the
 
 ## Non-goals
 
-- Inserting a sound into Create from the Sounds page ("Use in Create"), or starter code snippets.
+- Inserting a sound into Create from the Sounds page ("Use in Create"), or starter code snippets. *(Later: Create's side panel gained a Sounds tab with inline Insert, #46; see [Create workspace § Sounds tab](../create-workspace/README.md#sounds-tab).)*
 - Favorites, recently used sounds, tags beyond the groups, or sorting options.
 - Waveform pictures, sample details (length, file name, license per sample), or controls to tweak a preview (pitch, speed, effects).
 - Users' own samples: uploading samples, `samples('github:…')` from arbitrary repos, local folders or IndexedDB samples.

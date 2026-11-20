@@ -1,7 +1,7 @@
 # Create workspace: full-screen editor with a side panel
 
 **Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
-**Status:** Implemented: patterns API ([#48](https://github.com/wygarner/streusel/pull/48)), chat prompt ([#49](https://github.com/wygarner/streusel/pull/49)), workspace layout and browse tabs ([#51](https://github.com/wygarner/streusel/pull/51)), and the chat (`new-feature/46-create-workspace-chat`). The live prompt eval has not run yet: the repo has no `ANTHROPIC_API_KEY` secret. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
+**Status:** Implemented: patterns API ([#48](https://github.com/wygarner/streusel/pull/48)), chat prompt ([#49](https://github.com/wygarner/streusel/pull/49)), workspace layout and browse tabs ([#51](https://github.com/wygarner/streusel/pull/51)), the chat ([#52](https://github.com/wygarner/streusel/pull/52)), and the Sounds tab (committed to `develop`). The live prompt eval has not run yet: the repo has no `ANTHROPIC_API_KEY` secret. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
 **Builds on:** [Side navigation](../side-navigation/README.md) (#37), [Saved tracks](../saved-tracks/README.md) (#40), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41)
 
 ## User problem and outcome
@@ -149,6 +149,17 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - Patterns are managed only on this tab. There is no Patterns page or navigation item in v1.
 - Failed saves, renames and deletes show an error and lose nothing in the editor.
 
+### Sounds tab
+
+*Added 2026-11-20 (Wyatt): "we need a sounds browser on the panel as well".*
+
+- A fifth tab, **Sounds**, after Imports. It shows the same sound list as the [Sounds page](../strudel-sound-parity/README.md#sounds-page): groups that can be collapsed, search that ignores case and matches part of a name, an "Unavailable right now" group, and "No sounds match" with Clear search.
+- Each sound has **Preview**, **Copy** and **Insert**.
+  - **Insert** puts the sound's text **inline at the cursor**, or over the selection: the name (`piano`), or `.bank("RolandTR808")` for a drum-machine bank. It adds no line breaks, so the user can type `s("` and then pick a sound. One Insert is one undo step, and it never plays.
+  - **Preview** plays the same short phrase as on the Sounds page. **One sound at a time:** a preview stops what Create is playing, pressing Play stops a preview, and leaving the tab, hiding the panel or leaving Create stops it.
+- The tab's player loads the first time the tab is opened, so Create's startup is unchanged.
+- The credits stay on the Sounds page.
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
@@ -157,7 +168,6 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - Showing AI changes as a diff that the user approves before they apply. Changes apply directly and can be undone.
 - Several open files or tabs in the editor, split editors, or a file tree.
 - Editing a pattern in place, folders or tags for patterns, sharing patterns, or a built-in library of starter snippets.
-- Inserting sounds from the Sounds page or a sounds tab (still a separate follow-up, #41 open question).
 - Renaming or deleting tracks and imports from the panel. That stays on their pages.
 - Previewing or playing tracks, imports or patterns from the panel.
 - Changes to the player sandbox, its CSP, or how the AI key is stored.
@@ -227,6 +237,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - **Decision (Wyatt, 2026-11-19):** Create collapses the side navigation on arrival. The page is a full-screen editor with a resizable right panel whose tabs are Chat, Tracks, Patterns and Imports.
 - **Decision (Wyatt, 2026-11-19):** Patterns are **user-saved snippets**, a new saved collection on the instance. There are no built-in starter snippets in v1.
 - **Decision (Wyatt, 2026-11-19):** Tracks and Imports offer both **Insert** (at the cursor, or replacing the selection) and **Open** (replace the current file, with a prompt when there are unsaved changes).
+- **Decision (Wyatt, 2026-11-20):** the panel gets a fifth tab, **Sounds**. Its Insert puts the sound's name inline at the cursor (not a starter line).
 - **Decision (Wyatt, 2026-11-19):** Chat **applies AI changes directly** to the file, streaming, with undo. There is no diff to approve.
 - **Decision (carried from #8):** Anthropic only, the key stays in the browser, AI output never auto-plays, and there is no prompt or completion history.
 - **Assumptions:** these are marked inline above. The main ones:

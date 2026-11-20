@@ -16,6 +16,11 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 export interface EditorHandle {
   /** Inserts code at the cursor (or over the selection) as one undo step; never splices mid-line. */
   insert(code: string): void;
+  /**
+   * Inserts text exactly at the cursor (or over the selection) with no added line breaks, as one undo
+   * step: for a sound name typed into `s("…")`.
+   */
+  insertInline(text: string): void;
   /** The selected text, or '' when nothing is selected. */
   getSelection(): string;
   focus(): void;
@@ -187,6 +192,18 @@ export function CodeEditor({
         v.dispatch({
           changes: { from: change.from, to: change.to, insert: change.insert },
           selection: { anchor: change.cursor },
+          scrollIntoView: true,
+          userEvent: 'input.paste',
+        });
+        v.focus();
+      },
+      insertInline(text) {
+        const v = view.current;
+        if (!v || ai.current) return;
+        const { from, to } = v.state.selection.main;
+        v.dispatch({
+          changes: { from, to, insert: text },
+          selection: { anchor: from + text.length },
           scrollIntoView: true,
           userEvent: 'input.paste',
         });

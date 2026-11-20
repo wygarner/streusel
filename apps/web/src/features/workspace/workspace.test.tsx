@@ -73,11 +73,17 @@ describe('layout', () => {
     expect(within(toolbar).getByText('Unsaved track')).toBeInTheDocument();
   });
 
-  it('has Chat, Tracks, Patterns and Imports tabs in order, Chat first', () => {
+  it('has Chat, Tracks, Patterns, Imports and Sounds tabs in order, Chat first', () => {
     fakeApi({});
     renderApp();
     const tabs = within(panel()).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Chat', 'Tracks', 'Patterns', 'Imports']);
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Chat',
+      'Tracks',
+      'Patterns',
+      'Imports',
+      'Sounds',
+    ]);
     expect(tab('Chat')).toHaveAttribute('aria-selected', 'true');
     expect(within(panel()).getByLabelText('Anthropic API key')).toBeVisible();
   });
@@ -139,7 +145,7 @@ describe('layout', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Side panel' }));
     const sheet = await screen.findByRole('dialog', { name: 'Side panel' });
-    expect(within(sheet).getAllByRole('tab')).toHaveLength(4);
+    expect(within(sheet).getAllByRole('tab')).toHaveLength(5);
     await user.click(within(sheet).getByRole('button', { name: 'Close panel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -311,5 +317,101 @@ describe('Patterns tab', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save pattern' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('already uses that name');
     expect(tracks.sections.patterns).toEqual([expect.objectContaining({ code: 'original' })]);
+  });
+});
+
+describe('Sounds tab', () => {
+  const CATALOG = [
+    { id: 'synths', status: 'ok', entries: [{ name: 'sawtooth' }, { name: 'square' }] },
+    {
+      id: 'drum-machines',
+      status: 'ok',
+      entries: [{ name: 'RolandTR808', drums: ['bd', 'sd'] }],
+    },
+  ];
+
+  /** Opens the tab, then has its preview player report its catalog and readiness. */
+  async function openSounds(user: ReturnType<typeof userEvent.setup>) {
+    expect(screen.queryByTitle('Panel sound player')).not.toBeInTheDocument(); // lazy
+    await user.click(tab('Sounds'));
+    const frame = screen.getByTitle('Panel sound player') as HTMLIFrameElement;
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+    const player = frame.contentWindow!;
+    const send = (data: unknown) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: player }));
+      });
+    send({ v: 1, type: 'catalog', groups: CATALOG });
+    send({ v: 1, type: 'ready' });
+    return { player, posted: vi.spyOn(player, 'postMessage') };
+  }
+
+  it('lists the preview player’s sounds, and Insert puts the name inline at the cursor', async () => {
+    fakeApi({});
+    const user = renderApp();
+    setDoc('s("")', { anchor: 3 });
+    await openSounds(user);
+    await user.click(within(panel()).getByRole('button', { name: 'Insert sawtooth' }));
+    expect(doc()).toBe('s("sawtooth")');
+    expect(within(panel()).getByRole('status')).toHaveTextContent('Inserted sawtooth.');
+
+    // A bank inserts as .bank("Name"); search finds it by part of its name.
+    setDoc('s("bd sd")', { anchor: 10 }); // after the closing paren
+    await user.type(within(panel()).getByLabelText('Search sounds'), '808');
+    await user.click(within(panel()).getByRole('button', { name: 'Insert RolandTR808' }));
+    expect(doc()).toBe('s("bd sd").bank("RolandTR808")');
+    view().focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe('s("bd sd")');
+  });
+
+  it('one sound at a time: a preview stops Create, Play stops the preview, leaving the tab stops it', async () => {
+    fakeApi({});
+    const user = renderApp();
+    const create = (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!;
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { v: 1, type: 'ready' },
+          origin: 'null',
+          source: create,
+        }),
+      );
+    });
+    const createPosted = vi.spyOn(create, 'postMessage');
+    const { posted } = await openSounds(user);
+    const types = (spy: typeof posted) => spy.mock.calls.map(([m]) => (m as { type: string }).type);
+
+    await user.click(within(panel()).getByRole('button', { name: 'Preview sawtooth' }));
+    expect(types(posted)).toEqual(['preview']); // a name only: never code
+    expect(JSON.stringify(posted.mock.calls[0]![0])).not.toContain('setcps');
+    expect(types(createPosted)).toEqual(['stop']);
+
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(types(posted)).toEqual(['preview', 'stop']);
+    expect(types(createPosted)).toEqual(['stop', 'evaluate']);
+
+    await user.click(tab('Chat'));
+    expect(types(posted)).toEqual(['preview', 'stop', 'stop']);
+  });
+
+  it('ignores a catalog from any other window, such as Create’s player', async () => {
+    fakeApi({});
+    const user = renderApp();
+    await user.click(tab('Sounds'));
+    const create = (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!;
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { v: 1, type: 'catalog', groups: CATALOG },
+          origin: 'null',
+          source: create,
+        }),
+      );
+    });
+    expect(within(panel()).getByText('Loading sounds…')).toBeInTheDocument();
+    expect(
+      within(panel()).queryByRole('button', { name: 'Insert sawtooth' }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { downloadCode } from '../../lib/download';
@@ -22,6 +29,8 @@ export function PatternPanel({
   editorRef,
   resetKey,
   onSelectionChange,
+  onPlay,
+  stopRef,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -39,10 +48,17 @@ export function PatternPanel({
   editorRef?: Ref<EditorHandle>;
   resetKey?: number;
   onSelectionChange?: (hasSelection: boolean) => void;
+  /** Called before Play, so other playback (a sound preview) can stop: one sound at a time. */
+  onPlay?: () => void;
+  /** Filled with this player's stop, so a sound preview can stop it. */
+  stopRef?: MutableRefObject<(() => void) | null>;
 }) {
   const { frameRef, status, play, stop } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const empty = code.trim().length === 0;
+  useEffect(() => {
+    if (stopRef) stopRef.current = stop;
+  }, [stopRef, stop]);
 
   // Stop only on leaving (active → inactive), not on mount: a page loaded elsewhere has nothing playing.
   const wasActive = useRef(active);
@@ -79,7 +95,10 @@ export function PatternPanel({
         {leading}
         <Button
           size="sm"
-          onClick={() => play(code)}
+          onClick={() => {
+            onPlay?.();
+            play(code);
+          }}
           disabled={empty || status.kind === 'loading' || status.kind === 'starting'}
         >
           {status.kind === 'playing' ? 'Update' : 'Play'}

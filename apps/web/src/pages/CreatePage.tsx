@@ -77,6 +77,11 @@ export function CreatePage({
   }, [tracks.loadId, clearChat]);
 
   const chat = <ChatTab chat={conversation} />;
+
+  // One sound at a time between Create's player and the Sounds tab's preview player.
+  const stopCreateRef = useRef<(() => void) | null>(null);
+  const stopSoundsRef = useRef<(() => void) | null>(null);
+  const stopCreate = useCallback(() => stopCreateRef.current?.(), []);
   const sidePanel = (
     <SidePanel
       tracks={tracks}
@@ -85,6 +90,8 @@ export function CreatePage({
       visible={active && panelShown}
       hasSelection={hasSelection}
       chat={chat}
+      stopCreate={stopCreate}
+      stopSounds={stopSoundsRef}
     />
   );
 
@@ -96,6 +103,8 @@ export function CreatePage({
       editorRef={editor}
       resetKey={tracks.loadId}
       onSelectionChange={setHasSelection}
+      onPlay={() => stopSoundsRef.current?.()}
+      stopRef={stopCreateRef}
       leading={
         <p className="mr-2 min-w-0 text-sm" aria-live="polite">
           <span className="sr-only">Track: </span>

@@ -1,22 +1,24 @@
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import type { AskForToken } from '../../api/operator-token';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { EditorHandle } from '../editor/CodeEditor';
 import type { Tracks } from '../tracks/useTracks';
 import { PatternsTab } from './tabs/PatternsTab';
 import { SavedTracksTab } from './tabs/SavedTracksTab';
+import { SoundsTab } from './tabs/SoundsTab';
 
-export const PANEL_TABS = ['chat', 'tracks', 'patterns', 'imports'] as const;
+export const PANEL_TABS = ['chat', 'tracks', 'patterns', 'imports', 'sounds'] as const;
 type Tab = (typeof PANEL_TABS)[number];
 const LABELS: Record<Tab, string> = {
   chat: 'Chat',
   tracks: 'Tracks',
   patterns: 'Patterns',
   imports: 'Imports',
+  sounds: 'Sounds',
 };
 
 /**
- * Create's side panel (#46): Chat, Tracks, Patterns and Imports. Every tab stays mounted so it keeps
+ * Create's side panel (#46): Chat, Tracks, Patterns, Imports and Sounds. Every tab stays mounted so it keeps
  * its state; only the active tab of a visible panel loads anything. The selected tab lasts while the
  * app is open and is not stored.
  */
@@ -27,6 +29,8 @@ export function SidePanel({
   visible,
   hasSelection,
   chat,
+  stopCreate,
+  stopSounds,
 }: {
   tracks: Tracks;
   ask: AskForToken;
@@ -35,8 +39,15 @@ export function SidePanel({
   visible: boolean;
   hasSelection: boolean;
   chat: ReactNode;
+  /** Stops Create's playback (a sound preview is starting). */
+  stopCreate: () => void;
+  /** Filled with the Sounds tab player's stop, so Play can stop a preview. */
+  stopSounds: MutableRefObject<(() => void) | null>;
 }) {
   const [tab, setTab] = useState<Tab>('chat');
+  // The Sounds tab's player loads only once the tab is first opened.
+  const [soundsOpened, setSoundsOpened] = useState(false);
+  if (tab === 'sounds' && !soundsOpened) setSoundsOpened(true);
   const shown = (t: Tab) => visible && tab === t;
 
   return (
@@ -81,6 +92,16 @@ export function SidePanel({
           editor={editor}
           visible={shown('imports')}
         />
+      </TabsContent>
+      <TabsContent value="sounds" active={tab === 'sounds'}>
+        {soundsOpened && (
+          <SoundsTab
+            visible={shown('sounds')}
+            onInsert={(text) => editor.current?.insertInline(text)}
+            onPreviewStart={stopCreate}
+            stopRef={stopSounds}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );
