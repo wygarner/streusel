@@ -4,6 +4,7 @@ import {
   link,
   lstat,
   mkdir,
+  open,
   readFile,
   readdir,
   rename,
@@ -12,13 +13,25 @@ import {
 } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import {
   MAX_TRACKS_PER_SECTION,
+  patternPreview,
   TrackName,
   TrackSection,
+  type PatternSummary,
   type Track,
   type TrackSummary,
 } from '@streusel/shared';
+
+/** The most a pattern list reads from each file to build its preview (C3). */
+export const PREVIEW_READ_BYTES = 4 * 1024;
+
+export interface PatternList {
+  tracks: PatternSummary[];
+  /** Listed files whose preview couldn't be read. They are left out of `tracks`. */
+  unreadable: number;
+}
 
 export type TrackStorageErrorCode =
   'not_found' | 'name_taken' | 'tracks_full' | 'tracks_unavailable';
@@ -35,6 +48,7 @@ export class TrackStorageError extends Error {
 
 export interface TrackStorage {
   list(section: TrackSection): Promise<TrackSummary[]>;
+  listPatterns(): Promise<PatternList>;
   read(section: TrackSection, name: TrackName): Promise<Track>;
   create(
     section: TrackSection,
@@ -187,6 +201,34 @@ export class FsTrackStorage implements TrackStorage {
       }
     }
     return tracks.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  }
+
+  async listPatterns(): Promise<PatternList> {
+    const tracks: PatternSummary[] = [];
+    let unreadable = 0;
+    for (const summary of await this.list('patterns')) {
+      try {
+        const head = await this.readHead(this.trackPath('patterns', summary.name));
+        tracks.push({ ...summary, section: 'patterns', preview: patternPreview(head) });
+      } catch (error) {
+        // Deleted between listing and reading: not unreadable, just gone.
+        if (!isMissing(error)) unreadable += 1;
+      }
+    }
+    return { tracks, unreadable };
+  }
+
+  /** At most PREVIEW_READ_BYTES from the start of a file, never the whole file. */
+  private async readHead(path: string): Promise<string> {
+    const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const buffer = Buffer.alloc(PREVIEW_READ_BYTES);
+      const { bytesRead } = await handle.read(buffer, 0, PREVIEW_READ_BYTES, 0);
+      // StringDecoder holds back a multi-byte character cut at the boundary instead of garbling it.
+      return new StringDecoder('utf8').write(buffer.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
   }
 
   async read(section: TrackSection, name: TrackName): Promise<Track> {

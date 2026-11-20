@@ -1,7 +1,7 @@
-import { symlink, utimes, writeFile } from 'node:fs/promises';
+import { chmod, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_TRACKS_PER_SECTION, type TrackName } from '@streusel/shared';
+import { MAX_TRACKS_PER_SECTION, PATTERN_PREVIEW_MAX, type TrackName } from '@streusel/shared';
 import { tempStorageDir } from '../test-helpers.js';
 import { FsTrackStorage, TrackStorageError } from './storage.js';
 
@@ -101,4 +101,44 @@ describe('FsTrackStorage', () => {
       }),
     );
   });
+
+  it('creates the patterns folder and keeps patterns apart from tracks', async () => {
+    const { root, storage } = await setup();
+    expect((await stat(join(root, 'patterns'))).isDirectory()).toBe(true);
+    await storage.create('patterns', 'Groove', 's("bd*4")');
+    await storage.create('library', 'Song', 's("sd")');
+    expect((await storage.list('library')).map((t) => t.name)).toEqual(['Song']);
+    expect((await storage.list('patterns')).map((t) => t.name)).toEqual(['Groove']);
+    await expect(storage.create('patterns', 'groove', 'x')).rejects.toMatchObject({
+      code: 'name_taken',
+    });
+  });
+
+  it('lists patterns with a preview of the first non-blank lines, newest first', async () => {
+    const { storage } = await setup();
+    await storage.create('patterns', 'Old', '\n\ns("bd")\n\n.gain(0.5)\n.room(1)\n');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await storage.create('patterns', 'Big', `${'x'.repeat(300 * 1024)}\n`);
+    const { tracks, unreadable } = await storage.listPatterns();
+    expect(unreadable).toBe(0);
+    expect(tracks.map((t) => [t.section, t.name])).toEqual([
+      ['patterns', 'Big'],
+      ['patterns', 'Old'],
+    ]);
+    expect(tracks[1]!.preview).toBe('s("bd")\n.gain(0.5)');
+    expect(tracks[0]!.preview).toHaveLength(PATTERN_PREVIEW_MAX);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'leaves out and counts a pattern whose preview cannot be read',
+    async () => {
+      const { root, storage } = await setup();
+      await storage.create('patterns', 'Fine', 's("bd")');
+      await storage.create('patterns', 'Locked', 's("sd")');
+      await chmod(join(root, 'patterns', 'Locked.js'), 0o000);
+      const { tracks, unreadable } = await storage.listPatterns();
+      expect(tracks.map((t) => t.name)).toEqual(['Fine']);
+      expect(unreadable).toBe(1);
+    },
+  );
 });

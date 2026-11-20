@@ -3,12 +3,18 @@ import {
   ConversionResult,
   CreateImportTrackRequest,
   CreateLibraryTrackRequest,
+  CreatePatternRequest,
   NoteEvent,
   parseOperatorSettings,
+  PATTERN_PREVIEW_MAX,
+  PatternListResponse,
+  PatternSummary,
+  patternPreview,
   RenameTrackRequest,
   Track,
   TrackListResponse,
   TrackName,
+  TrackSection,
 } from './index.js';
 
 describe('NoteEvent', () => {
@@ -103,6 +109,51 @@ describe('track contracts', () => {
     };
     expect(TrackListResponse.parse({ tracks: [summary] }).tracks).toEqual([summary]);
     expect(Track.parse({ ...summary, code: 's("bd")' }).code).toBe('s("bd")');
+  });
+});
+
+describe('pattern contracts', () => {
+  it('adds patterns as a third section', () => {
+    expect(TrackSection.options).toEqual(['library', 'imports', 'patterns']);
+  });
+
+  it('round-trips a create request and a list response', () => {
+    expect(CreatePatternRequest.parse({ name: 'Groove', code: 's("bd*4")' })).toEqual({
+      name: 'Groove',
+      code: 's("bd*4")',
+    });
+    const list = {
+      tracks: [
+        { section: 'patterns', name: 'Groove', savedAt: '2026-11-19T12:00:00.000Z', preview: 'x' },
+      ],
+    };
+    expect(PatternListResponse.parse(list)).toEqual(list);
+  });
+
+  it('rejects a preview over the cap and a non-pattern section', () => {
+    const base = { name: 'Groove', savedAt: '2026-11-19T12:00:00.000Z' };
+    expect(
+      PatternSummary.safeParse({
+        ...base,
+        section: 'patterns',
+        preview: 'a'.repeat(PATTERN_PREVIEW_MAX + 1),
+      }).success,
+    ).toBe(false);
+    expect(PatternSummary.safeParse({ ...base, section: 'library', preview: '' }).success).toBe(
+      false,
+    );
+  });
+
+  it('previews the first two non-blank lines within the cap', () => {
+    expect(patternPreview('\n\n  s("bd")  \n\n.gain(0.8)\n.room(1)\n')).toBe(
+      '  s("bd")\n.gain(0.8)',
+    );
+    expect(patternPreview('')).toBe('');
+    expect(patternPreview('x'.repeat(500))).toHaveLength(PATTERN_PREVIEW_MAX);
+    const emoji = patternPreview('😀'.repeat(100));
+    expect(emoji.length).toBeLessThanOrEqual(PATTERN_PREVIEW_MAX);
+    expect(PatternSummary.shape.preview.safeParse(emoji).success).toBe(true);
+    expect(emoji).toBe('😀'.repeat(80));
   });
 });
 

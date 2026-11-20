@@ -14,7 +14,7 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `RELEASE` | `dev` | | Deployed commit SHA. `/health` reports it, and deploy verification checks it |
 | `DATABASE_URL` | `postgres://streusel:streusel@localhost:54320/streusel` (dev compose) | **Yes** in any shared environment | Postgres connection |
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
-| `TRACKS_DIR` | `./tracks` | | Library and Imports `.js` files. Track names and paths are user content and must never be logged |
+| `TRACKS_DIR` | `./tracks` | | Library, Imports and Patterns `.js` files (`library/`, `imports/`, `patterns/`). Track and pattern names, previews and paths are user content and must never be logged |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
 
 ## Worker

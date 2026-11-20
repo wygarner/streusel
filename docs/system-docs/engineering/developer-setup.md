@@ -26,9 +26,9 @@ pnpm stack:down
 
 `RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. `docker compose down -v` also deletes the database and uploads volumes, but not the bind-mounted `tracks/` folder.
 
-Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, `migrate`, and the one-shot `tracks-init`. Only `api` and `worker` mount the `uploads` volume. Only `api` mounts `tracks/`; `tracks-init` creates `library/` and `imports/` with ownership for uid 10001. Files use mode `0644` and folders `0755`, so the host user can read them in Finder or an editor.
+Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, `migrate`, and the one-shot `tracks-init`. Only `api` and `worker` mount the `uploads` volume. Only `api` mounts `tracks/`; `tracks-init` creates `library/`, `imports/` and `patterns/` with ownership for uid 10001. Files use mode `0644` and folders `0755`, so the host user can read them in Finder or an editor.
 
-`TRACKS_HOST_DIR` can point compose at another host folder. Native API development uses the repo-root `tracks/` through `apps/api/.env.example`. To reset saved tracks intentionally, stop the API and run `rm -rf tracks`; the next startup recreates the section folders.
+`TRACKS_HOST_DIR` can point compose at another host folder. Native API development uses the repo-root `tracks/` through `apps/api/.env.example`. To reset saved tracks and patterns intentionally, stop the API and run `rm -rf tracks`; the next startup recreates the section folders.
 
 ## Develop a package
 
