@@ -1,0 +1,13 @@
+{
+  "id": "chat-add-part",
+  "mode": "chat",
+  "message": "Add a sawtooth bassline that follows the kick.",
+  "currentCode": "setcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n)\n",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 124,
+    "instruments": ["sawtooth"],
+    "keepInstruments": ["bd", "cp", "hh"]
+  },
+  "reference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<file>\nsetcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n)\n</file>"
+}
