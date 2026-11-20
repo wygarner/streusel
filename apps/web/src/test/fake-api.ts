@@ -36,7 +36,8 @@ export interface Recorded {
   body: unknown;
 }
 
-type Reply = Response | Error | (() => Response | Error);
+/** A reply, or a function making one; it receives the request options (e.g. its abort signal). */
+type Reply = Response | Error | ((init?: RequestInit) => Response | Error);
 
 export interface StoredTrack {
   name: string;
@@ -182,14 +183,16 @@ export function fakeApi({
 }) {
   const requests: Recorded[] = [];
   let poll = 0;
+  let currentInit: RequestInit | undefined;
   const resolve = (r: Reply) => {
-    const v = typeof r === 'function' ? r() : r;
+    const v = typeof r === 'function' ? r(currentInit) : r;
     if (v instanceof Error) throw v;
     return v.clone();
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     const method = init.method ?? 'GET';
+    currentInit = init;
     requests.push({ url, method, headers: new Headers(init.headers), body: init.body });
     if (url.startsWith('https://api.anthropic.com/')) {
       if (!anthropic) throw new Error('unexpected provider request');

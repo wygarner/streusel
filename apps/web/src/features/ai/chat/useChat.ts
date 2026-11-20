@@ -1,0 +1,169 @@
+import { parseChatReply, type ChatTurn } from '@streusel/prompts';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { EditorHandle } from '../../editor/CodeEditor';
+import { GenerationError, streamChat, type GenerationFailure } from '../generate';
+
+export interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  /** Assistant only: the reply replaced the file. */
+  changedFile: boolean;
+  /** Assistant only: still streaming. */
+  streaming?: boolean;
+  /** Assistant only: the output limit cut the reply (and maybe the file) off. */
+  truncated?: boolean;
+  /** Assistant only: the user pressed Stop; the file was put back. Not sent as context. */
+  stopped?: boolean;
+}
+
+/** The latest AI change: what Revert puts back. */
+interface LastChange {
+  messageId: number;
+  before: string;
+}
+
+/**
+ * The Create chat (#46, task brief C14–C16). The conversation lives only in this hook's memory: it
+ * is never stored, never sent to Streusel, and cleared by New, Open, Clear chat or a reload. Each turn
+ * sends the conversation and the editor's current file to Anthropic. A reply with a <file> block
+ * streams into the editor (read-only meanwhile) and lands as one undo step; it never plays.
+ */
+export function useChat({
+  editor,
+  getCode,
+}: {
+  editor: RefObject<EditorHandle | null>;
+  getCode: () => string;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<GenerationFailure | null>(null);
+  const [trimmed, setTrimmed] = useState(false);
+  const [lastChange, setLastChange] = useState<LastChange | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const run = useRef(0);
+  const nextId = useRef(1);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
+  const update = (id: number, patch: Partial<ChatMessage>) =>
+    setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+
+  const send = useCallback(
+    async (text: string) => {
+      const message = text.trim();
+      if (!message || abort.current) return;
+      const turns: ChatTurn[] = messagesRef.current
+        .filter((m) => !m.stopped && !m.streaming)
+        .map((m) =>
+          m.role === 'user'
+            ? { role: 'user', text: m.text }
+            : { role: 'assistant', text: m.text, changedFile: m.changedFile },
+        );
+      const userId = nextId.current++;
+      const replyId = nextId.current++;
+      setMessages((list) => [
+        ...list,
+        { id: userId, role: 'user', text: message, changedFile: false },
+        { id: replyId, role: 'assistant', text: '', changedFile: false, streaming: true },
+      ]);
+      setError(null);
+      setBusy(true);
+      const id = ++run.current;
+      const alive = () => run.current === id;
+      const controller = new AbortController();
+      abort.current = controller;
+      const before = getCode();
+      let began = false;
+
+      const onText = (full: string) => {
+        if (!alive()) return;
+        const reply = parseChatReply(full);
+        update(replyId, { text: reply.message });
+        if (reply.file) {
+          if (!began) {
+            editor.current?.beginAi();
+            began = true;
+          }
+          editor.current?.streamAi(reply.file.code);
+        }
+      };
+
+      try {
+        const result = await streamChat(
+          { turns, message, currentCode: before },
+          { onText, signal: controller.signal },
+        );
+        if (!alive()) return;
+        const reply = parseChatReply(result.text);
+        const code = reply.file?.code ?? '';
+        const changed = began && code.trim() !== '' && code !== before;
+        if (changed) {
+          editor.current?.commitAi(code);
+          setLastChange({ messageId: replyId, before });
+        } else if (began) {
+          editor.current?.cancelAi();
+        }
+        update(replyId, {
+          text: reply.message,
+          changedFile: changed,
+          streaming: false,
+          truncated: result.truncated,
+        });
+        setTrimmed(result.trimmed);
+      } catch (e) {
+        if (!alive()) return;
+        if (began) editor.current?.cancelAi();
+        const kind = e instanceof GenerationError ? e.kind : 'api';
+        if (kind === 'aborted') {
+          update(replyId, { streaming: false, stopped: true });
+        } else {
+          // The failed turn's question stays; its reply is dropped. The file is unchanged.
+          setMessages((list) => list.filter((m) => m.id !== replyId));
+          // Category only: never the key, message, reply or provider response body.
+          console.warn('[streusel] AI chat failed', { kind });
+          setError(kind);
+        }
+      } finally {
+        if (alive()) {
+          abort.current = null;
+          setBusy(false);
+        }
+      }
+    },
+    [editor, getCode],
+  );
+
+  const stop = useCallback(() => abort.current?.abort(), []);
+
+  /** Puts the file back to before the latest AI change, as its own undo step. */
+  const revert = useCallback(() => {
+    if (!lastChange || editor.current?.editedSinceLastAi()) return;
+    editor.current?.replace(lastChange.before);
+    setLastChange(null);
+  }, [editor, lastChange]);
+
+  /** Ends the conversation: stops a reply in progress (its partial change is undone) and forgets it. */
+  const clear = useCallback(() => {
+    run.current++;
+    if (abort.current) {
+      abort.current.abort();
+      abort.current = null;
+      editor.current?.cancelAi();
+    }
+    setMessages([]);
+    setBusy(false);
+    setError(null);
+    setTrimmed(false);
+    setLastChange(null);
+  }, [editor]);
+
+  /** Revert is offered only for the latest AI change, and only until the user edits by hand. */
+  const canRevert = (messageId: number) =>
+    !busy && lastChange?.messageId === messageId && !editor.current?.editedSinceLastAi();
+
+  return { messages, busy, error, trimmed, send, stop, revert, clear, canRevert };
+}
+
+export type Chat = ReturnType<typeof useChat>;

@@ -1,7 +1,7 @@
 # AI-assisted track creation with a user-provided key
 
 **Issue:** [#8](https://github.com/wygarner/streusel/issues/8)  
-**Status:** Implemented (PR for #8). Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
+**Status:** Implemented (PR for #8). The one-shot *Write with AI* form was replaced by the Create chat in #46; see [Create workspace § Chat tab](../create-workspace/README.md#chat-tab). The key, privacy and sandbox rules below still apply. Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
 
 ## User problem and outcome
 

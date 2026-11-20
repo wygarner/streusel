@@ -14,7 +14,7 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `src/eval/` | The eval harness (Node only; it uses the headless evaluator) |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
 
-`src/index.ts` is browser-safe: no evaluator and no network. The browser calls Anthropic itself in `apps/web/src/features/ai/generate.ts`, with the user's key.
+`src/index.ts` is browser-safe: no evaluator and no network. The browser calls Anthropic itself in `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2), with the user's key. v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
 
 ## Chat protocol (v2)
 
