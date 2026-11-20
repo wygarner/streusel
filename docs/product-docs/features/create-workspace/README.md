@@ -1,0 +1,272 @@
+# Create workspace: full-screen editor with a side panel
+
+**Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
+**Status:** Planned. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
+**Builds on:** [Side navigation](../side-navigation/README.md) (#37), [Saved tracks](../saved-tracks/README.md) (#40), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41)
+
+## User problem and outcome
+
+Create is where the user writes a track. Today it is a stack of cards: a page heading, the editor, the player controls and a one-shot *Write with AI* form. Once saved tracks ship, audio conversion moves to Imports. The editor gets only part of the screen, and the user's other material (saved tracks, imports, reusable bits of code) is on other pages. To reuse any of it, the user has to leave the track they are working on.
+
+**Outcome:** Create becomes a full-screen workspace. Most of the screen is the code editor. A resizable panel on the right has four tabs:
+
+- **Chat:** an ongoing conversation with an AI agent that edits the current file.
+- **Tracks:** the user's Library tracks, ready to insert or open.
+- **Patterns:** the user's own saved snippets, ready to insert.
+- **Imports:** tracks converted from audio, ready to insert or open.
+
+The user can write, ask the AI for changes and combine earlier work without leaving the editor.
+
+## Target user
+
+The person writing Strudel tracks on their own Streusel instance: Wyatt on the hosted instance, and later self-hosters and the people they let in. They use a desktop or laptop for real editing. Phone width must work, but it isn't the main use.
+
+## Product behavior
+
+### Page layout
+
+- **The navigation collapses on arrival.** Opening Create, by clicking the item, following a link, reloading or using Back and Forward, collapses the side navigation to its icon-only rail.
+  - The user can still expand it while on Create.
+  - This does **not** change the user's remembered preference (`streusel.navCollapsed`). On any other page, the navigation looks the way the user last chose it.
+  - *(Assumption)* If the user expands the navigation while on Create, it stays expanded until they leave Create. The next visit to Create collapses it again.
+  - At phone width the navigation already starts hidden. Nothing changes there.
+- **Editor plus panel fill the content area.** There is no page heading card and no surrounding cards. The editor and panel take all the width and height next to the navigation rail, and the page itself never scrolls. The editor and the panel each scroll on their own.
+  - The page still has a title for assistive technology, such as a visually hidden "Create" heading, and the document title names the page.
+- **Editor toolbar.** A compact toolbar sits above the editor. It holds every control Create has after saved tracks ship:
+  - the current track's name and whether it has unsaved changes ("Untitled" when it was never saved, and "copy of an import" when that applies);
+  - **Play** and **Stop**, plus the player status;
+  - **New**, **Save**, **Copy** and **Download**;
+  - **Save as pattern** (see [Patterns tab](#patterns-tab)).
+
+  Nothing is removed. The controls only move.
+- **Side panel on the right.**
+  - A drag handle between the editor and the panel changes the panel's width. The handle also works from the keyboard: it is focusable, arrow keys change the width, and it has an accessible name.
+  - The panel has a minimum and a maximum width, so neither the editor nor the panel can shrink until it is unusable. *(Assumption: about 280 px minimum, and the editor keeps at least about half the width. Engineering may tune these.)*
+  - The user can **hide** the panel with a toggle in the toolbar, giving the editor the full width, and show it again.
+  - *(Assumption)* The panel's width and whether it is shown are remembered in this browser across reloads. These are UI preferences that hold no content.
+  - **Default:** the panel is shown, on the Chat tab, at a moderate width *(assumption: about one third of the content area)*.
+- **Tabs.**
+  - The panel has four tabs in this order: **Chat, Tracks, Patterns, Imports**. They are keyboard accessible, with one tab selected at a time.
+  - Switching tabs keeps each tab's state: a chat in progress, a search box's text, scroll position.
+  - *(Assumption)* The selected tab is kept while the app is open but is not saved across reloads.
+- **Phone width.** The editor takes the full width. The panel opens as a full-screen sheet from a toolbar control and can be dismissed. Nothing scrolls sideways.
+- **State survives navigation.** As today (#37), the editor's code, the current track, the player, and now the chat conversation and panel state survive moving to other pages while the app stays open. Playback stops when the user leaves Create, as it does today.
+
+### Inserting and opening
+
+These rules apply to the Tracks, Patterns and Imports tabs.
+
+- **Insert** puts the item's code into the current file **at the cursor**. If text is selected, the code replaces the selection.
+  - The code is inserted exactly as saved, with no changes. *(Assumption: if the cursor is in the middle of a line, the inserted code starts on a new line, so it never splices into existing code.)*
+  - One Insert is one undo step in the editor.
+  - Insert changes only the editor's contents. The current track stays the same track, and it now has unsaved changes.
+  - Insert never plays anything and never sends code to the player.
+  - After an Insert, the editor has focus with the cursor at the end of the inserted code.
+- **Open** (Tracks and Imports only) does exactly what Open does on the Library and Imports pages in [Saved tracks](../saved-tracks/README.md#library-and-imports-pages):
+  - It asks first if the current track has unsaved changes.
+  - A Library track becomes the current track.
+  - An import opens as an unsaved copy. Saving it creates a new Library track and never changes the import.
+  - Open never plays the track.
+  - *(Assumption)* Opening a different track also starts a new chat conversation (see [Chat tab](#chat-tab)).
+- **Lists never run code.** None of the tabs evaluates, plays or previews a track or pattern. Code shown as text is fine.
+
+### Chat tab
+
+Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own Anthropic key and the same privacy boundary ([AI-assisted track creation](../ai-assisted-track-creation/README.md)).
+
+- **Key.** With no key saved, the Chat tab explains what's needed and offers the existing add-key control. With a key saved, a clear-key control stays reachable from the tab. The key rules are unchanged.
+- **Conversation.**
+  - The user types a message and sends it. The agent's replies appear in the chat, each under the user message it answers, and the user keeps the conversation going over several turns.
+  - With every message, the agent gets the conversation so far plus the **current contents of the file**, including any edits the user made by hand since the last turn.
+  - It gets nothing else: no other tracks, patterns or imports, no track names, and no sound list beyond what the versioned prompts already contain.
+- **The agent edits the file directly.**
+  - When a reply changes the code, the new code streams into the editor as it does today, and the reply says briefly what changed.
+  - The agent can also reply without changing the code, for example to answer a question about the pattern. The file is then left untouched.
+- **Starting from an empty file.** If the file is empty, the agent writes a new track. This replaces today's "new track" and "edit current pattern" modes: the user no longer picks a mode.
+- **Undo.**
+  - Each AI change is a single undo step in the editor.
+  - The most recent AI change also has a **Revert** action in the chat, which puts the file back to how it was just before that change.
+  - *(Assumption)* Revert is offered only for the latest AI change, and only while the user hasn't edited the file by hand since that change. Older changes are undone with the editor's normal undo.
+- **While a reply is streaming:**
+  - the editor is read-only;
+  - the user can press **Stop**;
+  - stopping puts the file back to how it was before that reply *(assumption)* and keeps the conversation;
+  - the user can't send another message until the reply finishes or is stopped.
+- **Never plays by itself.** An AI change never starts or restarts playback. The user presses Play.
+- **Conversation lifetime.**
+  - The conversation lives only in the open app, in memory.
+  - It is lost on reload, and it is cleared by **New**, by opening another track, or by an explicit **Clear chat** control.
+  - It is never saved: not on the server, not in browser storage and not in the track file.
+- **Errors.** The existing error categories and messages still apply: no key, rejected key, rate limit, network, refusal, aborted, provider error. A failed turn leaves the file unchanged and keeps the conversation, and the user can retry.
+- **Long conversations.** *(Assumption)* If a conversation gets too long for the provider, the user is told plainly and offered **Clear chat**. Engineering may trim older turns instead, provided the agent always receives the current file.
+- **Input.** Enter sends, and Shift+Enter adds a new line. *(Assumption)*
+
+### Tracks tab
+
+- Lists the user's **Library** tracks, showing name and last-saved time, newest first, the same as the Library page.
+- A search box filters by name as the user types, ignoring case and matching parts of names.
+- Each track offers **Insert** and **Open**, each with an accessible name, for example "Insert Night bass" and "Open Night bass".
+- The current track is marked as open in the editor. It can still be inserted.
+- Empty, loading and error states follow the Library page, including Retry. The empty state says there are no saved tracks yet and points to Save.
+- The list refreshes after the user saves from the toolbar, so a new track appears without a reload.
+- Rename and Delete stay on the Library page. The tab links to it ("Manage in Library").
+
+### Imports tab
+
+- Lists the user's **Imports** (tracks converted from audio), the same way as the Imports page, with the same search box.
+- Each import offers **Insert** and **Open**. Open loads an unsaved copy, as on the Imports page.
+- Converting audio stays on the Imports page. The tab has no upload control. It links to Imports ("Convert audio on Imports"), and that link is also its empty-state action.
+- A conversion that finishes while the user is on Create appears in the list without a reload. *(Assumption: a refresh when the conversion is saved is enough.)*
+- Rename and Delete stay on the Imports page.
+
+### Patterns tab
+
+Patterns are a new kind of saved item: reusable snippets of Strudel code that the user names and saves, such as a drum groove, a bassline or an effects chain.
+
+- **Saving a pattern.**
+  - The user selects code in the editor and chooses **Save as pattern**, from the toolbar or the Patterns tab.
+  - Streusel asks for a name and saves exactly the selected text.
+  - With nothing selected, the action is unavailable and says to select code first. *(Assumption: saving the whole file needs a select-all first, so a pattern is never saved by accident.)*
+- **Names.**
+  - Names follow the same rules as track names: allowed characters, length, and unique within Patterns ignoring case.
+  - A name that is already taken is rejected with a clear message. Nothing is overwritten.
+  - The name is suggested empty or from the first word of the selection *(engineering's choice)*. It never comes from an uploaded file.
+- **Listing.**
+  - The tab lists saved patterns by name, newest first, with a search box like the other tabs.
+  - Each entry shows the first line or two of its code **as text**, so the user can recognise it.
+- **Actions per pattern:**
+  - **Insert**, following the shared insert rules;
+  - **Rename**, with the same name rules;
+  - **Delete**, which asks for confirmation first.
+
+  There is no Open: a pattern is not a track.
+- **Changing a pattern.** *(Assumption)* There is no edit-in-place in v1. To change a pattern, the user inserts it, edits it, saves the result as a new pattern, and deletes the old one.
+- **Storage.**
+  - Patterns are kept on the machine running Streusel, like saved tracks. They are not kept in the browser.
+  - They survive reloads, other browsers on the same instance, and restarts and upgrades.
+  - They are kept separately from Library and Imports, so they never appear on the Library or Imports pages or in the Tracks and Imports tabs.
+  - *(Assumption)* Like tracks, they are plain files the operator can see and back up.
+- Patterns are managed only on this tab. There is no Patterns page or navigation item in v1.
+- Failed saves, renames and deletes show an error and lose nothing in the editor.
+
+## Non-goals
+
+- Changing how audio conversion works, or moving it back into Create.
+- New AI providers, a server-side AI proxy, a server-held key, or saved chat history of any kind.
+- Letting the agent read other tracks, patterns, imports, sounds or the player's output, or play audio and "listen". The agent sees only the conversation and the current file.
+- Showing AI changes as a diff that the user approves before they apply. Changes apply directly and can be undone.
+- Several open files or tabs in the editor, split editors, or a file tree.
+- Editing a pattern in place, folders or tags for patterns, sharing patterns, or a built-in library of starter snippets.
+- Inserting sounds from the Sounds page or a sounds tab (still a separate follow-up, #41 open question).
+- Renaming or deleting tracks and imports from the panel. That stays on their pages.
+- Previewing or playing tracks, imports or patterns from the panel.
+- Changes to the player sandbox, its CSP, or how the AI key is stored.
+
+## Acceptance criteria
+
+**Layout**
+
+1. Opening Create in any way (nav item, link, reload, Back, Forward) shows the side navigation collapsed to its rail. Leaving Create shows the navigation in the user's remembered state, and `streusel.navCollapsed` is not changed by the automatic collapse.
+2. On Create, the editor and panel fill the content area with no page-level scrolling at common desktop sizes. The editor and panel scroll on their own.
+3. Every control Create had before (Play, Stop, player status, New, Save, Copy, Download, current-track name and unsaved indicator) is in the editor toolbar and works as before. The existing web, saved-track, AI and player-isolation tests pass or are updated only to find the controls in their new place.
+4. The panel can be resized by dragging and with the keyboard, within minimum and maximum widths. It can be hidden and shown. Its width and visibility survive a reload.
+5. The panel has the tabs Chat, Tracks, Patterns and Imports in that order, with correct tab semantics. Switching tabs keeps each tab's state.
+6. At phone width the editor is full width, the panel opens and closes as a sheet, and nothing scrolls sideways.
+7. The editor code, current track, chat conversation and panel state survive going to another page and back while the app stays open. Playback stops on leaving, as today.
+
+**Chat**
+
+8. With no key, Chat shows how to add one. With a key, the user can hold a multi-turn conversation in which each request includes the conversation so far and the file's current contents, including manual edits made between turns.
+9. A reply that changes code streams into the editor, never starts playback, and is one undo step. The latest AI change can be reverted from the chat, which restores the file exactly as it was before that change.
+10. A reply can answer without changing the file, and then the file is untouched.
+11. While a reply streams, the editor is read-only and Stop is available. Stopping restores the file to how it was before that reply.
+12. New, opening another track, Clear chat and reload each clear the conversation. Tests show the conversation is never written to browser storage and never sent to the Streusel API.
+13. Tests show the key, the messages and the replies never appear in any request to the Streusel API, in logs, or in any message to the player.
+14. Error categories show the existing messages. A failed turn leaves the file unchanged and keeps the conversation.
+15. The AI eval harness covers multi-turn editing with versioned fixtures (non-blocking, like today). It checks at least: output parses and evaluates headlessly, and an edit request changes what was asked while keeping the rest of the pattern evaluating.
+
+**Tracks and Imports tabs**
+
+16. Tracks lists Library tracks and Imports lists imports, newest first, each with search that ignores case and matches parts of names. A track saved from the toolbar, or a conversion finished while on Create, appears without a reload.
+17. Insert puts the item's code exactly as saved at the cursor, or in place of the selection, as one undo step. It does not change which track is current, marks the file as having unsaved changes, and never plays.
+18. Open behaves exactly like Open on the Library and Imports pages, including the unsaved-changes prompt and opening an import as a copy. It never plays, and it clears the chat.
+19. Empty, loading and error states match the Library and Imports pages, with links to those pages.
+
+**Patterns tab**
+
+20. With code selected, Save as pattern saves exactly the selection under a valid, unique name. With nothing selected, it is unavailable and explains why. Duplicate or invalid names are rejected with a clear message, and nothing is overwritten.
+21. Saved patterns are listed newest first with their first lines shown as text, can be searched, inserted, renamed and deleted after confirmation, and survive a reload, another browser on the same instance, and a stack restart or upgrade.
+22. Patterns never appear on the Library or Imports pages or tabs, and tracks never appear in Patterns.
+23. Failed pattern actions show an error and lose nothing in the editor. When the operator token is enabled, pattern actions require it, as every other API action does.
+
+**Across the page**
+
+24. No tab evaluates, plays or previews code. The parent app still contains no pattern evaluator, and the player-sandbox isolation e2e passes. Inserted and AI-written code reaches the player only when the user presses Play.
+25. Pattern names and code, track names and code, and chat content never appear in logs, metrics or error reports.
+26. Everything on the page works with the keyboard alone, and every control has an accessible name.
+
+## Privacy and security
+
+- **The AI key stays in the browser.** Chat uses the existing key store. The key goes only to the provider, never to Streusel's API or the player.
+- **Chat content.**
+  - Messages, replies and the file contents sent as context go directly from the browser to Anthropic, as in #8.
+  - They are sensitive user content. They are never sent to Streusel's server, never stored (in memory only, cleared as described), never logged, and never sent to the player.
+  - A multi-turn chat sends more of the user's code to the provider per request than the one-shot form did. It is still only the current file and the conversation, and the user starts every request.
+- **Untrusted code stays sandboxed.** AI output, inserted tracks, imports and patterns are all untrusted code. They could have been edited on disk outside Streusel. They are inserted into the editor as text and run only in the opaque-origin player when the user presses Play. No tab evaluates or previews code.
+- **New stored data on the server: patterns.**
+  - Patterns are user-authored code kept on the operator's machine, like saved tracks.
+  - They hold only the code the user selected and a name the user typed, never audio, upload filenames or chat content.
+  - Pattern names may contain song or artist names, so they are treated like track names: never logged, excluded from git by default, and covered by the hosted backup. If they are not covered, the docs must say so.
+  - Engineering records the change in [architecture.md](../../../system-docs/engineering/architecture.md) (Saved tracks row) and [stack.md](../../../system-docs/engineering/stack.md) (backup row).
+- **New stored data in the browser.** Panel width and whether the panel is shown are non-sensitive UI preferences. Engineering adds them to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md). Nothing else new is stored in the browser: no chat, no selected tab, no search text.
+- **Audio is unaffected.** This feature does not touch uploads, conversion or the deletion guarantees.
+- **Access.** There are no accounts. Anyone past the instance's gate can see and manage all patterns, the same as tracks.
+
+## Decisions and assumptions
+
+- **Decision (Wyatt, 2026-11-19):** Create collapses the side navigation on arrival. The page is a full-screen editor with a resizable right panel whose tabs are Chat, Tracks, Patterns and Imports.
+- **Decision (Wyatt, 2026-11-19):** Patterns are **user-saved snippets**, a new saved collection on the instance. There are no built-in starter snippets in v1.
+- **Decision (Wyatt, 2026-11-19):** Tracks and Imports offer both **Insert** (at the cursor, or replacing the selection) and **Open** (replace the current file, with a prompt when there are unsaved changes).
+- **Decision (Wyatt, 2026-11-19):** Chat **applies AI changes directly** to the file, streaming, with undo. There is no diff to approve.
+- **Decision (carried from #8):** Anthropic only, the key stays in the browser, AI output never auto-plays, and there is no prompt or completion history.
+- **Assumptions:** these are marked inline above. The main ones:
+  - the automatic collapse doesn't change the saved nav preference;
+  - panel width and visibility are remembered, and the selected tab is not;
+  - Revert covers only the latest AI change;
+  - Stop restores the pre-reply file;
+  - Open and New clear the chat;
+  - a pattern needs a selection, and has no edit-in-place;
+  - a mid-line Insert starts on a new line.
+- **For engineering, not product:**
+  - how the agent edits the file: whole-file rewrite or targeted edits, as long as the user sees the change stream in and can undo it;
+  - the prompt and the multi-turn eval fixtures in `packages/prompts`;
+  - how conversation length is managed;
+  - the editor component and how its undo history is integrated;
+  - the resize component and exact sizes;
+  - the patterns API shape, storage layout, naming-to-file mapping and shared-contract changes, reusing the saved-tracks approach where it fits;
+  - how lists refresh;
+  - how the automatic nav collapse is kept separate from the stored preference;
+  - the order of work relative to the saved-tracks web client.
+
+## Open product questions
+
+1. Should the agent be told about the user's selection, for example "change only the selected lines", in a later version?
+2. Should the agent be allowed to see the user's saved patterns, or the sound list, so it can reuse them? This is out of scope now and would send more user content to the provider.
+3. Should patterns get their own page later, with edit-in-place, or is the panel enough?
+4. Should the app open on Create with the panel, or on Library, now that Create is a focused workspace? (Carried from #37 and #40.)
+
+## Risks
+
+- **Dependency on saved tracks.** Tracks, Imports, Save, New and Open rely on the saved-tracks web client (#40, PR 2), which hasn't merged yet. Building Create first means rework.
+- **Data loss through AI edits.** Changes apply directly. If undo or Revert misbehaves, especially after the user edits mid-way, the user can lose work. Acceptance criteria 9 and 11 must be tested carefully.
+- **More user code sent to the provider.** Multi-turn chat sends the file on every turn. That is acceptable, because the user starts every turn with their own key, but it must stay limited to the current file and conversation.
+- **Another kind of stored user content.** Patterns add a second saved collection, with the same path-handling, logging and backup risks as tracks.
+- **Small screens.** A full-height editor plus panel is tight on laptops and phones. Minimum widths and the hide toggle must keep the editor usable.
+
+## Related constraints
+
+- [Architecture](../../../system-docs/engineering/architecture.md): AI features (BYO key from the browser), running untrusted code, Saved tracks, logging rules
+- [Stack](../../../system-docs/engineering/stack.md): `@strudel/codemirror`, shadcn/ui, AI provider access, backup row
+- [Player sandbox](../../../system-docs/engineering/player-sandbox.md)
+- [Configuration and secrets: browser storage](../../../system-docs/security/configuration-and-secrets.md)
+- [Side navigation](../side-navigation/README.md) · [Saved tracks](../saved-tracks/README.md) · [AI-assisted track creation](../ai-assisted-track-creation/README.md) · [Sounds page](../strudel-sound-parity/README.md)
