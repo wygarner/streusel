@@ -173,7 +173,7 @@ The eight drum names that pattern-gen emits (`bd sd hh oh cp lt cr rd`) keep the
 
 ## Open product questions
 
-1. Should the AI be told about the new sounds, so generated tracks use pianos, GM instruments and drum banks? Proposed as a follow-up issue once this ships.
+1. Should the AI be told about the new sounds, so generated tracks use pianos, GM instruments and drum banks? Proposed as a follow-up issue once this ships. **Answered (2026-11-20): yes, through a Sounds tool. See [Create Agent](../create-agent/README.md).**
 2. Is "Use in Create" (insert a starter line) worth a follow-up once the Sounds page exists?
 
 ## Risks

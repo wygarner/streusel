@@ -167,7 +167,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 - Changing how audio conversion works, or moving it back into Create.
 - New AI providers, a server-side AI proxy, a server-held key, or saved chat history of any kind.
-- Letting the agent read other tracks, patterns, imports, sounds or the player's output, or play audio and "listen". The agent sees only the conversation and the current file.
+- Letting the agent read other tracks, patterns, imports, sounds or the player's output, or play audio and "listen". The agent sees only the conversation and the current file. *(Superseded for tracks, patterns, imports and sounds by [Create Agent](../create-agent/README.md), operator decision 2026-11-20. Playing or listening stays out of scope.)*
 - Showing AI changes as a diff that the user approves before they apply. Changes apply directly and can be undone.
 - Several open files or tabs in the editor, split editors, or a file tree.
 - Editing a pattern in place, folders or tags for patterns, sharing patterns, or a built-in library of starter snippets.
@@ -265,7 +265,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 ## Open product questions
 
 1. Should the agent be told about the user's selection, for example "change only the selected lines", in a later version?
-2. Should the agent be allowed to see the user's saved patterns, or the sound list, so it can reuse them? This is out of scope now and would send more user content to the provider.
+2. Should the agent be allowed to see the user's saved patterns, or the sound list, so it can reuse them? This is out of scope now and would send more user content to the provider. **Answered (2026-11-20): yes, as read-only tools. See [Create Agent](../create-agent/README.md).**
 3. Should patterns get their own page later, with edit-in-place, or is the panel enough?
 4. Should the app open on Create with the panel, or on Library, now that Create is a focused workspace? (Carried from #37 and #40.)
 
