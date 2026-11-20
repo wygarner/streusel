@@ -5,13 +5,22 @@ import { Button } from '../../components/ui/button';
 import type { Route } from '../../lib/router';
 import { cn } from '../../lib/utils';
 import { NavLinks } from './NavLinks';
+import { SourceLink } from './SourceLink';
 
 /**
  * Narrow screens (below md): a top bar with a menu button that opens the nav as a drawer. Built on the
  * Radix dialog, so focus is trapped and Escape closes it. It always starts closed and always shows
  * labels; the desktop collapsed preference doesn't apply here.
  */
-export function MobileNav({ route, className }: { route: Route; className?: string }) {
+export function MobileNav({
+  route,
+  sourceUrl,
+  className,
+}: {
+  route: Route;
+  sourceUrl: string;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -49,6 +58,9 @@ export function MobileNav({ route, className }: { route: Route; className?: stri
               </DialogPrimitive.Close>
             </div>
             <NavLinks route={route} onNavigate={() => setOpen(false)} />
+            <div className="mt-auto">
+              <SourceLink href={sourceUrl} />
+            </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

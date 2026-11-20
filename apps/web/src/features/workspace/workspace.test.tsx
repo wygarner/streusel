@@ -1,0 +1,315 @@
+import { EditorView } from '@codemirror/view';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { STORAGE_KEYS } from '../../lib/storage';
+import { FAST, fakeApi, FakeTracks, type Recorded } from '../../test/fake-api';
+import { matchesSearch } from './tabs/BrowseList';
+import { readPanelSize } from './usePanelPrefs';
+
+function renderApp(path = '/create') {
+  window.history.replaceState(null, '', path);
+  const user = userEvent.setup();
+  render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+  return user;
+}
+
+const view = () =>
+  EditorView.findFromDOM(
+    screen.getByTestId('code-editor').querySelector<HTMLElement>('.cm-editor')!,
+  )!;
+const doc = () => view().state.doc.toString();
+const setDoc = (text: string, selection?: { anchor: number; head?: number }) =>
+  act(() =>
+    view().dispatch({
+      changes: { from: 0, to: view().state.doc.length, insert: text },
+      ...(selection ? { selection } : {}),
+    }),
+  );
+const select = (anchor: number, head: number) =>
+  act(() => view().dispatch({ selection: { anchor, head } }));
+
+const panel = () => screen.getByRole('complementary', { name: 'Side panel' });
+const tab = (name: string) => within(panel()).getByRole('tab', { name });
+const trackCalls = (requests: Recorded[]) =>
+  requests.filter((r) => r.url.startsWith('/api/tracks')).map((r) => `${r.method} ${r.url}`);
+
+const seeded = () =>
+  new FakeTracks({
+    library: [{ name: 'Night bass', code: 'note("c2 g1").s("sawtooth")' }],
+    imports: [{ name: 'Import 2026-11-18 14.32', code: 's("bd sd")' }],
+    patterns: [{ name: 'Groove', code: '\ns("bd*4")\n.gain(0.8)\n.room(0.2)' }],
+  });
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('layout', () => {
+  it('keeps a page heading for assistive tech, the source link, and one toolbar with every control', () => {
+    fakeApi({});
+    renderApp();
+    expect(screen.getByRole('heading', { level: 1, name: 'Create' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0)' })).toHaveAttribute(
+      'href',
+      'https://example.org/src',
+    );
+    const toolbar = screen.getByRole('toolbar', { name: 'Track' });
+    for (const name of [
+      'Play',
+      'Stop',
+      'Save',
+      'New',
+      'Copy',
+      'Download .js',
+      'Save as pattern',
+      'Side panel',
+    ]) {
+      expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(within(toolbar).getByText('Unsaved track')).toBeInTheDocument();
+  });
+
+  it('has Chat, Tracks, Patterns and Imports tabs in order, Chat first', () => {
+    fakeApi({});
+    renderApp();
+    const tabs = within(panel()).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Chat', 'Tracks', 'Patterns', 'Imports']);
+    expect(tab('Chat')).toHaveAttribute('aria-selected', 'true');
+    expect(within(panel()).getByLabelText('Anthropic API key')).toBeVisible();
+  });
+
+  it('switching tabs keeps each tab’s state', async () => {
+    fakeApi({ tracks: seeded() });
+    const user = renderApp();
+    await user.type(within(panel()).getByLabelText('Anthropic API key'), 'draft-key');
+    await user.click(tab('Tracks'));
+    const search = await within(panel()).findByLabelText('Search Library tracks');
+    await user.type(search, 'night');
+    await user.click(tab('Chat'));
+    expect(within(panel()).getByLabelText('Anthropic API key')).toHaveValue('draft-key');
+    await user.click(tab('Tracks'));
+    expect(within(panel()).getByLabelText('Search Library tracks')).toHaveValue('night');
+  });
+
+  it('loads nothing until a list tab is opened, and only that tab’s list', async () => {
+    const { requests } = fakeApi({ tracks: seeded() });
+    const user = renderApp();
+    expect(trackCalls(requests)).toEqual([]);
+    await user.click(tab('Patterns'));
+    await within(panel()).findByRole('list', { name: 'Patterns' });
+    expect(trackCalls(requests)).toEqual(['GET /api/tracks/patterns']);
+  });
+
+  it('hides and shows the panel, remembering the choice; the resize handle has a name', async () => {
+    fakeApi({});
+    const user = renderApp();
+    expect(screen.getByRole('separator', { name: 'Resize side panel' })).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Side panel' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem(STORAGE_KEYS.createPanelOpen)).toBe('0');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(localStorage.getItem(STORAGE_KEYS.createPanelOpen)).toBe('1');
+  });
+
+  it('clamps a stored panel width to 20–50%', () => {
+    expect(readPanelSize(null)).toBe(33);
+    expect(readPanelSize('abc')).toBe(33);
+    expect(readPanelSize('5')).toBe(20);
+    expect(readPanelSize('80')).toBe(50);
+    expect(readPanelSize('41.6')).toBe(42);
+  });
+
+  it('at phone width the panel is a sheet that opens and closes', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    fakeApi({});
+    const user = renderApp();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Side panel' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Side panel' });
+    expect(within(sheet).getAllByRole('tab')).toHaveLength(4);
+    await user.click(within(sheet).getByRole('button', { name: 'Close panel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('Tracks and Imports tabs', () => {
+  it('Insert puts the code at the cursor as one step, marks unsaved, and never plays', async () => {
+    fakeApi({ tracks: seeded() });
+    const user = renderApp();
+    const player = (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!;
+    const posted = vi.spyOn(player, 'postMessage');
+    setDoc('setcps(1)\n', { anchor: 10 });
+    await user.click(tab('Tracks'));
+    await user.click(await within(panel()).findByRole('button', { name: 'Insert Night bass' }));
+    await waitFor(() => expect(doc()).toBe('setcps(1)\nnote("c2 g1").s("sawtooth")'));
+    expect(screen.getByText(/Unsaved changes/)).toBeInTheDocument();
+    expect(screen.getByText('Unsaved track')).toBeInTheDocument(); // still the same track
+    expect(posted).not.toHaveBeenCalled();
+    view().focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe('setcps(1)\n');
+  });
+
+  it('search filters by any part of a name, ignoring case, with a way to clear', async () => {
+    fakeApi({
+      tracks: new FakeTracks({
+        library: [
+          { name: 'Night bass', code: 'a' },
+          { name: 'Morning keys', code: 'b' },
+        ],
+      }),
+    });
+    const user = renderApp();
+    await user.click(tab('Tracks'));
+    const list = await within(panel()).findByRole('list', { name: 'Library tracks' });
+    await user.type(within(panel()).getByLabelText('Search Library tracks'), 'BASS');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    await user.clear(within(panel()).getByLabelText('Search Library tracks'));
+    await user.type(within(panel()).getByLabelText('Search Library tracks'), 'zzz');
+    expect(within(panel()).getByText(/Nothing matches/)).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Clear search' }));
+    expect(within(panel()).getAllByRole('listitem')).toHaveLength(2);
+    expect(matchesSearch('gm_acoustic_bass', 'Bass')).toBe(true);
+  });
+
+  it('Open asks first when there are unsaved changes, then loads the track with fresh undo', async () => {
+    fakeApi({ tracks: seeded() });
+    const user = renderApp();
+    setDoc('my unsaved work');
+    await user.click(tab('Tracks'));
+    await user.click(await within(panel()).findByRole('button', { name: 'Open Night bass' }));
+    const confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(doc()).toBe('note("c2 g1").s("sawtooth")'));
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Track' })).getByText('Night bass'),
+    ).toBeVisible();
+    expect(within(panel()).getByText('Open in the editor')).toBeInTheDocument();
+    view().focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe('note("c2 g1").s("sawtooth")'); // undo can't cross into the old track
+  });
+
+  it('Imports tab: Open loads a copy of the import', async () => {
+    fakeApi({ tracks: seeded() });
+    const user = renderApp();
+    await user.click(tab('Imports'));
+    await user.click(
+      await within(panel()).findByRole('button', { name: 'Open Import 2026-11-18 14.32' }),
+    );
+    await waitFor(() => expect(doc()).toBe('s("bd sd")'));
+    expect(screen.getByText('Copy of import “Import 2026-11-18 14.32”')).toBeInTheDocument();
+  });
+
+  it('empty and error states link to their pages', async () => {
+    fakeApi({ trackReplies: { 'GET /api/tracks/imports': new Response(null, { status: 503 }) } });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp();
+    await user.click(tab('Tracks'));
+    expect(await within(panel()).findByText(/No saved tracks yet/)).toBeInTheDocument();
+    expect(within(panel()).getByRole('link', { name: 'Manage in Library' })).toHaveAttribute(
+      'href',
+      '/library',
+    );
+    await user.click(tab('Imports'));
+    expect(await within(panel()).findByRole('alert')).toBeInTheDocument();
+    expect(within(panel()).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('link', { name: 'Convert audio on Imports' })).toHaveAttribute(
+      'href',
+      '/imports',
+    );
+  });
+});
+
+describe('Patterns tab', () => {
+  it('Save as pattern needs a selection and saves exactly the selected text', async () => {
+    const { requests, tracks } = fakeApi({});
+    const user = renderApp();
+    const toolbarSave = screen.getByRole('button', { name: 'Save as pattern' });
+    expect(toolbarSave).toBeDisabled();
+    expect(toolbarSave).toHaveAccessibleDescription('Select code in the editor first.');
+
+    setDoc('setcps(1)\nnote("c3 e3").s("piano")\n');
+    select(10, 34);
+    expect(toolbarSave).toBeEnabled();
+    await user.click(toolbarSave);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('note');
+    await user.clear(within(dialog).getByLabelText('Name'));
+    await user.type(within(dialog).getByLabelText('Name'), 'Piano line');
+    await user.click(within(dialog).getByRole('button', { name: 'Save pattern' }));
+    await screen.findByText('Saved pattern “Piano line”.');
+
+    const post = requests.find((r) => r.method === 'POST' && r.url === '/api/tracks/patterns')!;
+    expect(JSON.parse(String(post.body))).toEqual({
+      name: 'Piano line',
+      code: 'note("c3 e3").s("piano")',
+    });
+    expect(tracks.names('patterns')).toEqual(['Piano line']);
+    expect(tracks.names('library')).toEqual([]);
+  });
+
+  it('lists patterns with a text preview; Insert, Rename (inline errors) and Delete', async () => {
+    const { tracks } = fakeApi({
+      tracks: new FakeTracks({
+        patterns: [
+          { name: 'Groove', code: 's("bd*4")' },
+          { name: 'Hats', code: 's("hh*8")' },
+        ],
+      }),
+    });
+    const user = renderApp();
+    setDoc('', { anchor: 0 });
+    await user.click(tab('Patterns'));
+    const list = await within(panel()).findByRole('list', { name: 'Patterns' });
+    expect(within(list).getByText('s("bd*4")').tagName).toBe('PRE');
+
+    await user.click(within(list).getByRole('button', { name: 'Insert Groove' }));
+    await waitFor(() => expect(doc()).toBe('s("bd*4")'));
+
+    await user.click(within(list).getByRole('button', { name: 'Rename Groove' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Name'));
+    await user.type(within(dialog).getByLabelText('Name'), 'hats');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already uses that name');
+    await user.clear(within(dialog).getByLabelText('Name'));
+    await user.type(within(dialog).getByLabelText('Name'), 'Four on the floor');
+    await user.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    await within(panel()).findByRole('button', { name: 'Delete Four on the floor' });
+
+    await user.click(within(panel()).getByRole('button', { name: 'Delete Four on the floor' }));
+    const confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(tracks.names('patterns')).toEqual(['Hats']));
+    expect(doc()).toBe('s("bd*4")'); // deleting a pattern never touches the editor
+  });
+
+  it('a taken pattern name is rejected inline and nothing is overwritten', async () => {
+    const { tracks } = fakeApi({
+      tracks: new FakeTracks({ patterns: [{ name: 'Groove', code: 'original' }] }),
+    });
+    const user = renderApp();
+    setDoc('new code', { anchor: 0, head: 8 });
+    await user.click(screen.getByRole('button', { name: 'Save as pattern' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Name'));
+    await user.type(within(dialog).getByLabelText('Name'), 'GROOVE');
+    await user.click(within(dialog).getByRole('button', { name: 'Save pattern' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already uses that name');
+    expect(tracks.sections.patterns).toEqual([expect.objectContaining({ code: 'original' })]);
+  });
+});

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTracks } from './features/tracks/useTracks';
+import { cn } from './lib/utils';
 import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
 import { PAGE_LABELS } from './features/nav/items';
@@ -57,23 +58,30 @@ export function App({ sourceUrl, timings }: AppProps) {
     document.querySelector<HTMLElement>(`[data-page-heading="${route}"]`)?.focus();
   }, [route]);
 
+  // Create is a full-screen workspace (#46): no page scroll, no padding, the nav auto-collapsed.
+  const workspace = route === 'create';
+
   return (
-    <div className="flex min-h-screen">
-      <SideNav route={route} className="hidden md:flex" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <MobileNav route={route} className="md:hidden" />
-        <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 py-8">
-          <CreatePage active={route === 'create'} tracks={tracks} />
+    <div className={cn('flex', workspace ? 'h-dvh overflow-hidden' : 'min-h-screen')}>
+      <SideNav
+        route={route}
+        sourceUrl={sourceUrl}
+        autoCollapse={workspace}
+        className="hidden md:flex"
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <MobileNav route={route} sourceUrl={sourceUrl} className="md:hidden" />
+        <main
+          className={cn(
+            'w-full flex-1',
+            workspace ? 'flex min-h-0 flex-col' : 'mx-auto max-w-4xl space-y-6 px-4 py-8',
+          )}
+        >
+          <CreatePage active={workspace} tracks={tracks} ask={ask} />
           {route === 'library' && <LibraryPage tracks={tracks} ask={ask} />}
           {route === 'imports' && <ImportsPage tracks={tracks} ask={ask} conversion={conversion} />}
           {soundsVisited && <SoundsPage active={route === 'sounds'} />}
         </main>
-        <footer className="mx-auto w-full max-w-4xl px-4 pb-8 text-sm text-muted-foreground">
-          {/* AGPL-3.0 §13: offer the source to everyone who uses the app over a network. */}
-          <a className="underline" href={sourceUrl}>
-            Source code (AGPL-3.0)
-          </a>
-        </footer>
       </div>
       {tracks.dialogs}
       {dialog}

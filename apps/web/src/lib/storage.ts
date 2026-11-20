@@ -7,6 +7,10 @@ export const STORAGE_KEYS = {
   anthropicKey: 'streusel.anthropicKey',
   /** Side nav collapsed ('1') or expanded ('0'). A UI preference: not sensitive. */
   navCollapsed: 'streusel.navCollapsed',
+  /** Create's side panel width, a percentage (20–50). A UI preference: not sensitive (#46). */
+  createPanelSize: 'streusel.createPanelSize',
+  /** Create's side panel shown ('1') or hidden ('0'). A UI preference: not sensitive (#46). */
+  createPanelOpen: 'streusel.createPanelOpen',
 } as const;
 
 export function readStored(key: string): string | null {

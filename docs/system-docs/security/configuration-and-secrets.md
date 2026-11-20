@@ -71,7 +71,9 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 |---|---|---|
 | `streusel.operatorToken` | The operator token (**secret**) | The API answered 401 and the user entered it. Cleared when the API rejects it |
 | `streusel.anthropicKey` | The user's own Anthropic API key (**secret**) | The user saves it in *Write with AI*. Removed by *Clear key*. Read only by `features/ai/keyStore.ts` (eslint-enforced) and sent only to `api.anthropic.com` |
-| `streusel.navCollapsed` | `'1'` (side nav collapsed) or `'0'` (expanded). A UI preference, not secret | The user toggles the side nav (#37). Ignored at phone width |
+| `streusel.navCollapsed` | `'1'` (side nav collapsed) or `'0'` (expanded). A UI preference, not secret | The user toggles the side nav (#37). Ignored at phone width. Create collapses the nav without writing this (#46) |
+| `streusel.createPanelSize` | Create's side panel width, a percentage clamped to 20–50. A UI preference, not secret | The user finishes resizing the panel (#46) |
+| `streusel.createPanelOpen` | `'1'` (Create's side panel shown) or `'0'` (hidden). A UI preference, not secret | The user hides or shows the panel (#46). Ignored at phone width, where the panel is a sheet |
 
 Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions.
 

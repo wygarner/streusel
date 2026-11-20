@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockApi } from './fixtures/api';
+
+// The Create workspace (#46) against the production build, with `/api/**` mocked: the resizable side
+// panel (keyboard resize, persistence, hide/show), inserting from the Tracks tab with one undo step,
+// saving a selection as a pattern and inserting it, and phone width.
+
+test.beforeEach(async ({ page }) => {
+  // Offline and deterministic: no sample maps.
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
+});
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Side panel' });
+const editor = (page: Page) => page.locator('.cm-content');
+const editorText = (page: Page) => editor(page).evaluate((el) => (el as HTMLElement).innerText);
+
+async function setEditor(page: Page, code: string) {
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(code);
+}
+
+const panelWidth = async (page: Page) => (await panel(page).boundingBox())!.width;
+
+test('the panel resizes from the keyboard, remembers its width, and hides and shows', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/create');
+  await expect(panel(page)).toBeVisible();
+  const before = await panelWidth(page);
+
+  const handle = page.getByRole('separator', { name: 'Resize side panel' });
+  await handle.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft'); // the panel grows
+  await expect.poll(() => panelWidth(page)).toBeGreaterThan(before + 20);
+  const grown = await panelWidth(page);
+
+  await page.reload();
+  await expect(panel(page)).toBeVisible();
+  await expect.poll(() => panelWidth(page)).toBeGreaterThan(grown - 15);
+
+  // The editor always keeps at least half the width.
+  await handle.focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
+  const editorBox = (await page.getByRole('region', { name: 'Editor' }).boundingBox())!;
+  expect(editorBox.width).toBeGreaterThanOrEqual((await panelWidth(page)) - 2);
+
+  const toggle = page.getByRole('button', { name: 'Side panel' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => panelWidth(page)).toBeLessThan(2);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Side panel' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await page.getByRole('button', { name: 'Side panel' }).click();
+  await expect.poll(() => panelWidth(page)).toBeGreaterThan(200);
+});
+
+test('Insert from Tracks puts the code at the cursor, and one undo removes it', async ({
+  page,
+}) => {
+  const sections = await mockApi(page);
+  sections.library!.push({
+    name: 'Night bass',
+    code: 'note("c2 g1").s("sawtooth")',
+    savedAt: '2026-11-18T12:00:00.000Z',
+  });
+  await page.goto('/create');
+  await setEditor(page, 'setcps(1)\n');
+  await panel(page).getByRole('tab', { name: 'Tracks' }).click();
+  await panel(page).getByRole('button', { name: 'Insert Night bass' }).click();
+  await expect.poll(() => editorText(page)).toContain('note("c2 g1").s("sawtooth")');
+  await expect(page.getByText(/Unsaved changes/)).toBeVisible();
+
+  await editor(page).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => editorText(page)).not.toContain('sawtooth');
+  await expect.poll(() => editorText(page)).toContain('setcps(1)');
+});
+
+test('save a selection as a pattern, then insert it', async ({ page }) => {
+  const sections = await mockApi(page);
+  await page.goto('/create');
+  await setEditor(page, 's("bd*4").gain(0.8)');
+  const save = page.getByRole('button', { name: 'Save as pattern' });
+  await expect(save).toBeDisabled();
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await expect(save).toBeEnabled();
+  await save.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Kick');
+  await dialog.getByRole('button', { name: 'Save pattern' }).click();
+  await expect(page.getByText('Saved pattern “Kick”.')).toBeVisible();
+  expect(sections.patterns!.map((p) => [p.name, p.code])).toEqual([
+    ['Kick', 's("bd*4").gain(0.8)'],
+  ]);
+
+  await panel(page).getByRole('tab', { name: 'Patterns' }).click();
+  const list = panel(page).getByRole('list', { name: 'Patterns' });
+  await expect(list.locator('pre')).toHaveText('s("bd*4").gain(0.8)');
+  await setEditor(page, '');
+  await list.getByRole('button', { name: 'Insert Kick' }).click();
+  await expect.poll(() => editorText(page)).toContain('s("bd*4").gain(0.8)');
+});
+
+test('at phone width the editor is full width and the panel is a sheet', async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/create');
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await expect(page.getByRole('separator')).toHaveCount(0);
+
+  const toggle = page.getByRole('button', { name: 'Side panel' });
+  await toggle.click();
+  const sheet = page.getByRole('dialog', { name: 'Side panel' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('tab')).toHaveCount(4);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(toggle).toBeFocused();
+});

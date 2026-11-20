@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // CI machines are slower than laptops: give async UI waits headroom (default 1 s).
 configure({ asyncUtilTimeout: 5000 });
@@ -9,6 +9,9 @@ configure({ asyncUtilTimeout: 5000 });
 const emptyRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getClientRects ??= emptyRects;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+// jsdom has no layout, so the side panel's resizable layout is a pass-through here (see the mock).
+vi.mock('react-resizable-panels', () => import('./resizable-mock'));
 
 afterEach(() => {
   cleanup();

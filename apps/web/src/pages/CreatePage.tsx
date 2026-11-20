@@ -1,8 +1,24 @@
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AskForToken } from '../api/operator-token';
+import { Button } from '../components/ui/button';
+import {
+  ResizableGroup,
+  ResizableHandle,
+  ResizablePanel,
+  type PanelImperativeHandle,
+} from '../components/ui/resizable';
 import { AiPanel } from '../features/ai/AiPanel';
+import type { EditorHandle } from '../features/editor/CodeEditor';
 import { PatternPanel } from '../features/editor/PatternPanel';
 import type { Tracks } from '../features/tracks/useTracks';
-import { Button } from '../components/ui/button';
+import { PanelSheet } from '../features/workspace/PanelSheet';
+import { SidePanel } from '../features/workspace/SidePanel';
+import { useIsDesktop } from '../features/workspace/useIsDesktop';
+import { PANEL_MAX, usePanelPrefs } from '../features/workspace/usePanelPrefs';
 import { PageHeading } from './PageHeading';
+
+const PANEL_ID = 'create-side-panel';
 
 function trackLabel(current: Tracks['current']): string {
   if (current.kind === 'library') return current.name;
@@ -11,55 +27,187 @@ function trackLabel(current: Tracks['current']): string {
 }
 
 /**
- * The editor, the sandboxed player, Write with AI, and the current track's Save and New (#40).
- * Audio conversion lives on Imports. The shell keeps this page mounted (hidden when inactive) and owns
- * its state, so editor text and an AI stream survive navigation.
+ * Create's full-screen workspace (#46): the editor with its toolbar, and a resizable side panel with
+ * Chat, Tracks, Patterns and Imports. At phone width the panel is a full-screen sheet. The shell keeps
+ * this page mounted (hidden when inactive) and owns its state, so the editor, the current track, an AI
+ * stream and the panel survive navigation.
  */
-export function CreatePage({ active, tracks }: { active: boolean; tracks: Tracks }) {
+export function CreatePage({
+  active,
+  tracks,
+  ask,
+}: {
+  active: boolean;
+  tracks: Tracks;
+  ask: AskForToken;
+}) {
   const { code, setCode, current, dirty, status } = tracks;
+  const editor = useRef<EditorHandle>(null);
+  const [hasSelection, setHasSelection] = useState(false);
+  const desktop = useIsDesktop();
+  const prefs = usePanelPrefs();
+  const panel = useRef<PanelImperativeHandle>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const panelShown = desktop ? prefs.open : sheetOpen;
+
+  // Keep the library's panel in step with the remembered visibility (the toggle sets the preference).
+  useEffect(() => {
+    const p = panel.current;
+    if (!p) return;
+    if (prefs.open && p.isCollapsed()) p.expand();
+    if (!prefs.open && !p.isCollapsed()) p.collapse();
+  }, [prefs.open, desktop]);
+
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const togglePanel = () => (desktop ? prefs.setOpen(!prefs.open) : setSheetOpen((o) => !o));
+
+  const chat = <AiPanel code={code} onCode={setCode} />;
+  const sidePanel = (
+    <SidePanel
+      tracks={tracks}
+      ask={ask}
+      editor={editor}
+      visible={active && panelShown}
+      hasSelection={hasSelection}
+      chat={chat}
+    />
+  );
+
+  const editorPane = (
+    <PatternPanel
+      code={code}
+      onCodeChange={setCode}
+      active={active}
+      editorRef={editor}
+      resetKey={tracks.loadId}
+      onSelectionChange={setHasSelection}
+      leading={
+        <p className="mr-2 min-w-0 text-sm" aria-live="polite">
+          <span className="sr-only">Track: </span>
+          <strong className="break-words">{trackLabel(current)}</strong>
+          {dirty && current.kind !== 'import-copy' && (
+            <span className="text-muted-foreground"> · Unsaved changes</span>
+          )}
+          {current.kind === 'import-copy' && (
+            <span className="text-muted-foreground"> · Save creates a new Library track</span>
+          )}
+        </p>
+      }
+      trackActions={
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void tracks.save()}
+            disabled={!code.trim()}
+          >
+            Save
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void tracks.newTrack()}>
+            New
+          </Button>
+        </>
+      }
+      trailing={
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!hasSelection}
+            aria-describedby="save-as-pattern-hint"
+            onClick={() => tracks.savePattern(editor.current?.getSelection() ?? '')}
+          >
+            Save as pattern
+          </Button>
+          <span id="save-as-pattern-hint" className="sr-only">
+            {hasSelection
+              ? 'Saves the selected code to Patterns.'
+              : 'Select code in the editor first.'}
+          </span>
+          <Button
+            ref={toggleRef}
+            size="sm"
+            variant="ghost"
+            className="size-8 px-0"
+            aria-label="Side panel"
+            aria-expanded={panelShown}
+            aria-controls={PANEL_ID}
+            onClick={togglePanel}
+          >
+            {panelShown ? (
+              <PanelRightClose className="size-5" aria-hidden />
+            ) : (
+              <PanelRightOpen className="size-5" aria-hidden />
+            )}
+          </Button>
+        </>
+      }
+    />
+  );
+
   return (
-    <div hidden={!active} className="space-y-6">
-      <PageHeading route="create" title="Create">
+    <div hidden={!active} className="flex h-full min-h-0 flex-col">
+      <PageHeading route="create" title="Create" srOnly>
         Write Strudel patterns by hand or with AI.
       </PageHeading>
-      <p className="text-sm" aria-live="polite">
-        <span className="text-muted-foreground">Track: </span>
-        <strong className="break-words">{trackLabel(current)}</strong>
-        {current.kind === 'import-copy' && (
-          <span className="text-muted-foreground">
-            {' '}
-            · Saving creates a new Library track; the import stays unchanged.
-          </span>
-        )}
-        {dirty && current.kind !== 'import-copy' && (
-          <span className="text-muted-foreground"> · Unsaved changes</span>
-        )}
-      </p>
       {status && (
         <p
-          className={status.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+          className={
+            status.error
+              ? 'shrink-0 border-b border-border px-3 py-1.5 text-sm text-destructive'
+              : 'shrink-0 border-b border-border px-3 py-1.5 text-sm text-muted-foreground'
+          }
           role={status.error ? 'alert' : 'status'}
         >
           {status.text}
         </p>
       )}
-      <PatternPanel
-        code={code}
-        onCodeChange={setCode}
-        active={active}
-        trackActions={
-          <>
-            <Button variant="outline" onClick={() => void tracks.save()} disabled={!code.trim()}>
-              Save
-            </Button>
-            <Button variant="outline" onClick={() => void tracks.newTrack()}>
-              New
-            </Button>
-          </>
-        }
-      >
-        <AiPanel code={code} onCode={setCode} />
-      </PatternPanel>
+      {desktop ? (
+        <ResizableGroup
+          className="min-h-0 flex-1"
+          defaultLayout={{
+            editor: 100 - (prefs.open ? prefs.size : 0),
+            panel: prefs.open ? prefs.size : 0,
+          }}
+          onLayoutChanged={(layout, meta) => {
+            const size = layout.panel ?? 0;
+            if (!meta.isUserInteraction) return;
+            if (size > 0) prefs.setSize(size);
+            if (size > 0 !== prefs.open) prefs.setOpen(size > 0);
+          }}
+        >
+          <ResizablePanel id="editor" minSize="50">
+            {editorPane}
+          </ResizablePanel>
+          <ResizableHandle aria-label="Resize side panel" />
+          <ResizablePanel
+            id="panel"
+            panelRef={panel}
+            collapsible
+            collapsedSize={0}
+            minSize={280}
+            maxSize={String(PANEL_MAX)}
+            className="border-l border-border"
+          >
+            <aside id={PANEL_ID} aria-label="Side panel" className="h-full min-h-0">
+              {sidePanel}
+            </aside>
+          </ResizablePanel>
+        </ResizableGroup>
+      ) : (
+        <>
+          <div className="min-h-0 flex-1">{editorPane}</div>
+          <PanelSheet
+            id={PANEL_ID}
+            open={sheetOpen}
+            onClose={closeSheet}
+            returnFocus={() => toggleRef.current}
+          >
+            {sidePanel}
+          </PanelSheet>
+        </>
+      )}
     </div>
   );
 }
