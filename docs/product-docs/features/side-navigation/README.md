@@ -9,7 +9,7 @@ All of Streusel is on one page today: audio conversion, the editor, the player a
 
 This feature adds a collapsible side navigation with three destinations. The current single page becomes **Create**. **Library** and **Imports** are added as destinations, but for now they explain that tracks are not saved yet. **Saving tracks is not part of this feature.**
 
-The target user is the single user of the hosted instance, plus the users a self-hosting operator lets in. Nothing about accounts or identity changes.
+The target user is the operator running Streusel on their own machine. Nothing about accounts or identity changes.
 
 ## Pages
 
@@ -31,7 +31,7 @@ The target user is the single user of the hosted instance, plus the users a self
 - Everything in the navigation can be reached and operated with the keyboard alone.
 - Each page has its own address. Reloading keeps the user on the same page, and the browser's Back and Forward buttons move between pages. Opening the app with no page in the address lands on **Create**. An address that matches no page also redirects to **Create**.
 - The AGPL source link stays visible on every page.
-- When the operator token is enabled, the token prompt still appears on whichever page triggers it.
+- No page shows a login or token prompt. Streusel is localhost-only and has no authentication ([#57](https://github.com/wygarner/streusel/issues/57)).
 
 ### Create
 
@@ -73,7 +73,7 @@ The target user is the single user of the hosted instance, plus the users a self
 ## Privacy and security
 
 - **Audio stays temporary.** Nothing in this feature stores, lists or shows uploads or filenames. The Imports empty state must not create a history of uploads.
-- **The AI key stays in the browser.** The navigation and pages do not read, move or expose the stored Anthropic key or the operator token.
+- **The AI key stays on the server.** The Anthropic key is held only by the local server ([Server-managed Create AI](../server-managed-create-ai/README.md)). The navigation and pages never receive, store or expose it.
 - **Untrusted code stays sandboxed.** Patterns still run only in the opaque-origin player iframe. Moving between pages must not give the player same-origin access or run pattern code in the parent app.
 - **Browser storage.** The only new stored value is the collapsed or expanded preference: one non-sensitive flag. It holds no track, pattern, filename or prompt. Engineering adds it to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md), because that table currently says nothing else is stored.
 
