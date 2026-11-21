@@ -16,7 +16,7 @@ The Create chat agent (#46) sees only the conversation and the open file. It kno
 **Outcome:**
 
 - The agent has **read-only tools** for Sounds, Tracks, Patterns, Imports, the Strudel docs and example tracks.
-- Its prompt teaches **music theory, Strudel and how to use the documentation**.
+- Its prompt teaches **chords and harmony, melody, drum patterns, Strudel, and how to use the documentation**.
 - **Prompts live as Markdown** that people can read.
 
 ## Scope
@@ -33,7 +33,7 @@ The Create chat agent (#46) sees only the conversation and the open file. It kno
 - A new prompt version in Markdown:
   - reply rules;
   - code rules that allow `.bank()` and catalogue sounds and keep existing sounds;
-  - music theory;
+  - chords and harmony, melody, and drum patterns by genre (the full list is in the product doc § Expertise);
   - Strudel expertise;
   - documentation expertise;
   - guidance on when to use each tool.
@@ -71,7 +71,9 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
    - reusing code from a track or pattern;
    - a docs question;
    - adapting a song from the collection, with a credit and catalogue sounds only;
-   - a theory-driven request;
+   - harmony (notes in the key);
+   - melody (in key, at least 4 pitches);
+   - drums (genre-defining hit positions);
    - keeping existing sounds.
 
    It runs live in CI and reports the old and new versions separately.
@@ -97,7 +99,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - **Operator, 2026-11-20:**
   - add tools for Sounds, Tracks, Patterns, Imports, the Strudel docs and examples. This supersedes the #46 non-goal.
   - store prompts in Markdown.
-  - add music theory, Strudel expertise and documentation expertise to the prompt.
+  - add music theory, Strudel expertise and documentation expertise to the prompt. Music theory explicitly covers chords and harmony, melody, and drum patterns (operator, 2026-11-20).
   - docs and examples come from the Strudel documentation, its workshop examples, the Strudel API reference, and eefano/strudel-songs-collection.
 - **Product, applying the #41 precedent:** the unlicensed songs collection is fetched from its pinned commit and never rehosted. Adapted code is credited and rewritten with catalogue sounds. The AGPL docs are bundled.
 - **Carried forward:** Anthropic only, key in the browser, no stored chat, no auto-play, direct apply with undo.

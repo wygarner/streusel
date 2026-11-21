@@ -62,18 +62,31 @@ All tools are **read-only**. The agent decides when to use them while it answers
 
 The prompt teaches:
 
-- **Music theory:**
-  - scales and modes;
-  - keys and key changes;
-  - chords, extensions and voicings;
-  - common progressions by genre;
-  - voice leading;
-  - bass lines that support the harmony;
-  - rhythm, syncopation, swing and groove;
-  - polyrhythm and Euclidean rhythms;
+- **Chords and harmony:**
+  - scales, modes, keys and key changes;
+  - chord construction: triads, sevenths, extensions, suspensions, inversions;
+  - voicings for pads, keys and stabs, and keeping chords in a sensible register;
+  - progressions and their function (tonic, subdominant, dominant), with common progressions by genre (pop, house, jazz ii–V–I, blues, minor-key loops);
+  - voice leading between chords;
+  - bass lines that support the harmony (roots, fifths, walking, octave and syncopated patterns).
+- **Melody:**
+  - writing melodies, hooks and arpeggios that fit the key and the chord underneath (chord tones on strong beats, passing and neighbour tones between them);
+  - contour, range and register, so a melody has shape and doesn't clash with the bass or pads;
+  - motifs, repetition and variation, question-and-answer phrases, and phrase lengths that match the bar structure;
+  - counter-melodies and call-and-response between parts;
+  - rhythm in melody: rests, syncopation and note length.
+- **Drum patterns:**
+  - the core grooves by genre and tempo: four-on-the-floor (house, techno), backbeat (rock, pop, hip-hop), breakbeats (amen-style, jungle, drum & bass), trap hi-hat rolls, dembow, UK garage shuffle, funk, half-time;
+  - the role of each piece: kick, snare or clap, closed and open hats, percussion, toms, cymbals;
+  - ghost notes, accents and velocity, swing and humanisation;
+  - fills, turnarounds and variation every 4 or 8 bars;
+  - Euclidean and polyrhythmic patterns;
+  - choosing drum-machine banks and kits that suit the genre.
+- **Rhythm, arrangement and mix:**
+  - syncopation, swing and groove across all parts;
   - tempo and feel by genre;
-  - arrangement: building, dropping, variation across bars, tension and release;
-  - basic mixing: balancing gain, frequency space, filtering, space through reverb and delay.
+  - arrangement: building, dropping, tension and release, variation across bars;
+  - basic mixing: gain balance, frequency space, filtering, space through reverb and delay.
 - **Strudel expertise:**
   - all of mini-notation;
   - pattern functions (time, structure, randomness, signals such as `sine` and `perlin`);
@@ -89,14 +102,18 @@ The prompt teaches:
 
 How it shows:
 
-- The agent makes musically grounded choices without being asked: chords in key, bass that follows the harmony, variation every few bars.
+- The agent makes musically grounded choices without being asked:
+  - chords in key, with sensible voicings;
+  - bass that follows the harmony;
+  - melodies that fit the chords and have a recognizable motif;
+  - drums that match the genre, with accents and a fill or variation every few bars.
 - *(Assumption)* Replies stay short by default (one to three sentences, as today).
 - When the user asks *why* or *how*, the agent explains the theory or the Strudel concept plainly, with a small example. Teaching happens on request, not in every reply.
 - When the user asks about Strudel, the agent answers from the documentation and can link the matching strudel.cc page.
 
 ### Prompts in Markdown
 
-- Each prompt version is a set of Markdown files in the repository: the system prompt, its sections (reply rules, code rules, music theory, Strudel reference, tool guidance), and any reference material.
+- Each prompt version is a set of Markdown files in the repository: the system prompt, its sections (reply rules, code rules, harmony, melody, drums, Strudel reference, tool guidance), and any reference material.
 - They read as normal documents on GitHub and in an editor. Someone who doesn't write code can review a prompt change in a PR.
 - Prompt versioning stays: a change that could alter output is a new version, and the eval reports which version it scored.
 - The app and the eval still send exactly the same prompt.
@@ -167,9 +184,10 @@ The collection declares no license, and many songs are arrangements of other art
     - using a catalogue sound and a bank;
     - reusing code from a fixture track or pattern;
     - answering a Strudel question from the docs without a file change;
-    - a request needing musical knowledge (for example "a ii–V–I in E♭ with a walking bass"), checked by its code checks and expected sounds;
-    - keeping existing sounds after an edit.
-
+    - **harmony:** for example "a ii–V–I in E♭ with a walking bass". The chord and bass notes are in the key;
+    - **melody:** for example "add a lead melody over these chords in A minor". Every melody note is in the key, and the melody uses at least 4 different pitches;
+    - **drums:** for example "a four-on-the-floor house beat with offbeat open hats" and "a boom-bap backbeat". The kick, snare or clap, and hats land on the positions that define the groove;
+    - keeping existing sounds after an edit;
     - adapting a song from the collection: the file credits it, uses only catalogue sounds, and adds no `samples(...)` call.
 
     Tool fixtures use repository data only, never real user files. Song fixtures name a song path at the pinned commit and don't copy its code.
@@ -208,6 +226,7 @@ The collection declares no license, and many songs are arrangements of other art
 
 - **Decision (operator, 2026-11-20):** the agent gets tools to explore Sounds, Tracks, Patterns and Imports, read the Strudel documentation, and view example Strudel tracks. This supersedes the #46 non-goal that limited the agent to the conversation and the current file.
 - **Decision (operator, 2026-11-20):** prompts are stored as Markdown so people can read them.
+- **Decision (operator, 2026-11-20):** the agent's music knowledge explicitly covers chords and harmony, melody, and drum patterns, each measured by the eval.
 - **Decision (operator, 2026-11-20):** the prompt adds music-theory teaching, Strudel expertise and documentation expertise.
 - **Decision (operator, 2026-11-20):** docs and examples come from exactly four sources: the Strudel documentation, its workshop examples, the Strudel API reference, and [eefano/strudel-songs-collection](https://github.com/eefano/strudel-songs-collection). No open-web search.
 - **Decision (product, applying the #41 precedent):** the unlicensed songs collection is fetched from its pinned commit and never rehosted. Adapted code is credited and rewritten for catalogue sounds. The AGPL docs and API reference are bundled at the player's Strudel version.
