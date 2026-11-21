@@ -13,8 +13,10 @@
     "migrate": "node dist/migrate-cli.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
     "@fastify/multipart": "10.1.9",
     "@fastify/rate-limit": "11.2.2",
+    "@streusel/prompts": "workspace:*",
     "@streusel/shared": "workspace:*",
     "fastify": "5.12.8",
     "kysely": "0.29.9",

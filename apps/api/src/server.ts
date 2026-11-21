@@ -3,6 +3,8 @@ import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import type { ApiErrorResponse, HealthResponse } from '@streusel/shared';
+import type { AiProvider } from './ai/provider.js';
+import { aiRoutes } from './ai/routes.js';
 import type { ApiConfig } from './config.js';
 import type { JobsRepo } from './jobs/repo.js';
 import { jobRoutes } from './jobs/routes.js';
@@ -17,6 +19,11 @@ export interface ServerDeps {
   repo: JobsRepo;
   storage: UploadStorage;
   tracks: TrackStorage;
+  /**
+   * Create AI provider (#57). Present only when the server has an Anthropic key; the key itself stays
+   * inside the provider and is never decorated onto requests.
+   */
+  ai?: AiProvider;
   /** Tests capture log output here. */
   logStream?: NodeJS.WritableStream;
 }
@@ -28,7 +35,7 @@ function tokenMatches(given: unknown, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function buildServer({ config, repo, storage, tracks, logStream }: ServerDeps) {
+export async function buildServer({ config, repo, storage, tracks, ai, logStream }: ServerDeps) {
   const app: FastifyInstance = Fastify({
     logger: {
       level: config.logLevel,
@@ -38,6 +45,9 @@ export async function buildServer({ config, repo, storage, tracks, logStream }: 
         'req.headers.authorization',
         'req.headers.cookie',
         'req.headers["x-operator-token"]',
+        // Defense in depth (#57): clients never send provider keys, but never log one if they do.
+        'req.headers["x-api-key"]',
+        'req.headers["anthropic-api-key"]',
       ],
       ...(logStream ? { stream: logStream } : {}),
     },
@@ -111,6 +121,7 @@ export async function buildServer({ config, repo, storage, tracks, logStream }: 
 
   await app.register(jobRoutes, { config, repo, storage });
   await app.register(trackRoutes, { repo, tracks });
+  await app.register(aiRoutes, { ai });
 
   return app;
 }

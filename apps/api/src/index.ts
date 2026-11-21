@@ -1,3 +1,4 @@
+import { createAnthropicProvider } from './ai/provider.js';
 import { loadConfig } from './config.js';
 import { createDb } from './db.js';
 import { PostgresJobsRepo } from './jobs/repo.js';
@@ -15,7 +16,13 @@ const app = await buildServer({
   repo,
   storage: new FsUploadStorage(config.storageDir),
   tracks,
+  ai: config.anthropicApiKey ? createAnthropicProvider(config.anthropicApiKey) : undefined,
 });
+// Whether Create AI is available: a boolean only, never the key (#57).
+app.log.info(
+  { feature: 'ai', configured: Boolean(config.anthropicApiKey) },
+  'Create AI configuration',
+);
 
 try {
   await tracks.ensureReady();
