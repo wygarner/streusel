@@ -18,7 +18,7 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
 | `TRACKS_DIR` | `./tracks` | | Library, Imports and Patterns `.js` files (`library/`, `imports/`, `patterns/`). Track and pattern names, previews and paths are user content and must never be logged |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
-| `ANTHROPIC_API_KEY` | unset | **Yes** | Server-only key for Create AI (#57). Unset or empty means AI isn't configured: `GET /ai/status` reports `{ configured: false }`, `POST /ai/messages` returns 503 `ai_not_configured`, and `/health` stays `ok`. Read only by `apps/api/src/ai/provider.ts`; never logged, returned, or passed to the web or worker. Compose doesn't pass it yet; #57 PR 3 adds that. Until #57 PR 2 ships, the web still uses the browser key below |
+| `ANTHROPIC_API_KEY` | unset | **Yes** | Server-only key for Create AI (#57). Unset or empty means AI isn't configured: `GET /ai/status` reports `{ configured: false }`, `POST /ai/messages` returns 503 `ai_not_configured`, and `/health` stays `ok`. Read only by `apps/api/src/ai/provider.ts`; never logged, returned, or passed to the web or worker. Compose doesn't pass it yet; #57 PR 3 adds that. The web has no key of its own: Chat shows setup guidance when this is unset |
 
 ## Worker
 
@@ -73,12 +73,13 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | Key | Holds | Set when |
 |---|---|---|
 | `streusel.operatorToken` | The operator token (**secret**) | The API answered 401 and the user entered it. Cleared when the API rejects it |
-| `streusel.anthropicKey` | The user's own Anthropic API key (**secret**) | The user saves it in *Write with AI*. Removed by *Clear key*. Read only by `features/ai/keyStore.ts` (eslint-enforced) and sent only to `api.anthropic.com` |
 | `streusel.navCollapsed` | `'1'` (side nav collapsed) or `'0'` (expanded). A UI preference, not secret | The user toggles the side nav (#37). Ignored at phone width. Create collapses the nav without writing this (#46) |
 | `streusel.createPanelSize` | Create's side panel width, a percentage clamped to 20–50. A UI preference, not secret | The user finishes resizing the panel (#46) |
 | `streusel.createPanelOpen` | `'1'` (Create's side panel shown) or `'0'` (hidden). A UI preference, not secret | The user hides or shows the panel (#46). Ignored at phone width, where the panel is a sheet |
 
 Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions.
+
+Retired: `streusel.anthropicKey`, the browser-held Anthropic key from before #57. The app no longer reads it and removes it at startup (`removeRetired` in `lib/storage.ts`).
 
 ## Secrets on the hosted instance
 

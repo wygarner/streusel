@@ -1,4 +1,6 @@
 import {
+  type AiStopReason,
+  type AiStreamEvent,
   patternPreview,
   TrackName,
   TrackSection,
@@ -163,20 +165,23 @@ export class FakeTracks {
 /**
  * Stubs `fetch`. `post` answers POST /api/jobs; `polls` answers successive GET /api/jobs/:id calls
  * (the last one repeats). `/api/tracks/*` goes to an in-memory `FakeTracks`, unless `trackReplies`
- * has an entry for `"METHOD /api/tracks/..."` (a Reply, used once per matching call). Every request is
- * recorded.
+ * has an entry for `"METHOD /api/tracks/..."` (a Reply, used once per matching call). `aiStatus`
+ * answers GET /api/ai/status (configured by default) and `ai` answers POST /api/ai/messages. Any
+ * request to another origin throws. Every request is recorded.
  */
 export function fakeApi({
   post = created(),
   polls = [],
-  anthropic,
+  ai,
+  aiStatus = json({ configured: true }),
   tracks = new FakeTracks(),
   trackReplies = {},
 }: {
   post?: Reply;
   polls?: Reply[];
-  /** Answers POST https://api.anthropic.com/v1/messages (see `anthropicStream`). */
-  anthropic?: Reply;
+  /** Answers POST /api/ai/messages (see `aiStream`). */
+  ai?: Reply;
+  aiStatus?: Reply;
   tracks?: FakeTracks;
   /** A function returning undefined falls through to the in-memory backend. */
   trackReplies?: Record<string, Reply | Reply[] | (() => Response | Error | undefined)>;
@@ -194,9 +199,10 @@ export function fakeApi({
     const method = init.method ?? 'GET';
     currentInit = init;
     requests.push({ url, method, headers: new Headers(init.headers), body: init.body });
-    if (url.startsWith('https://api.anthropic.com/')) {
-      if (!anthropic) throw new Error('unexpected provider request');
-      return resolve(anthropic);
+    if (method === 'GET' && url === '/api/ai/status') return resolve(aiStatus);
+    if (method === 'POST' && url === '/api/ai/messages') {
+      if (!ai) throw new Error('unexpected AI request');
+      return resolve(ai);
     }
     if (method === 'POST' && url === '/api/jobs') return resolve(post);
     if (url.startsWith('/api/tracks/')) {
@@ -233,48 +239,68 @@ export const created = () => json({ jobId: JOB_ID }, 201);
 
 export const FAST = { pollMs: 1, backoffMs: [1], maxNetworkFailures: 3 };
 
-/** A streamed Messages API response (server-sent events) whose text arrives in `chunks`. */
-export function anthropicStream(chunks: string[], stopReason = 'end_turn') {
-  const events: [string, unknown][] = [
-    [
-      'message_start',
-      {
-        type: 'message_start',
-        message: {
-          id: 'msg_test',
-          type: 'message',
-          role: 'assistant',
-          model: 'claude-opus-5-5',
-          content: [],
-          stop_reason: null,
-          stop_sequence: null,
-          usage: { input_tokens: 10, output_tokens: 1 },
-        },
+const NDJSON = { 'content-type': 'application/x-ndjson; charset=utf-8' };
+
+/** NDJSON lines for `events`, each ending in a newline. */
+export const ndjson = (events: AiStreamEvent[]) =>
+  events.map((e) => `${JSON.stringify(e)}\n`).join('');
+
+/** The final `message` event for a text reply. */
+export const finalMessage = (
+  text: string,
+  stopReason: AiStopReason = 'end_turn',
+): AiStreamEvent => ({
+  type: 'message',
+  content: text ? [{ type: 'text', text }] : [],
+  stopReason,
+  usage: { inputTokens: 10, outputTokens: 20 },
+});
+
+/**
+ * A `POST /api/ai/messages` success stream (#57): one `text_delta` per chunk, then the final message.
+ * `split` cuts the encoded body into pieces of that many bytes, to test lines and code points that
+ * arrive across chunks.
+ */
+export function aiStream(
+  chunks: string[],
+  stopReason: AiStopReason = 'end_turn',
+  { split }: { split?: number } = {},
+) {
+  const body = ndjson([
+    ...chunks.map((text): AiStreamEvent => ({ type: 'text_delta', text })),
+    finalMessage(chunks.join(''), stopReason),
+  ]);
+  return () => rawStream(body, { split });
+}
+
+/** A response whose body is exactly `body`, optionally delivered in `split`-byte pieces. */
+export function rawStream(
+  body: string,
+  { split, headers = NDJSON }: { split?: number; headers?: HeadersInit } = {},
+) {
+  const bytes = new TextEncoder().encode(body);
+  const size = split ?? Math.max(bytes.length, 1);
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (let i = 0; i < bytes.length; i += size) c.enqueue(bytes.slice(i, i + size));
+      c.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers });
+}
+
+/** A stream that sends text deltas and then waits until it is aborted, like a real fetch. */
+export function hangingAiStream(partial: string) {
+  return (init?: RequestInit) => {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode(ndjson([{ type: 'text_delta', text: partial }])));
+        init?.signal?.addEventListener('abort', () =>
+          c.error(new DOMException('The operation was aborted.', 'AbortError')),
+        );
       },
-    ],
-    [
-      'content_block_start',
-      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-    ],
-    ...chunks.map(
-      (text) =>
-        [
-          'content_block_delta',
-          { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
-        ] as [string, unknown],
-    ),
-    ['content_block_stop', { type: 'content_block_stop', index: 0 }],
-    [
-      'message_delta',
-      {
-        type: 'message_delta',
-        delta: { stop_reason: stopReason, stop_sequence: null },
-        usage: { output_tokens: 20 },
-      },
-    ],
-    ['message_stop', { type: 'message_stop' }],
-  ];
-  const body = events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
-  return () =>
-    new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    });
+    return new Response(body, { status: 200, headers: NDJSON });
+  };
 }

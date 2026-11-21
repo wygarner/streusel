@@ -36,17 +36,36 @@ export const operatorToken = {
   clear: () => removeStored(STORAGE_KEYS.operatorToken),
 };
 
+/** Headers every API call sends: the operator token, if any, and the ngrok header. */
+export function apiHeaders(init?: HeadersInit): Headers {
+  const headers = new Headers(init);
+  const token = operatorToken.get();
+  if (token) headers.set('x-operator-token', token);
+  // The hosted instance sits behind ngrok: never get its HTML interstitial instead of JSON.
+  headers.set('ngrok-skip-browser-warning', '1');
+  return headers;
+}
+
+/** Turns a failed (non-2xx) response into its error. 401 is the operator gate, never the AI provider. */
+export async function failure(res: Response): Promise<Error> {
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {
+    // Non-JSON body: bad_response.
+  }
+  if (res.status === 401) return new OperatorTokenRequired();
+  const parsed = ApiErrorResponse.safeParse(body);
+  return new ApiError(parsed.success ? parsed.data.error : 'bad_response', res.status);
+}
+
 /** One API call: operator token, ngrok header, JSON error codes, and schema-checked success body. */
 export async function request<T>(
   path: string,
   init: RequestInit,
   schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  const token = operatorToken.get();
-  if (token) headers.set('x-operator-token', token);
-  // The hosted instance sits behind ngrok: never get its HTML interstitial instead of JSON.
-  headers.set('ngrok-skip-browser-warning', '1');
+  const headers = apiHeaders(init.headers);
 
   let res: Response;
   try {

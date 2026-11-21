@@ -1,5 +1,6 @@
 import { parseChatReply, type ChatTurn } from '@streusel/prompts';
 import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { AskForToken } from '../../../api/operator-token';
 import type { EditorHandle } from '../../editor/CodeEditor';
 import { GenerationError, streamChat, type GenerationFailure } from '../generate';
 
@@ -25,16 +26,20 @@ interface LastChange {
 
 /**
  * The Create chat (#46, task brief C14–C16). The conversation lives only in this hook's memory: it
- * is never stored, never sent to Streusel, and cleared by New, Open, Clear chat or a reload. Each turn
- * sends the conversation and the editor's current file to Anthropic. A reply with a <file> block
- * streams into the editor (read-only meanwhile) and lands as one undo step; it never plays.
+ * is never stored and is cleared by New, Open, Clear chat or a reload. Each turn sends the conversation
+ * and the editor's current file through the local Streusel API to Anthropic (#57); the API keeps
+ * nothing after the request. A reply with a <file> block streams into the editor (read-only meanwhile)
+ * and lands as one undo step; it never plays.
  */
 export function useChat({
   editor,
   getCode,
+  ask,
 }: {
   editor: RefObject<EditorHandle | null>;
   getCode: () => string;
+  /** Prompts for the operator token if the API's temporary gate asks for it (until #57 PR 3). */
+  ask: AskForToken;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -93,7 +98,7 @@ export function useChat({
       try {
         const result = await streamChat(
           { turns, message, currentCode: before },
-          { onText, signal: controller.signal },
+          { onText, signal: controller.signal, ask },
         );
         if (!alive()) return;
         const reply = parseChatReply(result.text);
@@ -121,7 +126,7 @@ export function useChat({
         } else {
           // The failed turn's question stays; its reply is dropped. The file is unchanged.
           setMessages((list) => list.filter((m) => m.id !== replyId));
-          // Category only: never the key, message, reply or provider response body.
+          // Category only: never the message, reply, code or response body.
           console.warn('[streusel] AI chat failed', { kind });
           setError(kind);
         }
@@ -132,7 +137,7 @@ export function useChat({
         }
       }
     },
-    [editor, getCode],
+    [editor, getCode, ask],
   );
 
   const stop = useCallback(() => abort.current?.abort(), []);

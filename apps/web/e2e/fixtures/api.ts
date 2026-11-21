@@ -44,6 +44,8 @@ export async function mockApi(page: Page) {
     const method = req.method();
     const reply = (status: number, body?: unknown) =>
       route.fulfill({ status, json: body ?? undefined });
+    // Create's Chat checks this when Create shows (#57). Chat turns are faked in ai.spec.ts.
+    if (url.pathname === '/api/ai/status') return reply(200, { configured: true });
     if (url.pathname === '/api/jobs' && method === 'POST') return reply(201, { jobId: JOB_ID });
     if (url.pathname === `/api/jobs/${JOB_ID}`) {
       return reply(200, {

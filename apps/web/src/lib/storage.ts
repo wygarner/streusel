@@ -3,8 +3,6 @@
 
 export const STORAGE_KEYS = {
   operatorToken: 'streusel.operatorToken',
-  /** The user's own AI provider key (#8). Read only by features/ai/keyStore.ts. */
-  anthropicKey: 'streusel.anthropicKey',
   /** Side nav collapsed ('1') or expanded ('0'). A UI preference: not sensitive. */
   navCollapsed: 'streusel.navCollapsed',
   /** Create's side panel width, a percentage (20–50). A UI preference: not sensitive (#46). */
@@ -12,6 +10,16 @@ export const STORAGE_KEYS = {
   /** Create's side panel shown ('1') or hidden ('0'). A UI preference: not sensitive (#46). */
   createPanelOpen: 'streusel.createPanelOpen',
 } as const;
+
+/**
+ * Values earlier versions kept and this one must not: the browser-held Anthropic key (#8), replaced by
+ * the server's key (#57). Removed at startup so an old key doesn't linger in this browser.
+ */
+export const RETIRED_KEYS = ['streusel.anthropicKey'] as const;
+
+export function removeRetired(): void {
+  for (const key of RETIRED_KEYS) removeStored(key);
+}
 
 export function readStored(key: string): string | null {
   try {

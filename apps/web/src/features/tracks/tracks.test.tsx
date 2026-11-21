@@ -38,7 +38,9 @@ const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0]!;
 const goTo = (user: ReturnType<typeof userEvent.setup>, page: string) =>
   user.click(within(mainNav()).getByRole('link', { name: page }));
 
-const calls = (requests: Recorded[]) => requests.map((r) => `${r.method} ${r.url}`);
+// Track calls only: Create's Chat also checks GET /api/ai/status (#57).
+const calls = (requests: Recorded[]) =>
+  requests.filter((r) => r.url !== '/api/ai/status').map((r) => `${r.method} ${r.url}`);
 const bodyOf = (r: Recorded) => JSON.parse(String(r.body)) as Record<string, string>;
 
 async function convert(user: ReturnType<typeof userEvent.setup>) {

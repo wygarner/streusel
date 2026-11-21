@@ -1,60 +1,78 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import { getAiStatus } from '../../../api/ai';
+import { withOperatorToken, type AskForToken } from '../../../api/operator-token';
 import { Alert } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import { cn } from '../../../lib/utils';
-import { GENERATION_MESSAGES } from '../generate';
-import { keyStore } from '../keyStore';
+import { classify, GENERATION_MESSAGES } from '../generate';
 import type { Chat } from './useChat';
 
-/** Adds the user's Anthropic key to this browser only. */
-function KeyForm({ onSaved }: { onSaved: () => void }) {
-  const [draft, setDraft] = useState('');
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    keyStore.set(draft);
-    setDraft('');
-    onSaved();
-  };
-  return (
-    <form onSubmit={save} className="space-y-2">
-      <label htmlFor="anthropic-key" className="block text-sm font-medium">
-        Anthropic API key
-      </label>
-      <div className="flex gap-2">
-        <Input
-          id="anthropic-key"
-          type="password"
-          autoComplete="off"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="sk-ant-…"
-        />
-        <Button type="submit" size="sm" className="h-9" disabled={!draft.trim()}>
-          Save key
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Stored only in this browser and sent only to Anthropic. Streusel’s server never sees it,
-        your messages, or the replies.
-      </p>
-    </form>
-  );
-}
+type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
 
 /**
- * The Chat tab (#46): a conversation with an AI agent that edits the current file. Needs the user's
- * own Anthropic key; the conversation is kept only while the app is open.
+ * Whether the local server has an Anthropic key (#57). The browser never sees the key itself. Checked
+ * once Create is showing, not while another page is (Sounds makes no API calls), and again on retry.
  */
-export function ChatTab({ chat }: { chat: Chat }) {
-  const [hasKey, setHasKey] = useState(keyStore.has);
+function useAiStatus(ask: AskForToken, active: boolean) {
+  const [status, setStatus] = useState<AiStatus>('checking');
+  const [attempt, setAttempt] = useState(0);
+  const checked = useRef(-1);
+  useEffect(() => {
+    if (!active || checked.current === attempt) return;
+    checked.current = attempt;
+    let live = true;
+    setStatus('checking');
+    withOperatorToken(getAiStatus, ask).then(
+      ({ configured }) => live && setStatus(configured ? 'ready' : 'not_configured'),
+      (e: unknown) => {
+        if (!live) return;
+        // Category only.
+        console.warn('[streusel] AI status check failed', { kind: classify(e) });
+        setStatus('unavailable');
+      },
+    );
+    return () => {
+      live = false;
+      // An unfinished check runs again next time.
+      if (checked.current === attempt) checked.current = -1;
+    };
+  }, [ask, active, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { status, retry };
+}
+
+const INTRO =
+  'Chat with an AI agent that edits this file: ask for a new track, a change, or an explanation.';
+
+/**
+ * The Chat tab (#46): a conversation with an AI agent that edits the current file. Uses the Anthropic
+ * key configured on the local Streusel server (#57); the conversation is kept only while the app is open.
+ */
+export function ChatTab({
+  chat,
+  ask,
+  active,
+}: {
+  chat: Chat;
+  ask: AskForToken;
+  /** Create is the page showing. */
+  active: boolean;
+}) {
+  const { status, retry } = useAiStatus(ask, active);
   const [draft, setDraft] = useState('');
   const { messages, busy, error, trimmed } = chat;
+  const ready = status === 'ready';
 
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!draft.trim() || busy || !hasKey) return;
+    if (!draft.trim() || busy || !ready) return;
     void chat.send(draft);
     setDraft('');
   };
@@ -66,14 +84,34 @@ export function ChatTab({ chat }: { chat: Chat }) {
     }
   };
 
-  if (!hasKey) {
+  if (status === 'checking') {
     return (
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Chat with an AI agent that edits this file: ask for a new track, a change, or an
-          explanation. Add your own Anthropic API key to start.
-        </p>
-        <KeyForm onSaved={() => setHasKey(true)} />
+      <p className="text-sm text-muted-foreground" role="status">
+        Checking whether AI is set up…
+      </p>
+    );
+  }
+
+  if (status === 'not_configured') {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{INTRO}</p>
+        <Alert>
+          AI isn’t set up on this Streusel server. To use Chat, set <code>ANTHROPIC_API_KEY</code>{' '}
+          in the server’s environment, then restart Streusel. The key stays on the server.
+        </Alert>
+      </div>
+    );
+  }
+
+  if (status === 'unavailable') {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{INTRO}</p>
+        <Alert>Couldn’t check whether AI is set up on the Streusel server.</Alert>
+        <Button size="sm" variant="outline" onClick={retry}>
+          Try again
+        </Button>
       </div>
     );
   }
@@ -81,28 +119,18 @@ export function ChatTab({ chat }: { chat: Chat }) {
   return (
     <div className="flex min-h-full flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Your key is saved in this browser and sent only to Anthropic.</span>
-        <div className="flex gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={chat.clear}
-            disabled={messages.length === 0 && !error}
-          >
-            Clear chat
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              chat.clear();
-              keyStore.clear();
-              setHasKey(false);
-            }}
-          >
-            Clear key
-          </Button>
-        </div>
+        <span>
+          Messages and this file go through your Streusel server to Anthropic. Streusel saves none
+          of it.
+        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={chat.clear}
+          disabled={messages.length === 0 && !error}
+        >
+          Clear chat
+        </Button>
       </div>
 
       {trimmed && (
