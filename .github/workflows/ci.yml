@@ -231,7 +231,7 @@ jobs:
         if: env.ANTHROPIC_API_KEY != ''
         run: pnpm --filter @streusel/prompts eval
 
-  # The packaged stack, as self-hosters and the hosted instance run it: build, start, convert a
+  # The packaged stack, as operators run it on localhost: build, start, convert a
   # synthesized fixture end to end, and check the uploads volume boundary.
   compose-e2e:
     needs: changes

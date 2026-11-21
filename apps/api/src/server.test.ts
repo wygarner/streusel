@@ -217,37 +217,17 @@ describe('GET /jobs/:id', () => {
   });
 });
 
-describe('operator gate', () => {
-  const OPERATOR_TOKEN = 'a-long-operator-token-123';
-
-  it('requires the token on every route except /health', async () => {
-    const { app } = await setup({ OPERATOR_TOKEN });
-    expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
-    const denied = await app.inject({
-      method: 'POST',
-      url: '/jobs',
-      ...multipart('a.wav', wavBytes()),
-    });
-    expect(denied.statusCode).toBe(401);
-    expect(denied.json()).toEqual({ error: 'unauthorized' });
-    const wrong = await app.inject({
-      method: 'GET',
-      url: '/jobs/x',
-      headers: { 'x-operator-token': 'a-long-operator-token-999' },
-    });
-    expect(wrong.statusCode).toBe(401);
+describe('no authentication (#57)', () => {
+  it('serves every route without a token, and ignores a leftover OPERATOR_TOKEN or header', async () => {
+    const { app } = await setup({ OPERATOR_TOKEN: 'a-long-operator-token-123' });
     const { payload, headers } = multipart('a.wav', wavBytes());
-    const allowed = await app.inject({
-      method: 'POST',
-      url: '/jobs',
-      payload,
-      headers: { ...headers, 'x-operator-token': OPERATOR_TOKEN },
+    const created = await app.inject({ method: 'POST', url: '/jobs', payload, headers });
+    expect(created.statusCode).toBe(201);
+    const withHeader = await app.inject({
+      method: 'GET',
+      url: '/jobs/not-a-uuid',
+      headers: { 'x-operator-token': 'anything' },
     });
-    expect(allowed.statusCode).toBe(201);
-  });
-
-  it('is off when no token is configured', async () => {
-    const { app } = await setup();
-    expect((await app.inject({ method: 'GET', url: '/jobs/not-a-uuid' })).statusCode).toBe(404);
+    expect(withHeader.statusCode).toBe(404);
   });
 });

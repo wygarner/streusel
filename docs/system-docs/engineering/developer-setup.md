@@ -16,7 +16,7 @@ The ML side of the worker (Demucs, Basic Pitch) runs only on Linux, inside the w
 ## Run the whole stack (what self-hosters run)
 
 ```sh
-cp .env.example .env              # set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`)
+cp .env.example .env              # set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`); ANTHROPIC_API_KEY for AI
 pnpm stack:up                     # build and start everything; the first worker build takes a while (~3 GB)
 open http://127.0.0.1:8080
 pnpm smoke                        # converts a synthesized fixture end to end
@@ -25,6 +25,8 @@ pnpm stack:down
 ```
 
 `RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. `docker compose down -v` also deletes the database and uploads volumes, but not the bind-mounted `tracks/` folder.
+
+Streusel is localhost-only and has no authentication (#57): never publish another port or put a tunnel or proxy in front of it.
 
 Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, `migrate`, and the one-shot `tracks-init`. Only `api` and `worker` mount the `uploads` volume. Only `api` mounts `tracks/`; `tracks-init` creates `library/`, `imports/` and `patterns/` with ownership for uid 10001. Files use mode `0644` and folders `0755`, so the host user can read them in Finder or an editor.
 
@@ -46,7 +48,8 @@ pnpm install
 pnpm dev:db                                        # Postgres on 127.0.0.1:54320
 pnpm build                                         # shared packages first
 pnpm migrate
-pnpm --filter @streusel/api start                  # runs dist/: rebuild after changes
+export ANTHROPIC_API_KEY=…                          # optional, for AI; the API reads only its environment
+pnpm --filter @streusel/api start                  # runs dist/ on 127.0.0.1:3000: rebuild after changes
 pnpm --filter @streusel/web dev                    # Vite on :5173; proxies /api to :3000
 ```
 
@@ -71,9 +74,9 @@ pnpm lint && pnpm typecheck
 
 `pnpm schema` regenerates the worker's result schema from the shared types (CI fails on drift). First Playwright run: `pnpm --filter @streusel/web exec playwright install chromium`.
 
-## Releasing and the hosted instance
+## Releasing
 
-`pnpm release:tag`, `pnpm hosted:*`: see [release-strategy.md](../operations/release-strategy.md).
+`pnpm release:tag` and release verification (`EXPECT_RELEASE=<sha> pnpm smoke`): see [release-strategy.md](../operations/release-strategy.md).
 
 ## Patched dependencies
 

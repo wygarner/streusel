@@ -4,12 +4,14 @@ Turn audio into [Strudel](https://strudel.cc) patterns, and write new ones with 
 
 
 - **Audio → Strudel.** Upload a track you have the rights to. Streusel splits it into stems, transcribes each one, and gives you Strudel code. Your audio is deleted as soon as the job finishes.
-- **AI-assisted track creation.** Describe a track and get a pattern back, using your own model API key. The key never leaves your browser.
+- **AI-assisted track creation.** Chat with an AI that edits your track. Set your Anthropic API key as `ANTHROPIC_API_KEY` in `.env`; your local Streusel server holds it and calls Anthropic, and the browser never sees it.
+
+Streusel runs on your own machine only (`127.0.0.1`). It has no accounts or login, so don't expose it to a network.
 
 ## Run it
 
 ```sh
-cp .env.example .env            # set POSTGRES_PASSWORD
+cp .env.example .env            # set POSTGRES_PASSWORD (and ANTHROPIC_API_KEY for AI)
 pnpm stack:up                   # web, API, worker, Postgres (or: docker compose up --build)
 open http://127.0.0.1:8080
 ```

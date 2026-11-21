@@ -13,7 +13,7 @@ export const FAILURE_MESSAGES: Record<FailureCode, string> = {
   timeout: 'Conversion took too long and was stopped.',
   bad_request: 'The upload didn’t arrive correctly. Try again.',
   not_found: 'That conversion no longer exists.',
-  unauthorized: 'This server needs an operator token.',
+  unauthorized: 'The server refused this request.',
   rate_limited: 'Too many uploads for now. Wait a while and try again.',
   invalid_name: 'That track name isn’t valid.',
   name_taken: 'A track already uses that name.',

@@ -198,7 +198,7 @@ pnpm stack:down
 pnpm test:e2e
 ```
 
-Inspect `docker compose config` and `docker compose ps` to confirm only the web port is host-published and it binds `127.0.0.1`. Inspect the built web assets for `api.anthropic.com`, `streusel.anthropicKey`, `x-operator-token` and the sentinel key; none may appear.
+Inspect `docker compose config` and `docker compose ps` to confirm only the web port is host-published and it binds `127.0.0.1`. Inspect the built web assets for `api.anthropic.com`, `streusel.anthropicKey`, `x-operator-token` and the sentinel key; none may appear, with one exception decided in the PR 2 review: the retired storage names `streusel.anthropicKey` and `streusel.operatorToken` may appear only in `RETIRED_KEYS` (`lib/storage.ts`), which deletes them at startup so an old secret doesn't linger in the browser.
 
 **Python:** no Python or worker contract is touched, so no `uv` command is required for focused development. CI's full/release runs must still pass the existing worker tests because Compose and release documentation change.
 
@@ -238,8 +238,8 @@ Alerting remains **none**, consistent with the localhost-only single-operator pr
 | Product docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs and product brief | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | merged by human 2026-11-20 (`4cd3d82`) |
 | Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | merged by human 2026-11-21 (`54513de`); plan approved 2026-11-20. Its body's phrase "does not close #57" auto-closed #57; reopened 2026-11-21 |
 | 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | PR [#60](https://github.com/wygarner/streusel/pull/60), `Refs #57` | merged by human 2026-11-21 (`b9b6f88`) |
-| 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; PR 1 merged | not started; next |
-| 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; needs PR 2 merged | expected final implementation PR |
+| 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | PR [#62](https://github.com/wygarner/streusel/pull/62), `Refs #57` | merged by human 2026-11-21 (`496f42d`) |
+| 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; PR 2 merged | in review |
 
 No branch is based on another task branch. Each implementation branch starts from updated `develop` after its prerequisite merges. The implementation agent owns product-code changes and implementation PRs; engineering reviews them against this brief. Do not merge the planning PR or any implementation PR without explicit human approval, and never merge red CI.
 

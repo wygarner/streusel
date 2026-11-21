@@ -2,7 +2,6 @@ import { generatePattern } from '@streusel/pattern-gen';
 import type { JobStatusResponse, TrackSummary } from '@streusel/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, createJob, getJob } from '../../api/client';
-import { withOperatorToken, type AskForToken } from '../../api/operator-token';
 import { createImportTrack } from '../../api/tracks';
 import { importName } from '../tracks/names';
 import type { FailureCode, Stage } from './messages';
@@ -57,12 +56,11 @@ interface PendingSave {
 }
 
 export function useConversion(opts: {
-  ask: AskForToken;
   /** Called after a conversion is saved to Imports (null: it already was), so lists can refresh. */
   onSaved?: (track: TrackSummary | null) => void;
   timings?: ConversionTimings;
 }) {
-  const { ask, onSaved, timings = DEFAULT_TIMINGS } = opts;
+  const { onSaved, timings = DEFAULT_TIMINGS } = opts;
   const [state, setState] = useState<ConversionState>({ phase: 'idle' });
   const runId = useRef(0);
   const pending = useRef<PendingSave | null>(null);
@@ -83,11 +81,11 @@ export function useConversion(opts: {
       setState({ phase: 'running', stage: 'saving', reconnecting: false });
       for (let attempt = 0; ; attempt++) {
         try {
-          const track = await withOperatorToken(
-            () =>
-              createImportTrack({ jobId: toSave.jobId, name: toSave.name, code: toSave.source }),
-            ask,
-          );
+          const track = await createImportTrack({
+            jobId: toSave.jobId,
+            name: toSave.name,
+            code: toSave.source,
+          });
           if (!alive()) return;
           pending.current = null;
           setState({ phase: 'saved', track });
@@ -112,7 +110,7 @@ export function useConversion(opts: {
         }
       }
     },
-    [ask, timings],
+    [timings],
   );
 
   const start = useCallback(
@@ -128,7 +126,7 @@ export function useConversion(opts: {
 
       let jobId: string;
       try {
-        jobId = await withOperatorToken(() => createJob(file), ask);
+        jobId = await createJob(file);
       } catch (e) {
         return fail(e instanceof ApiError ? e.code : 'network');
       }
@@ -138,7 +136,7 @@ export function useConversion(opts: {
         if (!alive()) return;
         let job: JobStatusResponse;
         try {
-          job = await withOperatorToken(() => getJob(jobId), ask);
+          job = await getJob(jobId);
           failures = 0;
         } catch (e) {
           if (
@@ -176,7 +174,7 @@ export function useConversion(opts: {
         await sleep(timings.pollMs);
       }
     },
-    [ask, save, timings],
+    [save, timings],
   );
 
   /** Tries the failed auto-save again with the same job, name and code. */

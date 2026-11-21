@@ -7,7 +7,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { getAiStatus } from '../../../api/ai';
-import { withOperatorToken, type AskForToken } from '../../../api/operator-token';
 import { Alert } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
@@ -21,7 +20,7 @@ type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
  * once Create is showing, not while another page is (Sounds makes no API calls), and again when the
  * user asks (after setting the key and restarting, or after a failed check).
  */
-function useAiStatus(ask: AskForToken, active: boolean) {
+function useAiStatus(active: boolean) {
   const [status, setStatus] = useState<AiStatus>('checking');
   const [attempt, setAttempt] = useState(0);
   const checked = useRef(-1);
@@ -30,7 +29,7 @@ function useAiStatus(ask: AskForToken, active: boolean) {
     checked.current = attempt;
     let live = true;
     setStatus('checking');
-    withOperatorToken(getAiStatus, ask).then(
+    getAiStatus().then(
       ({ configured }) => live && setStatus(configured ? 'ready' : 'not_configured'),
       (e: unknown) => {
         if (!live) return;
@@ -44,7 +43,7 @@ function useAiStatus(ask: AskForToken, active: boolean) {
       // An unfinished check runs again next time.
       if (checked.current === attempt) checked.current = -1;
     };
-  }, [ask, active, attempt]);
+  }, [active, attempt]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { status, retry };
 }
@@ -58,15 +57,13 @@ const INTRO =
  */
 export function ChatTab({
   chat,
-  ask,
   active,
 }: {
   chat: Chat;
-  ask: AskForToken;
   /** Create is the page showing. */
   active: boolean;
 }) {
-  const { status, retry } = useAiStatus(ask, active);
+  const { status, retry } = useAiStatus(active);
   const [draft, setDraft] = useState('');
   const { messages, busy, error, trimmed } = chat;
   const ready = status === 'ready';

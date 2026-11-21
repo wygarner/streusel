@@ -3,7 +3,9 @@
 #   cp .env.example .env          # set POSTGRES_PASSWORD
 #   docker compose up --build     # then open http://127.0.0.1:8080
 #
-# The hosted instance runs the same file with released images: deploy/hosted/deploy.sh <version>.
+# Localhost only (#57): the web entry point is the one published port, on 127.0.0.1. There is no
+# authentication, so never publish another port or put a tunnel or public proxy in front of it.
+# A released version: STREUSEL_TAG=<version> docker compose up -d (release-strategy.md).
 # Uploads live on the `uploads` volume, mounted by the API and worker only (architecture.md § No audio
 # retention). Nothing else can see it.
 name: streusel
@@ -71,8 +73,10 @@ services:
       MAX_AUDIO_SECONDS: ${MAX_AUDIO_SECONDS:-600}
       ACCEPTED_FORMATS: ${ACCEPTED_FORMATS:-wav,mp3,flac,ogg}
       RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-10}
-      # Passed through only when set (an empty value would fail validation).
-      OPERATOR_TOKEN:
+      # Inside Compose's private network only: the API has no published port. Natively it binds 127.0.0.1.
+      HOST: 0.0.0.0
+      # Create AI (#57). Secret, API only (never the worker or web). Empty means AI isn't configured.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - uploads:/data
       - ${TRACKS_HOST_DIR:-./tracks}:/tracks
@@ -109,8 +113,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         RELEASE: ${RELEASE:-dev}
-    # Loopback only: the LAN never gets an unauthenticated port. The hosted instance's ngrok agent
-    # connects here.
+    # Loopback only, and the only published port: nothing on the LAN can reach Streusel (#57).
     ports:
       - '127.0.0.1:${STREUSEL_PORT:-8080}:80'
     depends_on:

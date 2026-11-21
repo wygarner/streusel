@@ -9,7 +9,4 @@ tracks/**
 .git
 **/.env
 **/.env.*
-deploy/hosted/ngrok-policy.yml
-deploy/hosted/.env
-deploy/hosted/.deployed*
 .claude

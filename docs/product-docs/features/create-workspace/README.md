@@ -1,6 +1,6 @@
 # Create workspace: full-screen editor with a side panel
 
-> **AI-key direction:** [Issue #57](https://github.com/wygarner/streusel/issues/57) supersedes Create's browser-held key and direct provider path with one operator-managed server key for strictly localhost operation. Existing layout and editing behavior remain; see [Server-managed Create AI](../server-managed-create-ai/README.md).
+> **Superseded in part (implemented, [#57](https://github.com/wygarner/streusel/issues/57)):** Chat no longer uses a browser-held key or calls Anthropic from the browser: each turn goes through the local Streusel API, which holds the operator's key ([Server-managed Create AI](../server-managed-create-ai/README.md)). Streusel is localhost-only with no authentication, so statements below about the hosted instance, the operator token or a key in the browser are historical. Layout and editing behavior are unchanged.
 
 **Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
 **Status:** Implemented: patterns API ([#48](https://github.com/wygarner/streusel/pull/48)), chat prompt ([#49](https://github.com/wygarner/streusel/pull/49)), workspace layout and browse tabs ([#51](https://github.com/wygarner/streusel/pull/51)), the chat ([#52](https://github.com/wygarner/streusel/pull/52)), and the Sounds tab (committed to `develop`). The live prompt eval has not run yet: the repo has no `ANTHROPIC_API_KEY` secret. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  

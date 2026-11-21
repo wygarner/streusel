@@ -1,6 +1,6 @@
 # Server-managed Create AI for localhost Streusel
 
-> **Status:** Approved product direction; not yet implemented ([#57](https://github.com/wygarner/streusel/issues/57)).
+> **Status:** Implemented ([#57](https://github.com/wygarner/streusel/issues/57): PRs #60, #62 and the localhost-only PR).
 > **Supersedes:** the browser-held, bring-your-own-key behavior in [AI-assisted track creation](../ai-assisted-track-creation/README.md), [Create workspace](../create-workspace/README.md), and [Create Agent](../create-agent/README.md).
 
 ## User problem and intended outcome

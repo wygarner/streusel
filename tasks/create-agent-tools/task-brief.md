@@ -83,7 +83,7 @@ status: approved
 
 - **API:** no route, schema or error-code changes. `packages/shared` is untouched, so `pnpm schema` shows no drift. The agent uses only `GET /tracks/:section` and `GET /tracks/:section/:name`.
 - **Player protocol and CSP:** unchanged. AI output is never sent to the player automatically. The Create player's catalogue is still ignored.
-- **Key boundary:** the key is read only via `features/ai/generate.ts`, which goes through `keyStore` (eslint `NO_KEY_STORE`). The loop in `@streusel/prompts` never sees the key: the web app injects a `stream` closure.
+- **Key boundary (updated for #57):** the browser has no key. The loop in `@streusel/prompts` stays network-free: the web app injects `aiStream` from `features/ai/generate.ts`, which calls the local `/api/ai/messages`. eslint forbids `@anthropic-ai/sdk` anywhere in `apps/web/src`.
 - **Chat semantics (C11, C14–C16):** `<file>` whole-file replies, one undo step, read-only while streaming, Revert, Stop restores, the conversation is in memory only and cleared by New, Open, Clear chat and reload.
 - **Browser storage:** no new keys. Docs, song and catalogue caches are in memory only.
 - **Audio:** untouched. No tool reads audio, and Imports are read as code.
@@ -178,7 +178,7 @@ status: approved
     - `features/ai/ai.test.tsx` and new `features/ai/agent/executors.test.ts`:
       - **AC 8:** with `fetch` mocked, a scripted multi-lookup turn makes only `GET /api/tracks/<section>` and `GET /api/tracks/<section>/<listed name>` requests. No request body or query string contains the message, the reply or the agent's `query`.
       - **AC 9:** console spies show only `{ tool, kind }`; nothing is written to `localStorage`/`sessionStorage`; no `postMessage` to the player during a turn.
-      - **AC 10:** every `fetch` URL during a turn is `/api/…`, `https://api.anthropic.com/…` or starts with the songs URL prefix.
+      - **AC 10 (updated for #57):** every `fetch` URL during a turn is `/api/…` (including `/api/ai/messages`) or starts with the songs URL prefix. None is `api.anthropic.com`.
       - **AC 2:** no executor calls a create, overwrite, rename, delete or open function (spies on `api/tracks.ts` and the editor handle).
       - **AC 6/18:** Stop during a `read_saved` leaves the file unchanged; a rejected song fetch shows a failed line and the turn completes.
       - The catalogue comes from the preview-only frame, and a forged message from the Create frame is ignored.

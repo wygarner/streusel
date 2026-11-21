@@ -1,6 +1,5 @@
 import { useState, type RefObject } from 'react';
 import { ApiError } from '../../../api/client';
-import { withOperatorToken, type AskForToken } from '../../../api/operator-token';
 import { getTrack } from '../../../api/tracks';
 import { Button } from '../../../components/ui/button';
 import { followLink, ROUTE_PATHS } from '../../../lib/router';
@@ -17,18 +16,16 @@ import { BrowseList } from './BrowseList';
 export function SavedTracksTab({
   section,
   tracks,
-  ask,
   editor,
   visible,
 }: {
   section: 'library' | 'imports';
   tracks: Tracks;
-  ask: AskForToken;
   editor: RefObject<EditorHandle | null>;
   /** Only a visible tab loads its list (C17). */
   visible: boolean;
 }) {
-  const list = useTrackList(section, tracks.savedVersion, ask, visible);
+  const list = useTrackList(section, tracks.savedVersion, visible);
   const [error, setError] = useState<string | null>(null);
   const { current } = tracks;
   const isOpen = (name: string) =>
@@ -39,7 +36,7 @@ export function SavedTracksTab({
   const insert = async (name: string) => {
     setError(null);
     try {
-      const track = await withOperatorToken(() => getTrack(section, name), ask);
+      const track = await getTrack(section, name);
       editor.current?.insert(track.code);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'network';

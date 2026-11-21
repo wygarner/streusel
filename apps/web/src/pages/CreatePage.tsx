@@ -1,6 +1,5 @@
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AskForToken } from '../api/operator-token';
 import { Button } from '../components/ui/button';
 import {
   ResizableGroup,
@@ -33,15 +32,7 @@ function trackLabel(current: Tracks['current']): string {
  * this page mounted (hidden when inactive) and owns its state, so the editor, the current track, an AI
  * stream and the panel survive navigation.
  */
-export function CreatePage({
-  active,
-  tracks,
-  ask,
-}: {
-  active: boolean;
-  tracks: Tracks;
-  ask: AskForToken;
-}) {
+export function CreatePage({ active, tracks }: { active: boolean; tracks: Tracks }) {
   const { code, setCode, current, dirty, status } = tracks;
   const editor = useRef<EditorHandle>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -69,14 +60,14 @@ export function CreatePage({
   const codeRef = useRef(code);
   codeRef.current = code;
   const getCode = useCallback(() => codeRef.current, []);
-  const conversation = useChat({ editor, getCode, ask });
+  const conversation = useChat({ editor, getCode });
   const clearChat = conversation.clear;
   const firstLoad = useRef(tracks.loadId);
   useEffect(() => {
     if (tracks.loadId !== firstLoad.current) clearChat();
   }, [tracks.loadId, clearChat]);
 
-  const chat = <ChatTab chat={conversation} ask={ask} active={active} />;
+  const chat = <ChatTab chat={conversation} active={active} />;
 
   // One sound at a time between Create's player and the Sounds tab's preview player.
   const stopCreateRef = useRef<(() => void) | null>(null);
@@ -85,7 +76,6 @@ export function CreatePage({
   const sidePanel = (
     <SidePanel
       tracks={tracks}
-      ask={ask}
       editor={editor}
       visible={active && panelShown}
       hasSelection={hasSelection}
