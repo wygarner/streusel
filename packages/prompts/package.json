@@ -10,7 +10,9 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "prompts:compile": "node scripts/compile-prompts.mjs",
+    "prompts:check": "node scripts/compile-prompts.mjs --check",
+    "build": "node scripts/compile-prompts.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "node dist/eval/run.js"
