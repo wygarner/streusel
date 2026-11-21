@@ -68,7 +68,7 @@ The player's function scope is `@strudel/core`, `@strudel/mini`, `@strudel/tonal
 
 At startup the player registers built-in synths and ZZFX, then General MIDI soundfonts. It fetches all sample maps in parallel and registers them in a fixed order: Dirt-Samples, tidal-drum-machines, piano, VCSL, mridangam, uzu-drumkit, and uzu-wavetables. Drum-machine aliases follow, then the eight bare drum names pattern-gen emits (`bd sd hh oh cp lt cr rd`) are registered from Roland TR-909 last. Thus existing generated drums keep their sound. When names collide, the last registrar owns the catalog name. A source failure marks only that group unavailable and logs only its safe group id.
 
-Every map and its `_base` is pinned to a 40-character commit under `raw.githubusercontent.com`; no branch URL is used. Full repository, revision, license, and attribution details are in the [third-party sounds notice](../../third-party-sounds.md). No sample or soundfont audio is rehosted.
+Every map and its `_base` is pinned to a 40-character commit under `raw.githubusercontent.com`; no branch URL is used. Full repository, revision, license, and attribution details are in the [third-party content notice](../../third-party-content.md). No sample or soundfont audio is rehosted.
 
 General MIDI comes from `@strudel/soundfonts` 1.3.0. Its `.js` font text is fetched from the pinned `felixroos/webaudiofontdata` revision and evaluated inside the player. It therefore has the same rights and containment as user pattern code; the pin limits execution to one reviewed revision.
 

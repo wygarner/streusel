@@ -20,7 +20,7 @@ status: proposed
   - [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md): § Browser storage, § CI secrets;
   - [stack.md](../../docs/system-docs/engineering/stack.md): § AI provider access;
   - [packages/prompts/README.md](../../packages/prompts/README.md);
-  - [third-party-sounds.md](../../docs/third-party-sounds.md);
+  - [third-party-content.md](../../docs/third-party-content.md);
   - [job-queue.md](../../docs/system-docs/engineering/job-queue.md) (not touched).
 
 ## Summary
