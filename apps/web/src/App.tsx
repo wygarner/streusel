@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTracks } from './features/tracks/useTracks';
 import { removeRetired } from './lib/storage';
 import { cn } from './lib/utils';
-import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
 import { PAGE_LABELS } from './features/nav/items';
 import { MobileNav } from './features/nav/MobileNav';
@@ -34,9 +33,8 @@ export interface AppProps {
  * conversion is still saved to Imports when it finishes while the user is elsewhere.
  */
 export function App({ sourceUrl, timings }: AppProps) {
-  const { ask, dialog } = useOperatorTokenPrompt();
-  const tracks = useTracks({ ask, starterCode: STARTER_CODE });
-  const conversion = useConversion({ ask, onSaved: tracks.importSaved, timings });
+  const tracks = useTracks({ starterCode: STARTER_CODE });
+  const conversion = useConversion({ onSaved: tracks.importSaved, timings });
   const { route, known } = useRoute();
   // A browser-held AI key from before #57 is no longer used: don't leave it behind.
   useEffect(removeRetired, []);
@@ -80,14 +78,13 @@ export function App({ sourceUrl, timings }: AppProps) {
             workspace ? 'flex min-h-0 flex-col' : 'mx-auto max-w-4xl space-y-6 px-4 py-8',
           )}
         >
-          <CreatePage active={workspace} tracks={tracks} ask={ask} />
-          {route === 'library' && <LibraryPage tracks={tracks} ask={ask} />}
-          {route === 'imports' && <ImportsPage tracks={tracks} ask={ask} conversion={conversion} />}
+          <CreatePage active={workspace} tracks={tracks} />
+          {route === 'library' && <LibraryPage tracks={tracks} />}
+          {route === 'imports' && <ImportsPage tracks={tracks} conversion={conversion} />}
           {soundsVisited && <SoundsPage active={route === 'sounds'} />}
         </main>
       </div>
       {tracks.dialogs}
-      {dialog}
     </div>
   );
 }

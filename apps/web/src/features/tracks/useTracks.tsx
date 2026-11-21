@@ -1,7 +1,6 @@
 import type { TrackSection, TrackSummary } from '@streusel/shared';
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, type ClientErrorCode } from '../../api/client';
-import { withOperatorToken, type AskForToken } from '../../api/operator-token';
 import {
   createLibraryTrack,
   createPattern,
@@ -49,7 +48,7 @@ export function suggestPatternName(selection: string): string {
  * The editor's code and current track, and every track action (saved-tracks task brief, subtasks
  * 9–10). Track names and code are never logged: failures log the action and API error code only.
  */
-export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode: string }) {
+export function useTracks({ starterCode }: { starterCode: string }) {
   const [code, setCode] = useState(starterCode);
   const [current, setCurrent] = useState<CurrentTrack>({ kind: 'new' });
   const [status, setStatus] = useState<TrackStatus | null>(null);
@@ -109,7 +108,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         onSubmit: async (name) => {
           const saving = codeRef.current;
           try {
-            const track = await withOperatorToken(() => createLibraryTrack(name, saving), ask);
+            const track = await createLibraryTrack(name, saving);
             setCurrent({ kind: 'library', name: track.name, savedCode: saving });
             setStatus({ text: `Saved to Library as “${track.name}”.`, error: false });
             bump();
@@ -120,7 +119,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         },
       });
     },
-    [ask, bump, fail],
+    [bump, fail],
   );
 
   /** Save: overwrite the current Library track, or ask for a name and create one. Never plays. */
@@ -133,7 +132,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
     }
     const saving = codeRef.current;
     try {
-      await withOperatorToken(() => overwriteLibraryTrack(current.name, saving), ask);
+      await overwriteLibraryTrack(current.name, saving);
       setCurrent({ ...current, savedCode: saving });
       setStatus({ text: 'Saved.', error: false });
       bump();
@@ -143,7 +142,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
       if (code === 'not_found') setCurrent({ kind: 'new' });
       setStatus({ text: trackErrorMessage(code), error: true });
     }
-  }, [ask, bump, createInLibrary, current, fail]);
+  }, [bump, createInLibrary, current, fail]);
 
   const newTrack = useCallback(async () => {
     if (!(await confirmDiscard())) return;
@@ -158,7 +157,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
     async (section: TrackSection, name: string): Promise<ClientErrorCode | null> => {
       if (!(await confirmDiscard())) return null;
       try {
-        const track = await withOperatorToken(() => getTrack(section, name), ask);
+        const track = await getTrack(section, name);
         setCode(track.code);
         setCurrent(
           section === 'imports'
@@ -173,7 +172,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         return fail('open', e);
       }
     },
-    [ask, confirmDiscard, fail, loaded],
+    [confirmDiscard, fail, loaded],
   );
 
   /** Opens code that isn't saved anywhere (a conversion whose save failed) as a new track. */
@@ -200,7 +199,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         initialName: suggestPatternName(selection),
         onSubmit: async (name) => {
           try {
-            const pattern = await withOperatorToken(() => createPattern(name, selection), ask);
+            const pattern = await createPattern(name, selection);
             setStatus({ text: `Saved pattern “${pattern.name}”.`, error: false });
             bump();
             return null;
@@ -210,7 +209,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         },
       });
     },
-    [ask, bump, fail],
+    [bump, fail],
   );
 
   const rename = useCallback(
@@ -225,7 +224,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         initialName: name,
         onSubmit: async (newName) => {
           try {
-            const track = await withOperatorToken(() => renameTrack(section, name, newName), ask);
+            const track = await renameTrack(section, name, newName);
             setCurrent((c) =>
               section === 'library' && c.kind === 'library' && c.name === name
                 ? { ...c, name: track.name }
@@ -244,7 +243,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         },
       });
     },
-    [ask, bump, fail],
+    [bump, fail],
   );
 
   const remove = useCallback(
@@ -258,7 +257,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
       });
       if (!ok) return null;
       try {
-        await withOperatorToken(() => deleteTrack(section, name), ask);
+        await deleteTrack(section, name);
         // The editor keeps its code, but it's no longer saved anywhere.
         setCurrent((c) =>
           section === 'library' && c.kind === 'library' && c.name === name ? { kind: 'new' } : c,
@@ -269,7 +268,7 @@ export function useTracks({ ask, starterCode }: { ask: AskForToken; starterCode:
         return fail('delete', e);
       }
     },
-    [ask, bump, confirm, fail],
+    [bump, confirm, fail],
   );
 
   /** Called by the conversion when it saves an import. */

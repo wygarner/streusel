@@ -1,6 +1,5 @@
 import { useState, type RefObject } from 'react';
 import { ApiError } from '../../../api/client';
-import { withOperatorToken, type AskForToken } from '../../../api/operator-token';
 import { getTrack } from '../../../api/tracks';
 import { Button } from '../../../components/ui/button';
 import type { EditorHandle } from '../../editor/CodeEditor';
@@ -15,18 +14,16 @@ import { BrowseList } from './BrowseList';
  */
 export function PatternsTab({
   tracks,
-  ask,
   editor,
   visible,
   hasSelection,
 }: {
   tracks: Tracks;
-  ask: AskForToken;
   editor: RefObject<EditorHandle | null>;
   visible: boolean;
   hasSelection: boolean;
 }) {
-  const list = usePatternList(tracks.savedVersion, ask, visible);
+  const list = usePatternList(tracks.savedVersion, visible);
   const [error, setError] = useState<string | null>(null);
 
   const report = (action: string, e: unknown) => {
@@ -38,7 +35,7 @@ export function PatternsTab({
   const insert = async (name: string) => {
     setError(null);
     try {
-      const pattern = await withOperatorToken(() => getTrack('patterns', name), ask);
+      const pattern = await getTrack('patterns', name);
       editor.current?.insert(pattern.code);
     } catch (e) {
       report('insert', e);

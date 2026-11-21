@@ -1,6 +1,7 @@
 import { parseOperatorSettings, type OperatorSettings } from '@streusel/shared';
 
 export interface ApiConfig {
+  /** Bind address. Loopback by default (#57); Compose sets `0.0.0.0` inside its private network only. */
   host: string;
   port: number;
   logLevel: string;
@@ -23,7 +24,7 @@ export interface ApiConfig {
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ApiConfig {
   return {
-    host: env.HOST ?? '0.0.0.0',
+    host: env.HOST ?? '127.0.0.1',
     port: Number(env.PORT ?? 3000),
     logLevel: env.LOG_LEVEL ?? 'info',
     release: env.RELEASE ?? 'dev',

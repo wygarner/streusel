@@ -161,19 +161,9 @@ describe('track routes', () => {
     ]);
   });
 
-  it('requires the operator token on track routes', async () => {
-    const token = 'a-long-operator-token-123';
-    const { app } = await setup({ OPERATOR_TOKEN: token });
-    expect((await app.inject({ method: 'GET', url: '/tracks/library' })).statusCode).toBe(401);
-    expect(
-      (
-        await app.inject({
-          method: 'GET',
-          url: '/tracks/library',
-          headers: { 'x-operator-token': token },
-        })
-      ).statusCode,
-    ).toBe(200);
+  it('needs no token on track routes (#57)', async () => {
+    const { app } = await setup({ OPERATOR_TOKEN: 'a-long-operator-token-123' });
+    expect((await app.inject({ method: 'GET', url: '/tracks/library' })).statusCode).toBe(200);
   });
 
   it('never logs track names, code or paths and logs the route pattern', async () => {

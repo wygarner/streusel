@@ -11,8 +11,8 @@ const root = import.meta.dirname;
 //   1. the app (index.html + /assets), with its CSP as a meta tag;
 //   2. `--mode player`: player.html as one self-contained file. The player runs in an opaque-origin
 //      sandbox, which sends no cookies, so it must not need any request to our server after the page
-//      itself: behind a cookie-based edge login (ngrok OAuth on the hosted instance) such requests are
-//      answered by the login, not the app. See player-sandbox.md.
+//      itself: behind any cookie-based gate such requests would be answered by the gate, not the app.
+//      See player-sandbox.md.
 
 /** Adds the app's CSP as a meta tag. Dev skips it: HMR needs inline scripts. */
 function appCsp(): Plugin {

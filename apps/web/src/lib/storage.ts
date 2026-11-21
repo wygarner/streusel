@@ -2,7 +2,6 @@
 // configuration-and-secrets.md § Browser storage.
 
 export const STORAGE_KEYS = {
-  operatorToken: 'streusel.operatorToken',
   /** Side nav collapsed ('1') or expanded ('0'). A UI preference: not sensitive. */
   navCollapsed: 'streusel.navCollapsed',
   /** Create's side panel width, a percentage (20–50). A UI preference: not sensitive (#46). */
@@ -12,10 +11,11 @@ export const STORAGE_KEYS = {
 } as const;
 
 /**
- * Values earlier versions kept and this one must not: the browser-held Anthropic key (#8), replaced by
- * the server's key (#57). Removed at startup so an old key doesn't linger in this browser.
+ * Secrets earlier versions kept and this one must not (#57): the browser-held Anthropic key (#8), replaced
+ * by the server's key, and the operator token, removed with authentication. Removed at startup so an
+ * old secret doesn't linger in this browser.
  */
-export const RETIRED_KEYS = ['streusel.anthropicKey'] as const;
+export const RETIRED_KEYS = ['streusel.anthropicKey', 'streusel.operatorToken'] as const;
 
 export function removeRetired(): void {
   for (const key of RETIRED_KEYS) removeStored(key);

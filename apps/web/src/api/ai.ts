@@ -9,7 +9,7 @@ import {
   type AiStopReason,
   type AiUsage,
 } from '@streusel/shared';
-import { API_BASE, ApiError, apiHeaders, failure, request } from './client';
+import { API_BASE, ApiError, failure, request } from './client';
 
 /** Whether the local server has an Anthropic key. Never the key itself. */
 export function getAiStatus(): Promise<AiStatusResponse> {
@@ -30,8 +30,8 @@ export class AiAborted extends Error {
 
 /**
  * One provider turn. `onText` receives each text delta as it arrives. Resolves with the final message;
- * rejects with `AiAborted`, `OperatorTokenRequired` (the temporary operator gate, until #57 PR 3), or
- * `ApiError` with an `ai_*` code, `network` (the local server is unreachable) or `bad_response`.
+ * rejects with `AiAborted`, or `ApiError` with an `ai_*` code, `network` (the local server is unreachable)
+ * or `bad_response`.
  */
 export async function streamAiMessages(
   body: AiMessagesRequest,
@@ -42,7 +42,7 @@ export async function streamAiMessages(
   try {
     res = await fetch(`${API_BASE}/ai/messages`, {
       method: 'POST',
-      headers: apiHeaders({ 'content-type': 'application/json' }),
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       signal,
     });

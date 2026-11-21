@@ -163,41 +163,17 @@ describe('filename privacy', () => {
   });
 });
 
-describe('operator token', () => {
-  it('prompts once on 401, stores the token, and retries with it', async () => {
-    let attempt = 0;
-    const { requests } = fakeApi({
-      post: () => (++attempt === 1 ? json({ error: 'unauthorized' }, 401) : created()),
-      polls: [json(job({ status: 'succeeded', result: RESULT }))],
-    });
-    const user = await submit();
-    const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Token'), 'operator-token-1234567');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+describe('no authentication (#57)', () => {
+  it('sends no token or tunnel header, and removes a token left by an earlier version', async () => {
+    localStorage.setItem('streusel.operatorToken', 'operator-token-1234567');
+    const { requests } = fakeApi({ polls: [json(job({ status: 'succeeded', result: RESULT }))] });
+    await submit();
     await screen.findByText(/Saved to Imports as/);
-
-    const posts = requests.filter((r) => r.method === 'POST' && r.url === '/api/jobs');
-    expect(posts).toHaveLength(2);
-    expect(posts[0]!.headers.get('x-operator-token')).toBeNull();
-    expect(posts[1]!.headers.get('x-operator-token')).toBe('operator-token-1234567');
-    expect(localStorage.getItem('streusel.operatorToken')).toBe('operator-token-1234567');
-    expect(requests.at(-1)!.headers.get('x-operator-token')).toBe('operator-token-1234567');
-  });
-
-  it('says when a token is rejected, clears it, and ends with a plain message on cancel', async () => {
-    fakeApi({ post: json({ error: 'unauthorized' }, 401) });
-    const user = await submit();
-    let dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Token'), 'wrong-token-1234567890');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    dialog = await screen.findByRole('dialog');
-    await waitFor(() =>
-      expect(within(dialog).getByRole('alert')).toHaveTextContent('wasn’t accepted'),
-    );
     expect(localStorage.getItem('streusel.operatorToken')).toBeNull();
-
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(FAILURE_MESSAGES.unauthorized);
+    for (const r of requests) {
+      expect(r.headers.get('x-operator-token')).toBeNull();
+      expect(r.headers.get('ngrok-skip-browser-warning')).toBeNull();
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

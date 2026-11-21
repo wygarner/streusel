@@ -173,15 +173,14 @@ describe('parseOperatorSettings', () => {
     expect(s.MAX_UPLOAD_MB).toBe(50);
     expect(s.ACCEPTED_FORMATS).toEqual(['wav', 'mp3', 'flac', 'ogg']);
     expect(s.WORKER_DEVICE).toBe('auto');
-    expect(s.OPERATOR_TOKEN).toBeUndefined();
   });
 
   it('turns conversion off with the string "false"', () => {
     expect(parseOperatorSettings({ CONVERSION_ENABLED: 'false' }).CONVERSION_ENABLED).toBe(false);
   });
 
-  it('rejects a short operator token', () => {
-    expect(() => parseOperatorSettings({ OPERATOR_TOKEN: 'short' })).toThrow();
+  it('has no authentication setting (#57): a leftover OPERATOR_TOKEN is not a setting', () => {
+    expect(parseOperatorSettings({ OPERATOR_TOKEN: 'short' })).not.toHaveProperty('OPERATOR_TOKEN');
   });
 });
 

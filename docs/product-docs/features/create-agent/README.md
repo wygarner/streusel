@@ -4,7 +4,7 @@
 > **Brief:** [tasks/create-agent-tools/product-brief.md](../../../../tasks/create-agent-tools/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46, the Chat tab), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41), [Saved tracks](../saved-tracks/README.md) (#40)
 
-> **AI-key direction:** [Issue #57](https://github.com/wygarner/streusel/issues/57) supersedes browser-held BYOK and the browser-direct provider path. The tools and expertise in this document remain product requirements, but their provider turns will use the operator-managed local-server path defined in [Server-managed Create AI](../server-managed-create-ai/README.md).
+> **AI-key direction (implemented, [#57](https://github.com/wygarner/streusel/issues/57)):** there is no browser-held key and no browser-direct provider path. The tools and expertise in this document remain product requirements; their provider turns use the operator-managed local-server path defined in [Server-managed Create AI](../server-managed-create-ai/README.md). Statements below about a key in the browser or a hosted instance are historical.
 
 ## User problem and outcome
 

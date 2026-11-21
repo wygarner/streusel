@@ -1,8 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
-import type { ApiErrorResponse, HealthResponse } from '@streusel/shared';
+import type { HealthResponse } from '@streusel/shared';
 import type { AiProvider } from './ai/provider.js';
 import { aiRoutes } from './ai/routes.js';
 import type { ApiConfig } from './config.js';
@@ -28,13 +27,6 @@ export interface ServerDeps {
   logStream?: NodeJS.WritableStream;
 }
 
-function tokenMatches(given: unknown, expected: string): boolean {
-  if (typeof given !== 'string') return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function buildServer({ config, repo, storage, tracks, ai, logStream }: ServerDeps) {
   const app: FastifyInstance = Fastify({
     logger: {
@@ -44,7 +36,6 @@ export async function buildServer({ config, repo, storage, tracks, ai, logStream
       redact: [
         'req.headers.authorization',
         'req.headers.cookie',
-        'req.headers["x-operator-token"]',
         // Defense in depth (#57): clients never send provider keys, but never log one if they do.
         'req.headers["x-api-key"]',
         'req.headers["anthropic-api-key"]',
@@ -73,16 +64,8 @@ export async function buildServer({ config, repo, storage, tracks, ai, logStream
     reply.header('x-request-id', request.id);
   });
 
-  // Operator gate: optional shared token for deployments without an edge login (architecture.md § Auth).
-  const token = config.settings.OPERATOR_TOKEN;
-  if (token) {
-    app.addHook('onRequest', async (request, reply) => {
-      if (request.url.split('?')[0] === '/health') return;
-      if (!tokenMatches(request.headers['x-operator-token'], token)) {
-        return reply.code(401).send({ error: 'unauthorized' } satisfies ApiErrorResponse);
-      }
-    });
-  }
+  // No authentication (#57): Streusel is localhost-only. The boundary is the loopback bind (native) or
+  // the loopback-only published web port (Compose); see architecture.md § Auth.
 
   await app.register(rateLimit, {
     global: false,

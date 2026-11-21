@@ -143,22 +143,15 @@ describe('GET /ai/status', () => {
     expectNoSentinels(logs.lines.join(''));
   });
 
-  it('is behind the existing operator gate until the localhost PR removes it', async () => {
+  it('needs no token (#57): localhost is the boundary', async () => {
     const { app } = await setup(fakeProvider(() => success()).provider, {
       OPERATOR_TOKEN: 'a-long-operator-token-123',
     });
-    for (const [method, url] of [
-      ['GET', '/ai/status'],
-      ['POST', '/ai/messages'],
-    ] as const) {
-      const res = await app.inject({
-        method,
-        url,
-        ...(method === 'POST' ? { payload: body() } : {}),
-      });
-      expect(res.statusCode).toBe(401);
-      expect(res.json()).toEqual({ error: 'unauthorized' });
-    }
+    const status = await app.inject({ method: 'GET', url: '/ai/status' });
+    expect(status.statusCode).toBe(200);
+    expect(status.json()).toEqual({ configured: true });
+    const turn = await app.inject({ method: 'POST', url: '/ai/messages', payload: body() });
+    expect(turn.statusCode).toBe(200);
   });
 });
 

@@ -1,8 +1,9 @@
 name: Release
 
 # A version tag on a production commit → full CI on that commit → multi-arch images on GHCR, tagged
-# with the version and the commit. Publishing images is not a release: the release is done only after
-# deploy/hosted/deploy.sh verifies health and the commit SHA (docs/system-docs/operations/release-strategy.md).
+# with the version and the commit. Publishing images is not a release: the release is done only after the
+# published images are run and every component's health reports the tag's commit SHA
+# (`EXPECT_RELEASE=<sha> pnpm smoke`, docs/system-docs/operations/release-strategy.md).
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']

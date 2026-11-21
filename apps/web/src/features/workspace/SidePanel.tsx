@@ -1,5 +1,4 @@
 import { useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
-import type { AskForToken } from '../../api/operator-token';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { EditorHandle } from '../editor/CodeEditor';
 import type { Tracks } from '../tracks/useTracks';
@@ -24,7 +23,6 @@ const LABELS: Record<Tab, string> = {
  */
 export function SidePanel({
   tracks,
-  ask,
   editor,
   visible,
   hasSelection,
@@ -33,7 +31,6 @@ export function SidePanel({
   stopSounds,
 }: {
   tracks: Tracks;
-  ask: AskForToken;
   editor: RefObject<EditorHandle | null>;
   /** The panel is on screen (Create is the page, and the panel isn't hidden). */
   visible: boolean;
@@ -70,7 +67,6 @@ export function SidePanel({
         <SavedTracksTab
           section="library"
           tracks={tracks}
-          ask={ask}
           editor={editor}
           visible={shown('tracks')}
         />
@@ -78,7 +74,6 @@ export function SidePanel({
       <TabsContent value="patterns" active={tab === 'patterns'}>
         <PatternsTab
           tracks={tracks}
-          ask={ask}
           editor={editor}
           visible={shown('patterns')}
           hasSelection={hasSelection}
@@ -88,7 +83,6 @@ export function SidePanel({
         <SavedTracksTab
           section="imports"
           tracks={tracks}
-          ask={ask}
           editor={editor}
           visible={shown('imports')}
         />

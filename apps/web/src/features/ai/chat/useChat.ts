@@ -1,6 +1,5 @@
 import { parseChatReply, type ChatTurn } from '@streusel/prompts';
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { AskForToken } from '../../../api/operator-token';
 import type { EditorHandle } from '../../editor/CodeEditor';
 import { GenerationError, streamChat, type GenerationFailure } from '../generate';
 
@@ -34,12 +33,9 @@ interface LastChange {
 export function useChat({
   editor,
   getCode,
-  ask,
 }: {
   editor: RefObject<EditorHandle | null>;
   getCode: () => string;
-  /** Prompts for the operator token if the API's temporary gate asks for it (until #57 PR 3). */
-  ask: AskForToken;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -98,7 +94,7 @@ export function useChat({
       try {
         const result = await streamChat(
           { turns, message, currentCode: before },
-          { onText, signal: controller.signal, ask },
+          { onText, signal: controller.signal },
         );
         if (!alive()) return;
         const reply = parseChatReply(result.text);
@@ -137,7 +133,7 @@ export function useChat({
         }
       }
     },
-    [editor, getCode, ask],
+    [editor, getCode],
   );
 
   const stop = useCallback(() => abort.current?.abort(), []);

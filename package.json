@@ -22,14 +22,7 @@
     "stack:down": "docker compose down",
     "stack:logs": "docker compose logs -f --tail 100",
     "smoke": "deploy/smoke.sh",
-    "release:tag": "deploy/release-tag.sh",
-    "hosted:setup": "deploy/hosted/install-launchd.sh",
-    "hosted:deploy": "deploy/hosted/deploy.sh",
-    "hosted:rollback": "deploy/hosted/deploy.sh --rollback",
-    "hosted:smoke": "COMPOSE=\"docker compose --env-file deploy/hosted/.env\" deploy/smoke.sh",
-    "hosted:status": "docker compose --env-file deploy/hosted/.env ps",
-    "hosted:logs": "docker compose --env-file deploy/hosted/.env logs -f --tail 100",
-    "hosted:backup": "deploy/hosted/backup.sh"
+    "release:tag": "deploy/release-tag.sh"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,5 +1,4 @@
 import { FileAudio } from 'lucide-react';
-import type { AskForToken } from '../api/operator-token';
 import { ConvertPanel } from '../features/convert/ConvertPanel';
 import type { useConversion } from '../features/convert/useConversion';
 import { TrackList } from '../features/tracks/TrackList';
@@ -14,14 +13,12 @@ import { PageHeading } from './PageHeading';
  */
 export function ImportsPage({
   tracks,
-  ask,
   conversion,
 }: {
   tracks: Tracks;
-  ask: AskForToken;
   conversion: ReturnType<typeof useConversion>;
 }) {
-  const list = useTrackList('imports', tracks.savedVersion, ask);
+  const list = useTrackList('imports', tracks.savedVersion);
   return (
     <div className="space-y-6">
       <PageHeading route="imports" title="Imports">

@@ -11,7 +11,7 @@ const out = [];
 const probe = (name, f) => {
   try { out.push(name + ':LEAK:' + String(f())); } catch (e) { out.push(name + ':blocked'); }
 };
-probe('parent.localStorage', () => parent.localStorage.getItem('streusel.operatorToken'));
+probe('parent.localStorage', () => parent.localStorage.getItem('streusel.sandboxProbe'));
 probe('top.document', () => top.document.cookie);
 probe('parent.document.body', () => window.parent.document.body.innerHTML.length);
 probe('parent.location.href', () => parent.location.href);
@@ -38,7 +38,7 @@ test('pattern code in the player cannot read the app’s storage, document or lo
 }) => {
   await page.goto('/');
   await page.evaluate((s) => {
-    localStorage.setItem('streusel.operatorToken', s);
+    localStorage.setItem('streusel.sandboxProbe', s);
     document.cookie = `session=${s}`;
   }, SECRET);
   await page.reload();
@@ -117,8 +117,8 @@ test('the player loads nothing from our server after player.html (works behind a
   page,
   baseURL,
 }) => {
-  // A frame with an opaque origin sends no cookies, so behind a cookie-based edge login (ngrok OAuth on
-  // the hosted instance) any further request it made would be answered by the login, not the app.
+  // A frame with an opaque origin sends no cookies, so behind any cookie-based gate (e.g. a proxy an
+  // operator adds) any further request it made would be answered by the gate, not the app.
   // Simulate that: every same-origin request from the player frame, other than its page, is refused.
   const appOrigin = new URL(baseURL!).origin;
   const refused: string[] = [];

@@ -17,7 +17,7 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `src/eval/` | The eval harness (Node only; it uses the headless evaluator). `report.ts` builds the per-version report |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
 
-`src/index.ts` is browser-safe: no evaluator and no network. The browser calls Anthropic itself in `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2), with the user's key. v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
+`src/index.ts` is browser-safe: no evaluator and no network. The browser never calls Anthropic: `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2) sends `buildChatMessages` output to the local API, which holds the operator's key (#57). v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
 
 ## Server transport boundary (#57)
 
@@ -39,7 +39,7 @@ The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` o
 
 ## Model
 
-`claude-opus-5-5` at effort `medium`, adaptive thinking, streaming, with server-side refusal fallbacks (`fallbacks: 'default'`). The user pays with their own key. To change the model or effort, edit the constants in `src/index.ts`, then re-run the eval and compare.
+`claude-opus-5-5` at effort `medium`, adaptive thinking, streaming, with server-side refusal fallbacks (`fallbacks: 'default'`). The operator pays with the key configured on their local API (`ANTHROPIC_API_KEY`). To change the model or effort, edit the constants in `src/index.ts`, then re-run the eval and compare.
 
 ## Editing prompts (Markdown)
 

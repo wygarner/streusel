@@ -58,7 +58,7 @@ base-uri 'none'; form-action 'none'
 
 `player.html` is built as one file: `pnpm build` runs a second Vite build (`--mode player`, no code splitting) and a small plugin in `vite.config.ts` inlines the whole player bundle into the page. After its own page loads, the player requests nothing from our server, and only reaches `raw.githubusercontent.com` for samples.
 
-This is required, not an optimisation. A document with an opaque origin makes cross-origin requests even to the server that served it (`Origin: null`), and browsers send **no cookies** with them. Behind a cookie-based edge login those requests get the login instead of the file. On the hosted instance, ngrok's Google OAuth redirected them to its sign-in page, and on the free plan its browser-warning page replaced them as well. The player never loaded (#30). The page itself is a frame navigation, which does carry cookies, so it passes the login like any page.
+This is required, not an optimisation. A document with an opaque origin makes cross-origin requests even to the server that served it (`Origin: null`), and browsers send **no cookies** with them. Behind any cookie-based gate those requests get the gate's page instead of the file. That happened on the former hosted instance's edge login, and the player never loaded (#30). Streusel is now localhost-only with no gate (#57), but the player stays self-contained: it needs nothing from our server after its page, which keeps it independent of how the app is served. The page itself is a frame navigation, which does carry cookies.
 
 `e2e/sandbox.spec.ts` guards this: it refuses every same-origin request from the player frame except its page, and the player must still become ready. Under `vite dev` the player isn't inlined, and the dev server allows origin `null` instead.
 
@@ -84,4 +84,4 @@ Play in the app sends `evaluate`. The player calls `AudioContext.resume()` and w
 
 - **Chromium:** resuming works from the parent's click (the `allow="autoplay"` delegation). Verified in headless Chromium by the e2e test.
 - **Other browsers:** if the context stays suspended, the player reports `audio_blocked`, the app shows the iframe, and the iframe shows **Click to start audio**. That click is a user action inside the frame, which starts audio and plays the pending pattern.
-- **Safari and Firefox:** not yet checked by hand. Record the result here after the hosted check.
+- **Safari and Firefox:** not yet checked by hand. Record the result here after the manual check in the release verification checklist.

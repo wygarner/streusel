@@ -1,15 +1,10 @@
-# Web entry point: static app + /api/* → API, one origin (one ngrok endpoint on the hosted instance).
+# Web entry point: static app + /api/* → API, one origin. Published on 127.0.0.1 only (#57).
 {
 	admin off
 	auto_https off
-	servers {
-		# The ngrok agent (hosted) or another reverse proxy sits in front: pass its X-Forwarded-For on,
-		# so the API's per-IP rate limit sees the real client.
-		trusted_proxies static private_ranges
-	}
 }
 
-# No `log` directive: access logging stays off (headers can carry x-operator-token).
+# No `log` directive: access logging stays off (request paths carry track and pattern names).
 :80 {
 	# Upload size is enforced by the API alone (MAX_UPLOAD_MB → 413 too_large, a JSON body the app
 	# understands). A second limit here would answer with a non-JSON 413 and drift from the setting.

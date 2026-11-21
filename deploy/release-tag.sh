@@ -4,7 +4,8 @@
 #   pnpm release:tag 0.1.0
 #
 # Refuses unless origin/production carries releases/<version>/metadata.md (the release PR merged) and
-# the tag doesn't exist yet. Prints the tagged commit; deploy that version with `pnpm hosted:deploy`.
+# the tag doesn't exist yet. Prints the tagged commit; verify the published images with `EXPECT_RELEASE=<sha> pnpm smoke`
+# (release-strategy.md).
 set -euo pipefail
 
 fail() { echo "release-tag: $*" >&2; exit 1; }

@@ -2,18 +2,9 @@ import { buildChatMessages, CHAT_PROMPT_VERSION, type ChatInput } from '@streuse
 import type { AiMessagesRequest } from '@streusel/shared';
 import { AiAborted, streamAiMessages, type AiTurn } from '../../api/ai';
 import { ApiError } from '../../api/client';
-import { withOperatorToken, type AskForToken } from '../../api/operator-token';
 
 export type GenerationFailure =
-  | 'not_configured'
-  | 'auth'
-  | 'rate_limit'
-  | 'network'
-  | 'offline'
-  | 'unauthorized'
-  | 'refusal'
-  | 'aborted'
-  | 'api';
+  'not_configured' | 'auth' | 'rate_limit' | 'network' | 'offline' | 'refusal' | 'aborted' | 'api';
 
 /** Plain copy for each failure: never the provider's own text. Never asks for a key in the browser. */
 export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
@@ -23,7 +14,6 @@ export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
   rate_limit: 'Anthropic is rate-limiting the server’s key. Wait a moment and try again.',
   network: 'The Streusel server couldn’t reach Anthropic. Try again.',
   offline: 'Couldn’t reach the Streusel server. Check that it’s running.',
-  unauthorized: 'This server needs an operator token.',
   refusal: 'The model declined this request. Try rewording it.',
   aborted: 'Stopped.',
   api: 'The AI request failed. Try again.',
@@ -52,8 +42,6 @@ export function classify(e: unknown): GenerationFailure {
       return 'network';
     case 'network':
       return 'offline';
-    case 'unauthorized':
-      return 'unauthorized';
     default:
       return 'api';
   }
@@ -61,18 +49,13 @@ export function classify(e: unknown): GenerationFailure {
 
 /**
  * One provider turn through the local API (#57): the only way the app reaches the AI. The chat below
- * uses it, and #54's `runAgentTurn` takes it as its injected `stream`. A 401 from the temporary
- * operator gate prompts for the token and retries; nothing has streamed by then.
+ * uses it, and #54's `runAgentTurn` takes it as its injected `stream`.
  */
 export function aiStream(
   body: AiMessagesRequest,
-  {
-    onText,
-    signal,
-    ask,
-  }: { onText: (delta: string) => void; signal?: AbortSignal; ask: AskForToken },
+  { onText, signal }: { onText: (delta: string) => void; signal?: AbortSignal },
 ): Promise<AiTurn> {
-  return withOperatorToken(() => streamAiMessages(body, { onText, signal }), ask);
+  return streamAiMessages(body, { onText, signal });
 }
 
 export interface ChatResult {
@@ -91,11 +74,7 @@ export interface ChatResult {
  */
 export async function streamChat(
   input: ChatInput,
-  {
-    onText,
-    signal,
-    ask,
-  }: { onText: (text: string) => void; signal?: AbortSignal; ask: AskForToken },
+  { onText, signal }: { onText: (text: string) => void; signal?: AbortSignal },
 ): Promise<ChatResult> {
   const { messages, trimmed } = buildChatMessages(input);
   let text = '';
@@ -108,7 +87,6 @@ export async function streamChat(
           onText(text);
         },
         signal,
-        ask,
       },
     );
     if (turn.stopReason === 'refusal') throw new GenerationError('refusal');

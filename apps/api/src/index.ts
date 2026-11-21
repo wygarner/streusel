@@ -23,6 +23,13 @@ app.log.info(
   { feature: 'ai', configured: Boolean(config.anthropicApiKey) },
   'Create AI configuration',
 );
+// Authentication was removed (#57). Say so if an old setting is still there, without its value.
+if (process.env.OPERATOR_TOKEN) {
+  app.log.warn(
+    { feature: 'auth', setting: 'OPERATOR_TOKEN', outcome: 'ignored' },
+    'OPERATOR_TOKEN is no longer supported and is ignored: Streusel has no authentication and must stay on localhost',
+  );
+}
 
 try {
   await tracks.ensureReady();

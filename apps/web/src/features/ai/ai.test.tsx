@@ -26,7 +26,6 @@ const OLD_KEY = 'sk-ant-TEST-SENTINEL-KEY-0001';
 const PROMPT = 'PROMPT-SENTINEL add a dub techno groove';
 const FILE = 'setcps(118/60/4)\n\n// COMPLETION-SENTINEL\nstack(\n  s("bd*4"),\n)\n';
 const REPLY = `REPLY-SENTINEL Added a four-on-the-floor kick.\n<file>\n${FILE}</file>`;
-const TOKEN = 'operator-token-0123456789';
 
 function renderApp(path = '/create') {
   window.history.replaceState(null, '', path);
@@ -348,27 +347,20 @@ describe('chat', () => {
     }
   });
 
-  it('the operator gate (401) asks for the token and retries; it is not a provider key failure', async () => {
-    let gated = true;
-    const { requests } = fakeApi({
-      ai: (init) => {
-        if (gated && !new Headers(init?.headers).get('x-operator-token'))
-          return json({ error: 'unauthorized' }, 401);
-        return aiStream(['Ok.'])();
-      },
-    });
+  it('AI requests carry no credential, token or tunnel header (#57)', async () => {
+    const { requests } = fakeApi({ ai: aiStream(['Ok.']) });
     const user = renderApp();
     await send(user);
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Operator token')).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Token'), TOKEN);
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await screen.findByText('Ok.');
-    gated = false;
-    const calls = aiCalls(requests);
-    expect(calls).toHaveLength(2);
-    expect(calls[1]!.headers.get('x-operator-token')).toBe(TOKEN);
-    expect(screen.queryByText(GENERATION_MESSAGES.auth)).not.toBeInTheDocument();
+    for (const r of requests) {
+      for (const name of [
+        'authorization',
+        'x-api-key',
+        'x-operator-token',
+        'ngrok-skip-browser-warning',
+      ])
+        expect(r.headers.get(name)).toBeNull();
+    }
   });
 
   it('says when the reply was cut off', async () => {
