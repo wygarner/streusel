@@ -10,7 +10,7 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 |---|---|
 | `prompts/<version>/*.md` | **The prompt text, in Markdown.** `v1/system.md` (one-shot output rules) includes `v1/code-rules.md` and `v1/strudel-reference.md`. `v2/system.md` (the Create chat, #46) includes the same two files. Read and review prompts here |
 | `scripts/compile-prompts.mjs` | Compiles every `prompts/**/*.md` into `src/generated/prompts.ts`, one string constant per file (`v1/code-rules.md` → `V1_CODE_RULES`), with includes expanded. Runs as the first step of `build` |
-| `src/generated/prompts.ts` | **Generated, committed. Don't edit.** A unit test (and `prompts:check`) fails when it's out of date |
+| `src/generated/prompts.ts` | **Generated, committed. Don't edit.** `prompts:check` and a unit test fail when it's out of date. In CI, `pnpm build` regenerates it and the next step (`git diff --exit-code`) fails if the committed copy was stale |
 | `src/v1/system.ts` | Exports `SYSTEM_V1`, `CODE_RULES` and `STRUDEL_REFERENCE` from the generated module, plus the `DRUM_SOUNDS`/`SYNTH_SOUNDS`/`EXTRA_SAMPLES` arrays (also written literally in the Markdown; a test keeps them in step) |
 | `src/v2/system.ts` | Exports `SYSTEM_V2` and the `<file>` tags (`FILE_OPEN`, `FILE_CLOSE`; a test checks the Markdown uses the same tags) |
 | `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatRequest({ turns, message, currentCode })` and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET`. All build the exact Messages API request the browser and the eval send |
@@ -46,7 +46,7 @@ pnpm --filter @streusel/prompts test              # hash pins, drift check, eval
 
 ## Versioning
 
-A prompt change that could change output goes in a new directory (`prompts/v3/`), with its version constant bumped and its request builder switched over in the same PR. v1 and v2 were moved to Markdown byte for byte (#54): unit tests pin both prompts' SHA-256, so any change to their files fails. The eval report has one section per version, each with its own pass rate, so versions stay comparable and are never averaged together. Typo fixes in a version that isn't pinned can stay in place.
+A prompt change that could change output goes in a new directory (`prompts/v3/`), with its version constant bumped and its request builder switched over in the same PR. v1 and v2 were moved to Markdown byte for byte (#54): unit tests pin both prompts' SHA-256, so any change to their files fails. The eval report has one section per version, each with its own pass rate, so versions stay comparable and are never averaged together. Every shipped version is hash-pinned, so any change to its text needs a new version.
 
 ## Eval
 
