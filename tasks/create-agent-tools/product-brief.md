@@ -1,7 +1,7 @@
 ---
 title: Create Agent — read-only tools, Markdown prompts, music-theory and Strudel expertise
 type: enhancement
-issue: null
+issue: 54
 status: ready-for-engineering-planning
 ---
 

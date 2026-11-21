@@ -1,6 +1,6 @@
 # Create Agent: tools, Markdown prompts and deeper expertise
 
-> **Status:** Planned. Not yet implemented. No GitHub Issue yet.
+> **Status:** Planned ([#54](https://github.com/wygarner/streusel/issues/54)). Not yet implemented. Task brief: [tasks/create-agent-tools/task-brief.md](../../../../tasks/create-agent-tools/task-brief.md)
 > **Brief:** [tasks/create-agent-tools/product-brief.md](../../../../tasks/create-agent-tools/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46, the Chat tab), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41), [Saved tracks](../saved-tracks/README.md) (#40)
 
@@ -108,7 +108,7 @@ Decided by the operator on 2026-11-20. The agent uses only these sources and nev
 
 | Source | What it gives the agent | License | How Streusel gets it |
 |---|---|---|---|
-| **Strudel documentation** ([strudel.cc/learn](https://strudel.cc/learn), including the [workshop](https://strudel.cc/workshop/getting-started/)) | Concepts, mini-notation, effects, tonal functions, samples, and the workshop's worked examples (for example [First sounds § Examples](https://strudel.cc/workshop/first-sounds/#examples)) | AGPL-3.0-or-later (`uzu/strudel`), the same as Streusel | **Bundled snapshot** taken from Strudel's source at the same version the player runs (1.3.0), credited. No request to strudel.cc. |
+| **Strudel documentation** ([strudel.cc/learn](https://strudel.cc/learn), including the [workshop](https://strudel.cc/workshop/getting-started/)) | Concepts, mini-notation, effects, tonal functions, samples, and the workshop's worked examples (for example [First sounds § Examples](https://strudel.cc/workshop/first-sounds/#examples)) | AGPL-3.0-or-later (`uzu/strudel`), the same as Streusel | **Bundled snapshot** taken from Strudel's source at the same version as the player's pattern functions (`@strudel/core` 1.2.6 today), credited. No request to strudel.cc. |
 | **Strudel API reference** (the per-function reference generated from Strudel's source) | Each function's signature, description, parameters and examples | AGPL-3.0-or-later | **Bundled snapshot** at the same pinned version, credited |
 | **[eefano/strudel-songs-collection](https://github.com/eefano/strudel-songs-collection)** | About 90 complete Strudel songs, plus a `functions/` folder of reusable techniques | **None declared** | **Fetched from the author's repository, pinned to one commit**, at the time of the lookup. Never copied into Streusel's repo, bundle or server (see below) |
 | **Sounds** | The catalogue | (per collection, #41) | The same pinned catalogue as the Sounds tab |
