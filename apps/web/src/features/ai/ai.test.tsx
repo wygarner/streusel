@@ -102,6 +102,18 @@ describe('AI availability (#57)', () => {
     expect(aiCalls(requests)).toHaveLength(0);
   });
 
+  it('after the operator sets the key and restarts, Check again makes Chat ready without a reload', async () => {
+    let configured = false;
+    const { requests } = fakeApi({ aiStatus: () => json({ configured }) });
+    const user = renderApp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('ANTHROPIC_API_KEY');
+    configured = true;
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    expect(requests.filter((r) => r.url === '/api/ai/status')).toHaveLength(2);
+    expect(aiCalls(requests)).toHaveLength(0);
+  });
+
   it('when the status check fails, offers to try again', async () => {
     let up = false;
     fakeApi({

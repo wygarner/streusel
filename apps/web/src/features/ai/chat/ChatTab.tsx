@@ -18,7 +18,8 @@ type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
 
 /**
  * Whether the local server has an Anthropic key (#57). The browser never sees the key itself. Checked
- * once Create is showing, not while another page is (Sounds makes no API calls), and again on retry.
+ * once Create is showing, not while another page is (Sounds makes no API calls), and again when the
+ * user asks (after setting the key and restarting, or after a failed check).
  */
 function useAiStatus(ask: AskForToken, active: boolean) {
   const [status, setStatus] = useState<AiStatus>('checking');
@@ -100,6 +101,9 @@ export function ChatTab({
           AI isn’t set up on this Streusel server. To use Chat, set <code>ANTHROPIC_API_KEY</code>{' '}
           in the server’s environment, then restart Streusel. The key stays on the server.
         </Alert>
+        <Button size="sm" variant="outline" onClick={retry}>
+          Check again
+        </Button>
       </div>
     );
   }
