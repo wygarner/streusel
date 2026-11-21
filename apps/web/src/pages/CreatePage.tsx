@@ -69,14 +69,14 @@ export function CreatePage({
   const codeRef = useRef(code);
   codeRef.current = code;
   const getCode = useCallback(() => codeRef.current, []);
-  const conversation = useChat({ editor, getCode });
+  const conversation = useChat({ editor, getCode, ask });
   const clearChat = conversation.clear;
   const firstLoad = useRef(tracks.loadId);
   useEffect(() => {
     if (tracks.loadId !== firstLoad.current) clearChat();
   }, [tracks.loadId, clearChat]);
 
-  const chat = <ChatTab chat={conversation} />;
+  const chat = <ChatTab chat={conversation} ask={ask} active={active} />;
 
   // One sound at a time between Create's player and the Sounds tab's preview player.
   const stopCreateRef = useRef<(() => void) | null>(null);

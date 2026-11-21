@@ -1,26 +1,32 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { CHANGED_FILE_MARK } from '@streusel/prompts';
+import { AiMessagesRequest } from '@streusel/shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import {
-  anthropicStream,
+  aiStream,
   FAST,
   fakeApi,
   FakeTracks,
+  finalMessage,
+  hangingAiStream,
   job,
   json,
+  ndjson,
+  rawStream,
   RESULT,
   type Recorded,
 } from '../../test/fake-api';
 import { GENERATION_MESSAGES } from './generate';
 
-const KEY = 'sk-ant-TEST-SENTINEL-KEY-0001';
+const OLD_KEY = 'sk-ant-TEST-SENTINEL-KEY-0001';
 const PROMPT = 'PROMPT-SENTINEL add a dub techno groove';
 const FILE = 'setcps(118/60/4)\n\n// COMPLETION-SENTINEL\nstack(\n  s("bd*4"),\n)\n';
 const REPLY = `REPLY-SENTINEL Added a four-on-the-floor kick.\n<file>\n${FILE}</file>`;
+const TOKEN = 'operator-token-0123456789';
 
 function renderApp(path = '/create') {
   window.history.replaceState(null, '', path);
@@ -38,69 +44,23 @@ const setDoc = (text: string) =>
   act(() => view().dispatch({ changes: { from: 0, to: view().state.doc.length, insert: text } }));
 const conversation = () => screen.queryByRole('log', { name: 'Conversation' });
 
-async function saveKey(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Anthropic API key'), KEY);
-  await user.click(screen.getByRole('button', { name: 'Save key' }));
-}
-
 async function send(user: ReturnType<typeof userEvent.setup>, message = PROMPT) {
-  await user.type(screen.getByLabelText('Message'), message);
+  await user.type(await screen.findByLabelText('Message'), message);
   await user.click(screen.getByRole('button', { name: 'Send' }));
 }
 
-/** Provider replies in order; the last repeats. */
+/** AI replies in order; the last repeats. */
 function replies(...list: ((init?: RequestInit) => Response)[]) {
   let n = 0;
   return (init?: RequestInit) => list[Math.min(n++, list.length - 1)]!(init);
 }
 
-const providerBodies = (requests: Recorded[]) =>
-  requests
-    .filter((r) => r.url.startsWith('https://api.anthropic.com/'))
-    .map(
-      (r) =>
-        JSON.parse(r.body as string) as {
-          system: string;
-          messages: { role: string; content: { text: string }[] }[];
-        },
-    );
-
-/** A stream that sends a partial file and then waits until it is aborted, like a real fetch. */
-function hangingStream(partial: string) {
-  return (init?: RequestInit) => {
-    const enc = new TextEncoder();
-    const ev = (type: string, data: object) =>
-      enc.encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
-    const body = new ReadableStream<Uint8Array>({
-      start(c) {
-        c.enqueue(
-          ev('message_start', {
-            message: {
-              id: 'msg_hang',
-              type: 'message',
-              role: 'assistant',
-              model: 'claude-opus-5-5',
-              content: [],
-              stop_reason: null,
-              stop_sequence: null,
-              usage: { input_tokens: 1, output_tokens: 1 },
-            },
-          }),
-        );
-        c.enqueue(
-          ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
-        );
-        c.enqueue(
-          ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: partial } }),
-        );
-        init?.signal?.addEventListener('abort', () =>
-          c.error(new DOMException('The operation was aborted.', 'AbortError')),
-        );
-      },
-    });
-    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
-  };
-}
+const aiCalls = (requests: Recorded[]) =>
+  requests.filter((r) => r.method === 'POST' && r.url === '/api/ai/messages');
+const aiBodies = (requests: Recorded[]) =>
+  aiCalls(requests).map((r) => JSON.parse(r.body as string) as AiMessagesRequest);
+const texts = (body: AiMessagesRequest, i: number) =>
+  body.messages[i]!.content.map((c) => (c.type === 'text' ? c.text : ''));
 
 function serialize(r: Recorded): string {
   const headers = [...r.headers].map(([k, v]) => `${k}: ${v}`).join('\n');
@@ -114,36 +74,88 @@ function serialize(r: Recorded): string {
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe('AI key settings', () => {
-  it('saves the key only in this browser and clears it', async () => {
-    fakeApi({});
-    const user = renderApp();
-    expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
-    await saveKey(user);
-    expect(localStorage.getItem('streusel.anthropicKey')).toBe(KEY);
-    expect(document.body.textContent).not.toContain(KEY);
-    expect(screen.getByLabelText('Message')).toBeInTheDocument();
+describe('AI availability (#57)', () => {
+  it('has no key form; with the server configured, the chat is ready', async () => {
+    const { requests } = fakeApi({});
+    renderApp();
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/api key/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /key/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/go through your Streusel server to Anthropic/)).toBeInTheDocument();
+    expect(requests.some((r) => r.method === 'GET' && r.url === '/api/ai/status')).toBe(true);
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Clear key' }));
+  it('without a server key, explains the server setup and makes no AI request', async () => {
+    const { requests } = fakeApi({ aiStatus: json({ configured: false }) });
+    renderApp();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('ANTHROPIC_API_KEY');
+    expect(alert).toHaveTextContent('restart Streusel');
+    expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.queryByText(/sk-ant/)).toBeNull();
+    expect(aiCalls(requests)).toHaveLength(0);
+  });
+
+  it('after the operator sets the key and restarts, Check again makes Chat ready without a reload', async () => {
+    let configured = false;
+    const { requests } = fakeApi({ aiStatus: () => json({ configured }) });
+    const user = renderApp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('ANTHROPIC_API_KEY');
+    configured = true;
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    expect(requests.filter((r) => r.url === '/api/ai/status')).toHaveLength(2);
+    expect(aiCalls(requests)).toHaveLength(0);
+  });
+
+  it('when the status check fails, offers to try again', async () => {
+    let up = false;
+    fakeApi({
+      aiStatus: () => (up ? json({ configured: true }) : new TypeError('Failed to fetch')),
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = renderApp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t check');
+    up = true;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+  });
+
+  it('checks the server only once Create is showing', async () => {
+    const { requests } = fakeApi({});
+    const user = renderApp('/sounds');
+    await screen.findByRole('heading', { name: 'Sounds' });
+    const status = () => requests.filter((r) => r.url === '/api/ai/status');
+    expect(status()).toHaveLength(0);
+    await user.click(screen.getAllByRole('link', { name: 'Create' })[0]!);
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    expect(status()).toHaveLength(1);
+  });
+
+  it('removes a browser-held key left by an earlier version', async () => {
+    localStorage.setItem('streusel.anthropicKey', OLD_KEY);
+    fakeApi({});
+    renderApp();
+    await screen.findByLabelText('Message');
     expect(localStorage.getItem('streusel.anthropicKey')).toBeNull();
-    expect(screen.getByLabelText('Anthropic API key')).toBeInTheDocument();
   });
 });
 
 describe('chat', () => {
   it('streams a changed file into the editor as one undo step, without playing it', async () => {
     const { requests } = fakeApi({
-      anthropic: anthropicStream([REPLY.slice(0, 40), REPLY.slice(40, 90), REPLY.slice(90)]),
+      ai: aiStream([REPLY.slice(0, 40), REPLY.slice(40, 90), REPLY.slice(90)]),
     });
     const user = renderApp();
     const player = (screen.getByTitle('Pattern player') as HTMLIFrameElement).contentWindow!;
     const posted = vi.spyOn(player, 'postMessage');
     setDoc('s("hh*8")');
-    await saveKey(user);
     await send(user);
 
     const log = await screen.findByRole('log', { name: 'Conversation' });
@@ -157,49 +169,59 @@ describe('chat', () => {
     await user.keyboard('{Control>}z{/Control}');
     expect(doc()).toBe('s("hh*8")');
 
-    const call = requests.find((r) => r.url.startsWith('https://api.anthropic.com/'))!;
-    expect(call.url).toBe('https://api.anthropic.com/v1/messages');
-    expect(call.headers.get('authorization')).toContain(KEY);
-    expect(call.headers.get('anthropic-dangerous-direct-browser-access')).toBe('true');
-    const [body] = providerBodies(requests);
-    expect(body).toMatchObject({ model: 'claude-opus-5-5', stream: true, fallbacks: 'default' });
-    expect(body!.system).toContain('<file>');
+    // A typed envelope to the local API: no key, model, system prompt or provider setting.
+    const [call] = aiCalls(requests);
+    expect(call!.headers.get('content-type')).toBe('application/json');
+    expect(call!.headers.get('authorization')).toBeNull();
+    expect(call!.headers.get('x-api-key')).toBeNull();
+    const [body] = aiBodies(requests);
+    expect(AiMessagesRequest.safeParse(body).success).toBe(true);
+    expect(Object.keys(body!).sort()).toEqual(['messages', 'promptVersion']);
+    expect(body!.promptVersion).toBe('v2');
     expect(body!.messages).toHaveLength(1);
-    expect(body!.messages[0]!.content.map((c) => c.text)).toEqual([
+    expect(texts(body!, 0)).toEqual([
       expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),
       PROMPT,
     ]);
   });
 
+  it('handles lines and multi-byte characters split across chunks', async () => {
+    const reply = `Grüße 🎛️ ok.\n<file>\n// ünïcödé 🎶\ns("bd")\n</file>`;
+    fakeApi({ ai: aiStream([reply.slice(0, 7), reply.slice(7)], 'end_turn', { split: 1 }) });
+    const user = renderApp();
+    await send(user);
+    await screen.findByText('Changed the file');
+    expect(conversation()).toHaveTextContent('Grüße 🎛️ ok.');
+    expect(doc()).toBe('// ünïcödé 🎶\ns("bd")\n');
+  });
+
   it('sends the conversation and the current file, including hand edits, on every turn', async () => {
     const { requests } = fakeApi({
-      anthropic: replies(
-        anthropicStream([`Here is a beat.\n<file>\n${FILE}</file>`]),
-        anthropicStream(['It is 118 BPM.']),
+      ai: replies(
+        aiStream([`Here is a beat.\n<file>\n${FILE}</file>`]),
+        aiStream(['It is 118 BPM.']),
       ),
     });
     const user = renderApp();
-    await saveKey(user);
     await send(user, 'write a beat');
     await screen.findByText('Changed the file');
     setDoc(`${FILE}// my own edit\n`);
     await send(user, 'what tempo?');
     await screen.findByText('It is 118 BPM.');
 
-    const [, second] = providerBodies(requests);
+    const [, second] = aiBodies(requests);
     expect(second!.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
-    expect(second!.messages[0]!.content[0]!.text).toBe('write a beat');
-    expect(second!.messages[1]!.content[0]!.text).toBe(`Here is a beat.\n\n${CHANGED_FILE_MARK}`);
-    expect(second!.messages[1]!.content[0]!.text).not.toContain('setcps');
-    expect(second!.messages[2]!.content[0]!.text).toContain('// my own edit');
-    expect(second!.messages[2]!.content[1]!.text).toBe('what tempo?');
+    expect(texts(second!, 0)[0]).toBe('write a beat');
+    expect(texts(second!, 1)[0]).toBe(`Here is a beat.\n\n${CHANGED_FILE_MARK}`);
+    expect(texts(second!, 1)[0]).not.toContain('setcps');
+    expect(texts(second!, 2)[0]).toContain('// my own edit');
+    expect(texts(second!, 2)[1]).toBe('what tempo?');
   });
 
   it('a reply without a file leaves the editor untouched', async () => {
-    fakeApi({ anthropic: anthropicStream(['It runs at 120 BPM. Try:\n```js\nsetcps(1)\n```']) });
+    fakeApi({ ai: aiStream(['It runs at 120 BPM. Try:\n```js\nsetcps(1)\n```']) });
     const user = renderApp();
     const before = doc();
-    await saveKey(user);
     await send(user, 'what tempo?');
     await screen.findByText(/It runs at 120 BPM/);
     expect(doc()).toBe(before);
@@ -208,10 +230,10 @@ describe('chat', () => {
   });
 
   it('Revert puts the file back, and is offered only until the user edits by hand', async () => {
-    fakeApi({ anthropic: anthropicStream([REPLY]) });
+    fakeApi({ ai: aiStream([REPLY]) });
     const user = renderApp();
+    await screen.findByLabelText('Message');
     setDoc('original');
-    await saveKey(user);
     await send(user);
     await user.click(await screen.findByRole('button', { name: 'Revert this change' }));
     expect(doc()).toBe('original');
@@ -223,86 +245,159 @@ describe('chat', () => {
     expect(screen.queryByRole('button', { name: 'Revert this change' })).not.toBeInTheDocument();
   });
 
-  it('the editor is read-only while a reply streams; Stop restores the file and keeps the chat', async () => {
-    fakeApi({ anthropic: hangingStream('Working on it.\n<file>\nsetcps(1)\ns("half') });
+  it('the editor is read-only while a reply streams; Stop aborts the request and restores the file', async () => {
+    let signal: AbortSignal | undefined;
+    const hanging = hangingAiStream('Working on it.\n<file>\nsetcps(1)\ns("half');
+    fakeApi({
+      ai: (init) => {
+        signal = init?.signal ?? undefined;
+        return hanging(init);
+      },
+    });
     const user = renderApp();
+    await screen.findByLabelText('Message');
     setDoc('before');
-    await saveKey(user);
     await send(user);
     await waitFor(() => expect(doc()).toContain('s("half'));
     expect(view().state.facet(EditorState.readOnly)).toBe(true);
-    expect(screen.getByRole('button', { name: 'Stop reply' })).toBeInTheDocument();
+    expect(signal?.aborted).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Stop reply' }));
     await screen.findByText('Stopped. The file is unchanged.');
+    expect(signal?.aborted).toBe(true);
     expect(doc()).toBe('before');
     expect(view().state.facet(EditorState.readOnly)).toBe(false);
     expect(conversation()).toHaveTextContent(PROMPT);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  const afterDeltas = (error: string) => () =>
+    rawStream(
+      ndjson([
+        { type: 'text_delta', text: 'Partial.\n<file>\nsetcps(1)\n' },
+        { type: 'error', error: error as 'ai_failed' },
+      ]),
+    );
+
   it.each([
-    ['refusal', anthropicStream(['I can’t help'], 'refusal'), GENERATION_MESSAGES.refusal],
+    ['refusal', aiStream(['I can’t help'], 'refusal'), GENERATION_MESSAGES.refusal],
     [
-      'auth',
-      () => json({ type: 'error', error: { type: 'authentication_error', message: 'x' } }, 401),
-      GENERATION_MESSAGES.auth,
+      'not configured',
+      () => json({ error: 'ai_not_configured' }, 503),
+      GENERATION_MESSAGES.not_configured,
+    ],
+    ['provider auth', () => json({ error: 'ai_auth' }, 502), GENERATION_MESSAGES.auth],
+    ['rate limit', () => json({ error: 'ai_rate_limited' }, 429), GENERATION_MESSAGES.rate_limit],
+    [
+      'provider unreachable',
+      () => json({ error: 'ai_provider_unavailable' }, 502),
+      GENERATION_MESSAGES.network,
+    ],
+    ['server unreachable', () => new TypeError('Failed to fetch'), GENERATION_MESSAGES.offline],
+    [
+      'error after streaming started',
+      afterDeltas('ai_provider_unavailable'),
+      GENERATION_MESSAGES.network,
+    ],
+    ['other failure', () => json({ error: 'ai_failed' }, 502), GENERATION_MESSAGES.api],
+    [
+      'malformed line',
+      () => rawStream(`${ndjson([{ type: 'text_delta', text: 'x' }])}{not json\n`),
+      GENERATION_MESSAGES.api,
     ],
     [
-      'rate limit',
-      () =>
-        new Response(
-          JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'x' } }),
-          {
-            status: 429,
-            headers: { 'content-type': 'application/json', 'x-should-retry': 'false' },
-          },
-        ),
-      GENERATION_MESSAGES.rate_limit,
+      'unknown event',
+      () => rawStream('{"type":"text_delta","text":"x","extra":1}\n'),
+      GENERATION_MESSAGES.api,
+    ],
+    [
+      'stream cut off before the final message',
+      () => rawStream(ndjson([{ type: 'text_delta', text: '<file>\nsetcps(1)\n' }])),
+      GENERATION_MESSAGES.api,
+    ],
+    [
+      'truncated final line',
+      () => rawStream(ndjson([finalMessage('ok')]).slice(0, -12)),
+      GENERATION_MESSAGES.api,
+    ],
+    [
+      'not NDJSON',
+      () => rawStream('<html>hi</html>', { headers: { 'content-type': 'text/html' } }),
+      GENERATION_MESSAGES.api,
     ],
   ])('shows a plain message on %s; the file and the question stay', async (_name, reply, text) => {
-    fakeApi({ anthropic: reply });
+    fakeApi({ ai: reply });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const user = renderApp();
+    await screen.findByLabelText('Message');
     setDoc('unchanged');
-    await saveKey(user);
     await send(user);
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(doc()).toBe('unchanged');
+    expect(view().state.facet(EditorState.readOnly)).toBe(false);
     expect(conversation()).toHaveTextContent(PROMPT);
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('PROMPT-SENTINEL');
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).not.toContain('PROMPT-SENTINEL');
+    expect(logged).not.toContain('unchanged');
+  });
+
+  it('a provider key failure never suggests entering a key in the browser', () => {
+    for (const copy of Object.values(GENERATION_MESSAGES)) {
+      expect(copy).not.toMatch(/add your|paste|this browser/i);
+    }
+  });
+
+  it('the operator gate (401) asks for the token and retries; it is not a provider key failure', async () => {
+    let gated = true;
+    const { requests } = fakeApi({
+      ai: (init) => {
+        if (gated && !new Headers(init?.headers).get('x-operator-token'))
+          return json({ error: 'unauthorized' }, 401);
+        return aiStream(['Ok.'])();
+      },
+    });
+    const user = renderApp();
+    await send(user);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Operator token')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Token'), TOKEN);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Ok.');
+    gated = false;
+    const calls = aiCalls(requests);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.headers.get('x-operator-token')).toBe(TOKEN);
+    expect(screen.queryByText(GENERATION_MESSAGES.auth)).not.toBeInTheDocument();
   });
 
   it('says when the reply was cut off', async () => {
-    fakeApi({ anthropic: anthropicStream([`Here.\n<file>\n${FILE}`], 'max_tokens') });
+    fakeApi({ ai: aiStream([`Here.\n<file>\n${FILE}`], 'max_tokens') });
     const user = renderApp();
-    await saveKey(user);
     await send(user);
     expect(await screen.findByText(/cut off/)).toBeInTheDocument();
     expect(doc()).toBe(FILE);
   });
 
   it('Enter sends and Shift+Enter adds a new line', async () => {
-    const { requests } = fakeApi({ anthropic: anthropicStream(['Ok.']) });
+    const { requests } = fakeApi({ ai: aiStream(['Ok.']) });
     const user = renderApp();
-    await saveKey(user);
     await user.type(
-      screen.getByLabelText('Message'),
+      await screen.findByLabelText('Message'),
       'line one{Shift>}{Enter}{/Shift}line two{Enter}',
     );
     await screen.findByText('Ok.');
-    const [body] = providerBodies(requests);
-    expect(body!.messages[0]!.content[1]!.text).toBe('line one\nline two');
+    const [body] = aiBodies(requests);
+    expect(texts(body!, 0)[1]).toBe('line one\nline two');
     expect(screen.getByLabelText('Message')).toHaveValue('');
   });
 
   it('Clear chat, New and Open each clear the conversation', async () => {
     fakeApi({
-      anthropic: anthropicStream(['Ok.']),
+      ai: aiStream(['Ok.']),
       tracks: new FakeTracks({ library: [{ name: 'Other', code: 's("cp")' }] }),
     });
     const user = renderApp();
-    await saveKey(user);
 
     await send(user);
     await screen.findByText('Ok.');
@@ -324,16 +419,16 @@ describe('chat', () => {
     if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(doc()).toBe('s("cp")'));
     await user.click(screen.getByRole('tab', { name: 'Chat' }));
+    await screen.findByLabelText('Message');
     expect(conversation()).not.toBeInTheDocument();
   });
 
   it('opening a track while a reply streams loads that track, untouched by the reply', async () => {
     fakeApi({
-      anthropic: hangingStream('Working.\n<file>\npartial'),
+      ai: hangingAiStream('Working.\n<file>\npartial'),
       tracks: new FakeTracks({ library: [{ name: 'Other', code: 's("cp")' }] }),
     });
     const user = renderApp();
-    await saveKey(user);
     await send(user);
     await waitFor(() => expect(doc()).toContain('partial'));
     await user.click(screen.getByRole('tab', { name: 'Tracks' }));
@@ -346,21 +441,24 @@ describe('chat', () => {
     expect(doc()).toBe('s("cp")');
   });
 
-  it('stores nothing but the key: no conversation in browser storage', async () => {
-    fakeApi({ anthropic: anthropicStream([REPLY]) });
+  it('stores nothing in the browser: no key, conversation or reply', async () => {
+    fakeApi({ ai: aiStream([REPLY]) });
     const user = renderApp();
-    await saveKey(user);
     await send(user);
     await screen.findByText('Changed the file');
-    expect(Object.keys(localStorage)).toEqual(['streusel.anthropicKey']);
+    for (const key of Object.keys(localStorage)) {
+      expect(key).not.toMatch(/anthropic|key/i);
+      const value = localStorage.getItem(key) ?? '';
+      expect(value).not.toMatch(/SENTINEL|setcps/);
+    }
     expect(sessionStorage.length).toBe(0);
   });
 });
 
-describe('key isolation (issue #8 done-when)', () => {
-  it('the key, messages and replies never reach the Streusel API, and the key and messages never reach the player', async () => {
+describe('isolation (#57)', () => {
+  it('AI goes only to the local API; content reaches no other route, and the player only on Play', async () => {
     const { requests } = fakeApi({
-      anthropic: anthropicStream([REPLY]),
+      ai: aiStream([REPLY]),
       polls: [json(job({ status: 'succeeded', result: RESULT }))],
     });
     const user = renderApp();
@@ -377,13 +475,12 @@ describe('key isolation (issue #8 done-when)', () => {
       );
     });
 
-    await saveKey(user);
     await send(user);
     await screen.findByText('Changed the file');
+    expect(posted).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    // A conversion afterwards (on Imports, #40), so the Streusel API is exercised with the key in
-    // storage. Its auto-save sends only the conversion's code, never the AI's.
+    // A conversion afterwards (on Imports, #40). Its auto-save sends only the conversion's code.
     await user.click(screen.getAllByRole('link', { name: 'Imports' })[0]!);
     await user.upload(
       screen.getByLabelText('Audio file'),
@@ -392,33 +489,24 @@ describe('key isolation (issue #8 done-when)', () => {
     await user.click(screen.getByRole('button', { name: 'Convert' }));
     await screen.findByText(/Saved to Imports as/);
 
-    const streusel = requests.filter((r) => r.url.startsWith('/api'));
-    const provider = requests.filter((r) => r.url.startsWith('https://api.anthropic.com/'));
-    expect(streusel.length).toBeGreaterThanOrEqual(2);
-    expect(provider).toHaveLength(1);
-    for (const r of streusel) {
+    // Every request is same-origin: nothing goes to the provider from the browser.
+    for (const r of requests) expect(r.url.startsWith('/api/')).toBe(true);
+    expect(aiCalls(requests)).toHaveLength(1);
+    const others = requests.filter((r) => !r.url.startsWith('/api/ai/'));
+    expect(others.length).toBeGreaterThanOrEqual(2);
+    for (const r of others) {
       const text = serialize(r);
-      expect(text).not.toContain(KEY);
       expect(text).not.toContain('PROMPT-SENTINEL');
       expect(text).not.toContain('REPLY-SENTINEL');
       expect(text).not.toContain('COMPLETION-SENTINEL');
     }
-    expect(provider[0]!.headers.get('authorization')).toContain(KEY);
-    expect(String(provider[0]!.body)).not.toContain(KEY);
 
     expect(posted).toHaveBeenCalled();
     for (const [message] of posted.mock.calls) {
       const text = JSON.stringify(message);
-      expect(text).not.toContain(KEY);
       expect(text).not.toContain('PROMPT-SENTINEL');
       expect(text).not.toContain('REPLY-SENTINEL');
       expect(['evaluate', 'stop']).toContain((message as { type: string }).type);
     }
-    for (const r of requests) {
-      expect(r.url.startsWith('/api/') || r.url.startsWith('https://api.anthropic.com/')).toBe(
-        true,
-      );
-    }
-    expect(within(document.body).queryByText(KEY)).toBeNull();
   });
 });

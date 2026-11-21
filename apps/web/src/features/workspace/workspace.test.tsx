@@ -73,7 +73,7 @@ describe('layout', () => {
     expect(within(toolbar).getByText('Unsaved track')).toBeInTheDocument();
   });
 
-  it('has Chat, Tracks, Patterns, Imports and Sounds tabs in order, Chat first', () => {
+  it('has Chat, Tracks, Patterns, Imports and Sounds tabs in order, Chat first', async () => {
     fakeApi({});
     renderApp();
     const tabs = within(panel()).getAllByRole('tab');
@@ -85,18 +85,18 @@ describe('layout', () => {
       'Sounds',
     ]);
     expect(tab('Chat')).toHaveAttribute('aria-selected', 'true');
-    expect(within(panel()).getByLabelText('Anthropic API key')).toBeVisible();
+    expect(await within(panel()).findByLabelText('Message')).toBeVisible();
   });
 
   it('switching tabs keeps each tab’s state', async () => {
     fakeApi({ tracks: seeded() });
     const user = renderApp();
-    await user.type(within(panel()).getByLabelText('Anthropic API key'), 'draft-key');
+    await user.type(await within(panel()).findByLabelText('Message'), 'draft message');
     await user.click(tab('Tracks'));
     const search = await within(panel()).findByLabelText('Search Library tracks');
     await user.type(search, 'night');
     await user.click(tab('Chat'));
-    expect(within(panel()).getByLabelText('Anthropic API key')).toHaveValue('draft-key');
+    expect(within(panel()).getByLabelText('Message')).toHaveValue('draft message');
     await user.click(tab('Tracks'));
     expect(within(panel()).getByLabelText('Search Library tracks')).toHaveValue('night');
   });

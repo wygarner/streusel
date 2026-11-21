@@ -8,10 +8,10 @@ const NO_EVALUATOR = {
   group: ['@strudel/*', 'superdough', '@streusel/pattern-gen/headless'],
   message: 'Pattern code runs only in the sandboxed player (src/player).',
 };
-// The user's AI key is read only by the AI feature (#8), and never anywhere near the player.
-const NO_KEY_STORE = {
-  group: ['**/ai/keyStore', '**/ai/keyStore.ts'],
-  message: 'Only features/ai may read the AI key.',
+// The browser never calls the AI provider: the local API holds the key and makes every call (#57).
+const NO_PROVIDER_SDK = {
+  group: ['@anthropic-ai/sdk', '@anthropic-ai/sdk/*'],
+  message: 'The web app reaches the AI only through the local API (src/api/ai.ts).',
 };
 
 export default defineConfig([
@@ -28,14 +28,10 @@ export default defineConfig([
   {
     // architecture.md § Running untrusted code, player-sandbox.md.
     files: ['apps/web/src/**'],
-    ignores: ['apps/web/src/player/**', 'apps/web/src/features/ai/**'],
+    ignores: ['apps/web/src/player/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [NO_EVALUATOR, NO_KEY_STORE] }],
+      'no-restricted-imports': ['error', { patterns: [NO_EVALUATOR, NO_PROVIDER_SDK] }],
     },
-  },
-  {
-    files: ['apps/web/src/features/ai/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [NO_EVALUATOR] }] },
   },
   {
     // The web app bundles @streusel/strudel-docs: its runtime source must stay browser-safe (#54, task brief A14).

@@ -4,8 +4,11 @@
 /** Strudel sample maps and audio files. Every default sample source lives here. */
 export const SAMPLE_HOSTS = ['https://raw.githubusercontent.com'] as const;
 
-/** Third-party origins the parent app may call: the AI provider, called with the user's own key. */
-export const PARENT_CONNECT_HOSTS: readonly string[] = ['https://api.anthropic.com'];
+/**
+ * Third-party origins the parent app may call. None: AI goes through the local API (#57), so a direct
+ * browser call to the provider is a CSP violation.
+ */
+export const PARENT_CONNECT_HOSTS: readonly string[] = [];
 
 /** The app. Never evaluates pattern code, so no 'unsafe-eval'. */
 export const PARENT_CSP = [

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTracks } from './features/tracks/useTracks';
+import { removeRetired } from './lib/storage';
 import { cn } from './lib/utils';
 import { useOperatorTokenPrompt } from './features/auth/OperatorTokenDialog';
 import { useConversion, type ConversionTimings } from './features/convert/useConversion';
@@ -37,6 +38,8 @@ export function App({ sourceUrl, timings }: AppProps) {
   const tracks = useTracks({ ask, starterCode: STARTER_CODE });
   const conversion = useConversion({ ask, onSaved: tracks.importSaved, timings });
   const { route, known } = useRoute();
+  // A browser-held AI key from before #57 is no longer used: don't leave it behind.
+  useEffect(removeRetired, []);
   // Sounds loads its own player, so it mounts on the first visit only (Create's player isn't slowed
   // until then), then stays mounted and hidden like Create, keeping its loaded sounds.
   const [soundsVisited, setSoundsVisited] = useState(route === 'sounds');

@@ -52,7 +52,7 @@ base-uri 'none'; form-action 'none'
 - `data:` in `script-src`: superdough 1.3.0's prebuilt bundle loads its AudioWorklets from a `data:text/javascript` URL, and `audioWorklet.addModule` is governed by `script-src`.
 - Both are acceptable only because the document has no origin and no access to the app. `connect-src` limits pattern code's network reach to the sample host.
 
-**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self' https://api.anthropic.com` (AI generation with the user's own key, #8); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
+**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self'` (AI goes through the local API, #57, so a direct browser call to the provider is a CSP violation); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
 
 ## Self-contained player: no requests to our server
 

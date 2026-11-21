@@ -28,7 +28,7 @@ The approved direction ([server-managed Create AI](../../docs/product-docs/featu
 - The eval uses `buildChatRequest`, which is `buildProviderRequest` applied to `buildChatMessages`. A unit test proves the two produce the same request, so the eval scores what the API sends.
 - Adding a prompt version means extending `AI_PROMPT_VERSIONS` and its allowed block types in `@streusel/shared`, and its settings in `buildProviderRequest`.
 
-Until #57 PR 2 ships, the browser still calls Anthropic directly with `buildChatRequest` (below). PR 2 switches it to the local API.
+The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` output to the local API; `buildChatRequest` (below) is kept for the eval.
 
 ## Chat protocol (v2)
 
