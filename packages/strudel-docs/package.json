@@ -1,0 +1,21 @@
+{
+  "name": "@streusel/strudel-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "snapshot": "node scripts/snapshot.mjs && node scripts/songs-index.mjs"
+  },
+  "devDependencies": {
+    "vitest": "5.1.0"
+  }
+}

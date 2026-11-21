@@ -37,4 +37,19 @@ export default defineConfig([
     files: ['apps/web/src/features/ai/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [NO_EVALUATOR] }] },
   },
+  {
+    // The web app bundles @streusel/strudel-docs: its runtime source must stay browser-safe (#54, task brief A14).
+    files: ['packages/strudel-docs/src/**'],
+    ignores: ['packages/strudel-docs/src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['node:*'], message: 'strudel-docs runs in the browser: no Node APIs.' },
+          ],
+        },
+      ],
+    },
+  },
 ]);

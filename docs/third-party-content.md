@@ -1,4 +1,8 @@
-# Third-party sounds
+# Third-party content
+
+Streusel credits three kinds of third-party content: [sounds](#sounds) the player fetches, the [Strudel documentation](#strudel-documentation-and-api-reference) bundled for the Create agent, and the [example songs](#example-songs) the agent can read.
+
+## Sounds
 
 Streusel's sandboxed player fetches sound maps and audio directly from the authors' public GitHub repositories at the pinned revisions below. Streusel does not copy, bundle, mirror, or rehost this audio. Collections marked “none declared” are used under the project's product decision to credit the author and fetch only from the original, pinned repository; contact the project if a collection should be removed.
 
@@ -15,3 +19,22 @@ Streusel's sandboxed player fetches sound maps and audio directly from the autho
 | General MIDI soundfonts | [felixroos/webaudiofontdata@23ca907](https://github.com/felixroos/webaudiofontdata/tree/23ca907d4370a04fd89ca483a92915e4d6159ab9) | MIT |
 
 The small drum-machine alias map is project data, not audio. It is vendored from `uzu/strudel`'s `website/public/tidal-drum-machines-alias.json`, copied 2026-11-18.
+
+## Strudel documentation and API reference
+
+The Create agent's docs lookups (#54) use a snapshot bundled in [`packages/strudel-docs`](../packages/strudel-docs/README.md), taken from Strudel's own source. It is used under the same license as Streusel.
+
+| Content | Source and pinned revision | License |
+|---|---|---|
+| Documentation and workshop pages (`website/src/pages/{workshop,learn,functions,recipes,understand}`), converted from MDX to Markdown | [uzu/strudel@d198910](https://codeberg.org/uzu/strudel/src/commit/d198910a86fcaecd658ef528bfa6d7884e93490b) (the `@strudel/core@1.2.6` tag; also on the archived [GitHub mirror](https://github.com/tidalcycles/strudel/tree/d198910a86fcaecd658ef528bfa6d7884e93490b)) | AGPL-3.0-or-later; © the Strudel contributors |
+| API reference, extracted from the JSDoc comments of `@strudel/core` and `@strudel/tonal` | the same revision | AGPL-3.0-or-later |
+
+The agent links users to the matching page on [strudel.cc](https://strudel.cc). Streusel never fetches from strudel.cc.
+
+## Example songs
+
+| Collection | Source and pinned revision | Declared license / attribution |
+|---|---|---|
+| strudel-songs-collection | [eefano/strudel-songs-collection@04ec3d6](https://github.com/eefano/strudel-songs-collection/tree/04ec3d64a841b82b016a3c228a23a8c8ce81af24) | none declared; songs by eefano, arranging the credited artists' work where a song says so |
+
+The collection declares no license, so Streusel follows the same rule as the unlicensed sound collections above. It commits only an index (file path, title and credit lines, the Strudel functions each file uses, size), never song code. When the agent reads a song, the browser fetches it from the author's repository at the pinned revision. When the agent adapts a song, it credits it in the chat and in a comment in the user's file. Contact the project if the collection should be removed.
