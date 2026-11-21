@@ -2,7 +2,7 @@
 title: Server-managed Create AI key for localhost Streusel
 type: enhancement
 issue: 57
-status: proposed
+status: approved
 ---
 
 # Task brief: server-managed Create AI key
@@ -149,7 +149,7 @@ No worker, conversion pipeline, upload storage, job schema, lease, claim, heartb
 - Sentinel scans prove credentials and AI/user content appear in neither server/client logs nor non-stream responses, errors, health, status, metrics labels or browser storage.
 - Native development and Compose expose application/database ports only on loopback; the API container has no host-published port.
 - There are no `OPERATOR_TOKEN`, ngrok, hosted script or browser-key code paths in active code/config/docs after PR 3.
-- Full TypeScript, API integration, Playwright sandbox and Compose smoke checks pass. CI must be green before any implementation PR merges.
+- Full TypeScript, API integration, Playwright sandbox and Compose smoke checks pass. CI must be green before any implementation PR merges; while the project works without CI (decided 2026-11-20), each implementation PR must instead record the passing local output of its test-plan commands below, and review treats missing local evidence as blocking.
 
 ## Test plan and commands
 
@@ -236,7 +236,7 @@ Alerting remains **none**, consistent with the localhost-only single-operator pr
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
 | Product docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs and product brief | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | merged by human 2026-11-20 (`4cd3d82`) |
-| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | open; CI did not start (GitHub Actions billing/spending limit), awaiting green CI and human approval |
+| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | open; plan approved by human 2026-11-20; project is working without CI (Actions disabled by billing), awaiting human merge |
 | 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | `Refs #57` | expected; starts from `develop` only after this plan (PR #59) is approved and merged |
 | 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; needs PR 1 merged | expected |
 | 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; needs PR 2 merged | expected final implementation PR |
