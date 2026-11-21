@@ -236,9 +236,9 @@ Alerting remains **none**, consistent with the localhost-only single-operator pr
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
 | Product docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs and product brief | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | merged by human 2026-11-20 (`4cd3d82`) |
-| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | open; plan approved by human 2026-11-20; project is working without CI (Actions disabled by billing), awaiting human merge |
-| 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | `Refs #57` | expected; starts from `develop` only after this plan (PR #59) is approved and merged |
-| 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; needs PR 1 merged | expected |
+| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | merged by human 2026-11-21 (`54513de`); plan approved 2026-11-20. Its body's phrase "does not close #57" auto-closed #57; reopened 2026-11-21 |
+| 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | PR [#60](https://github.com/wygarner/streusel/pull/60), `Refs #57` | merged by human 2026-11-21 (`b9b6f88`) |
+| 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; PR 1 merged | not started; next |
 | 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; needs PR 2 merged | expected final implementation PR |
 
 No branch is based on another task branch. Each implementation branch starts from updated `develop` after its prerequisite merges. The implementation agent owns product-code changes and implementation PRs; engineering reviews them against this brief. Do not merge the planning PR or any implementation PR without explicit human approval, and never merge red CI.
