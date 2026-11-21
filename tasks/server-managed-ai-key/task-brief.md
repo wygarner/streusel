@@ -13,7 +13,7 @@ status: proposed
 - Durable product doc: [Server-managed Create AI](../../docs/product-docs/features/server-managed-create-ai/README.md) (acceptance criteria 1–10)
 - Issue: [#57](https://github.com/wygarner/streusel/issues/57) (`enhancement`, open)
 - Product documentation PR: [#58](https://github.com/wygarner/streusel/pull/58) (merged to `develop`; did not close #57)
-- Engineering planning/specification PR: this branch's PR into `develop` (links without closing #57)
+- Engineering planning/specification PR: [#59](https://github.com/wygarner/streusel/pull/59) (targets `develop`; links without closing #57)
 - Related implemented behavior: [AI-assisted track creation](../../docs/product-docs/features/ai-assisted-track-creation/README.md), [Create workspace](../../docs/product-docs/features/create-workspace/README.md)
 - Related in-flight work: [Create Agent](../../docs/product-docs/features/create-agent/README.md), [Issue #54](https://github.com/wygarner/streusel/issues/54), [task brief](../create-agent-tools/task-brief.md)
 - System contracts:
@@ -236,7 +236,7 @@ Alerting remains **none**, consistent with the localhost-only single-operator pr
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
 | Product docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs and product brief | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | merged by human 2026-11-20 (`4cd3d82`) |
-| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | planning PR, `Refs #57` | open after creation; awaiting green CI and human approval |
+| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | PR [#59](https://github.com/wygarner/streusel/pull/59), `Refs #57` | open; awaiting green CI and human approval |
 | 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | `Refs #57` | expected; starts only after plan approval and PR #58 merge |
 | 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; needs PR 1 merged | expected |
 | 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; needs PR 2 merged | expected final implementation PR |
