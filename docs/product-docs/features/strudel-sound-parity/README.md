@@ -16,7 +16,7 @@ Even once those sounds load, nothing in Streusel shows which sounds exist. Users
 
 ## Target user
 
-Someone writing or pasting Strudel code in Create, including code the AI wrote, who wants to know which sounds they can use. Today that is Wyatt on the hosted instance; later it includes self-hosters.
+Someone writing or pasting Strudel code in Create, including code the AI wrote, who wants to know which sounds they can use. That is the operator running their own Streusel fork on localhost.
 
 ## Product behavior
 
@@ -141,9 +141,9 @@ The eight drum names that pattern-gen emits (`bd sd hh oh cp lt cr rd`) keep the
 
 ## Privacy and security
 
-- **Third-party requests.** Previewing or playing a sound fetches it from the collection's public GitHub repo, as already happens with `raw.githubusercontent.com`. That host sees the user's IP address and which sound files were requested. It never receives pattern code, audio, track names, search text or the AI key. This is acceptable for the hosted instance, which has one user. Self-hosting docs should say which hosts the player contacts.
+- **Third-party requests.** Previewing or playing a sound fetches it from the collection's public GitHub repo, as already happens with `raw.githubusercontent.com`. That host sees the user's IP address and which sound files were requested. It never receives pattern code, audio, track names, search text or the AI key. This is acceptable for a single-operator, localhost-only product. Operator docs should say which hosts the player contacts.
 - **Sandbox is non-negotiable.** Untrusted pattern code keeps running in the opaque-origin iframe. Previews are fixed phrases that the app builds from a known sound name, and they also run only in that iframe. Adding hosts to the player's `connect-src`/`media-src` widens where pattern code can send requests, so the list stays a short, explicit allowlist with no wildcards. Engineering owns that choice and records the reasoning.
-- **No new server involvement.** The player still fetches nothing from Streusel's server (#30). The Sounds page calls no Streusel API. Uploaded audio stays temporary, and the server never sees an AI key. This feature touches neither.
+- **No new server involvement.** The player still fetches nothing from Streusel's server (#30). The Sounds page calls no Streusel API. Uploaded audio stays temporary, and the Anthropic key stays on the local server and never reaches the player or the sound hosts ([Server-managed Create AI](../server-managed-create-ai/README.md)). This feature touches neither.
 - **No new stored data.** Search text and open groups are not persisted. *(Assumption.)*
 - **Licensing.** Streusel is AGPL-3.0. See the licensing decision below. Every collection is credited in the third-party sounds notice.
 

@@ -63,6 +63,7 @@ The complete acceptance criteria are in the [durable product document](../../doc
 - The browser never receives or stores the key; the local API is the only provider path.
 - AI content may transit the local API for the active request but is never retained or logged.
 - Anthropic-only, memory-only chat, no auto-play, undo/Revert/Stop, and the opaque-origin player remain.
+- Hosted-era product docs (deployment and release, saved tracks, side navigation, web app, Strudel sound parity) are reconciled with this decision: the hosted instance, ngrok/OAuth edge and optional operator token are retired, and saved-track backups are the operator's responsibility. This covers the documentation part of acceptance criterion 9 in the durable product document.
 - Engineering owns the API contract, streaming and cancellation mechanics, safe logging schema, configuration validation, localhost enforcement, request limits, and rollout sequencing.
 
 ## Open questions

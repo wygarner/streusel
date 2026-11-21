@@ -1,13 +1,13 @@
 # Web app: audio conversion and safe pattern playback
 
 **Issue:** [#7](https://github.com/wygarner/streusel/issues/7)  
-**Status:** Implemented (PR for #7). Hosted manual playback check pending the `0.1.0` deploy
+**Status:** Implemented (PR for #7). Updated for localhost-only operation by [#57](https://github.com/wygarner/streusel/issues/57).
 
 ## User problem and outcome
 
 A user needs one clear place to submit audio for conversion, see what is happening, inspect the resulting Strudel source, and play or export it safely. The web app must make the temporary nature of the upload and the separation between the application and untrusted pattern code dependable user-visible properties.
 
-The target user is the single hosted-instance user and a self-hosted operator's permitted users. No account, saved server-side pattern library, or share link is introduced.
+The target user is the operator running Streusel on their own machine. No account, saved server-side pattern library, or share link is introduced.
 
 ## Product behavior
 
@@ -17,13 +17,13 @@ The target user is the single hosted-instance user and a self-hosted operator's 
 - The editor presents source as editable code. The player evaluates code only in a separate opaque-origin iframe, never in the parent app.
 - The player supports ready, evaluate, stop, and error interactions. It starts audio only after a user action and permits Strudel sample loading only as needed for playback.
 - The user can copy the source or download it as a JavaScript file. There are no public links, collaborative sessions, or server-side saved patterns.
-- When an installation enables the optional operator token, a 401 response prompts the user once for it and keeps it only in that browser's local storage for later requests.
+- The app has no login or token prompt. Streusel is localhost-only, and the machine boundary is its only access control ([#57](https://github.com/wygarner/streusel/issues/57)).
 
 ## Non-goals
 
 - Changing the jobs API, worker queue, note-event schema, or retention policy.
 - Executing code on the parent application's origin or granting the player same-origin access.
-- Adding accounts, public sharing, browser-to-browser collaboration, AI key management, or a server-held AI key.
+- Adding accounts, authentication, public sharing, browser-to-browser collaboration, or AI key management. (The server-held AI key is now specified by [Server-managed Create AI](../server-managed-create-ai/README.md).)
 - Recovering or showing an original filename after submission.
 
 ## Acceptance criteria
@@ -33,7 +33,7 @@ The target user is the single hosted-instance user and a self-hosted operator's 
 3. Successful conversion results load as editable source; users can copy or download the source without creating a share link.
 4. A test demonstrates that player code cannot read the parent app's local storage or document, including attempted `parent.localStorage` and `top.document` access.
 5. The player runs in an iframe with scripts permitted but no same-origin permission, and source is exchanged through a typed message protocol only.
-6. A manual hosted-instance check verifies synthesized audio can be converted, shown as source, and played after a user action.
+6. A manual check on a local stack verifies synthesized audio can be converted, shown as source, and played after a user action.
 7. Component coverage includes the selection, upload, polling, success, and failed-job states.
 
 ## Privacy and security
@@ -49,7 +49,7 @@ Audio remains temporary under the established API/worker deletion and sweep guar
 
 ## Risks
 
-- Browser autoplay and opaque-origin behavior vary, so hosted-instance playback requires a manual verification in addition to automated isolation checks.
+- Browser autoplay and opaque-origin behavior vary, so playback on a running stack requires a manual verification in addition to automated isolation checks.
 - A message-protocol mistake could disclose parent-app data or execute source outside the intended boundary.
 - Long conversions can leave users uncertain unless the stage states remain clear and resilient to polling failures.
 

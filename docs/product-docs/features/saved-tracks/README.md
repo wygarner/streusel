@@ -12,7 +12,7 @@ With this feature, the user can save the track in Create as a `.js` file on the 
 
 ## Target user
 
-The person running Streusel on their own machine: the single user of the hosted instance, or a self-hoster and whoever they let in. There are no accounts. Anyone who gets past the instance's access gate sees and manages the same saved tracks.
+The operator running Streusel on their own machine. There are no accounts, and Streusel is localhost-only, so the person at that machine sees and manages all saved tracks.
 
 ## Product behavior
 
@@ -90,18 +90,18 @@ The person running Streusel on their own machine: the single user of the hosted 
 10. A failed save, rename or delete shows an error and loses no editor content.
 11. Library and Imports never run pattern code. The player-sandbox isolation test still passes, and opened tracks run only in the opaque-origin player.
 12. Track names, track code and file paths never appear in logs, metrics or error reports. Logs record only the action and its outcome. Imports shows no upload filenames or job history.
-13. When the operator token is enabled, the track actions require it, as every other API action does.
+13. Track actions need no login or token, like every other API action. They are reachable only from the machine running Streusel ([#57](https://github.com/wygarner/streusel/issues/57)).
 14. Empty sections show the updated empty states. The pages work with the keyboard alone and at phone width.
 
 ## Privacy and security
 
 - **Audio stays temporary.** This feature saves only Strudel code. It must not keep audio, upload filenames or any other details of the source file. Generated names must not come from the upload. Auto-saving the *code* does not change the deletion and sweep guarantees for the *audio*.
-- **The AI key stays in the browser.** Saving and opening must not read, store or send the Anthropic key or the operator token. Saved files contain only the code the user can see in the editor.
+- **The AI key stays out of tracks.** The Anthropic key is held only by the local server ([Server-managed Create AI](../server-managed-create-ai/README.md)). Saving and opening must not read, store or send it. Saved files contain only the code the user can see in the editor.
 - **Untrusted code stays sandboxed.** Saved files are untrusted code, whether they came from the user, the AI or a conversion, and could have been edited on disk outside Streusel. They must only ever be evaluated in the player sandbox. The app must never evaluate them, and listing tracks must not evaluate them either.
 - **New stored data.** This reverses the v1 rule "no saved patterns on the server" ([architecture.md § Out of scope](../../../system-docs/engineering/architecture.md#out-of-scope-for-v1)), but only for tracks the user explicitly saves on their own instance. Track names may contain artist or song names, so they are treated like filenames: never logged.
-- **Access.** There are no accounts. Anyone past the instance's gate (ngrok OAuth on the hosted instance, `OPERATOR_TOKEN` for self-hosters) can list, open, change and delete every saved track. That is acceptable for single-user, local use.
+- **Access.** There are no accounts and no authentication. Anyone who can reach the local Streusel stack can list, open, change and delete every saved track, so Streusel is localhost-only. That is acceptable for single-operator, local use; exposing the stack beyond the machine is unsupported.
 - **Derivative works.** Imported tracks may be derived from someone else's recording. They stay private on the operator's machine, and there is no sharing.
-- **Backups.** The hosted instance's backup plan covers only Postgres today. Saved tracks are user content that cannot be regenerated, so engineering must make sure the hosted backup covers them, or say clearly that it does not.
+- **Backups.** Streusel does not back up saved tracks. They are plain files on the operator's machine, and the operator backs them up like any other files. Operator documentation must say so plainly.
 
 ## Decisions and assumptions
 
@@ -118,7 +118,7 @@ The person running Streusel on their own machine: the single user of the hosted 
 - **Assumption:** Streusel tracks only one current track in Create. Duplicating a track ("Save as") is not part of v1, and New starts a blank, unsaved track.
 - **Assumption:** The track folders are excluded from git by default.
 - **Assumption:** Duplicate names are rejected, not renamed automatically.
-- **For engineering to decide:** where the auto-save happens (in the browser after code generation, or elsewhere) and how a crash between "conversion done" and "track saved" is handled; how a unique generated name is chosen; how conversion state moves to the Imports page; where the folders live and how they reach the containers (bind mount or volume) for both `pnpm dev` and the compose stack; the API shape and changes to the shared contracts; how track names map to filenames and how path traversal is prevented; how the files are written so a crash never leaves a half-written track; any limits on file size and track count; how tracks are identified; how the hosted backup covers the folders; and the updates to architecture.md, stack.md and configuration-and-secrets.md that record the change.
+- **For engineering to decide:** where the auto-save happens (in the browser after code generation, or elsewhere) and how a crash between "conversion done" and "track saved" is handled; how a unique generated name is chosen; how conversion state moves to the Imports page; where the folders live and how they reach the containers (bind mount or volume) for both `pnpm dev` and the compose stack; the API shape and changes to the shared contracts; how track names map to filenames and how path traversal is prevented; how the files are written so a crash never leaves a half-written track; any limits on file size and track count; how tracks are identified; and the updates to architecture.md, stack.md and configuration-and-secrets.md that record the change.
 
 ## Open product questions
 
@@ -133,7 +133,7 @@ The person running Streusel on their own machine: the single user of the hosted 
 - **Leaking names:** track names may identify copyrighted songs. Logging them, or committing the folders by accident, breaks the privacy promises.
 - **Doc drift:** architecture.md says saved patterns are out of scope for v1. If that isn't updated, the docs contradict the product.
 - **Clutter:** auto-saving every conversion, including test runs and poor results, can fill Imports quickly. Rename and Delete are the only tools for cleaning it up in v1.
-- **Hosted instance:** containers run as uid 10001. If the files on the host have the wrong owner or permissions, saving can fail or the user may not be able to read the files.
+- **File ownership:** containers run as uid 10001. If the files on the host have the wrong owner or permissions, saving can fail or the user may not be able to read the files.
 
 ## Related constraints
 
