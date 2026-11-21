@@ -22,6 +22,12 @@ export const FAILURE_MESSAGES: Record<FailureCode, string> = {
   already_imported: 'That conversion was already saved.',
   tracks_full: 'This track folder is full.',
   tracks_unavailable: 'Saved tracks are unavailable right now.',
+  // AI route codes (#57). Conversion never returns them; listed because this record is exhaustive.
+  ai_not_configured: 'AI isn’t set up on this server. Add an Anthropic key to its configuration.',
+  ai_auth: 'Anthropic rejected this server’s key. Check the server configuration.',
+  ai_rate_limited: 'Anthropic is rate-limiting this server. Wait a moment and try again.',
+  ai_provider_unavailable: 'Couldn’t reach Anthropic from this server. Try again.',
+  ai_failed: 'The AI request failed. Try again.',
   expired: 'That conversion’s result has expired. Convert the file again.',
   network: 'Couldn’t reach the server. Check your connection and try again.',
   bad_response: 'The server sent a response we didn’t understand. Try again.',

@@ -18,6 +18,7 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
 | `TRACKS_DIR` | `./tracks` | | Library, Imports and Patterns `.js` files (`library/`, `imports/`, `patterns/`). Track and pattern names, previews and paths are user content and must never be logged |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
+| `ANTHROPIC_API_KEY` | unset | **Yes** | Server-only key for Create AI (#57). Unset or empty means AI isn't configured: `GET /ai/status` reports `{ configured: false }`, `POST /ai/messages` returns 503 `ai_not_configured`, and `/health` stays `ok`. Read only by `apps/api/src/ai/provider.ts`; never logged, returned, or passed to the web or worker. Compose doesn't pass it yet; #57 PR 3 adds that. Until #57 PR 2 ships, the web still uses the browser key below |
 
 ## Worker
 

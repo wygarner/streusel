@@ -14,6 +14,11 @@ export interface ApiConfig {
   /** Trust X-Forwarded-For from the reverse proxy (Caddy) so rate limits key on the real client IP. */
   trustProxy: boolean;
   settings: OperatorSettings;
+  /**
+   * Server-only Anthropic key for Create AI (#57). Unset or empty means AI is not configured. Secret:
+   * never log this object, return it, or pass it to the web, worker or a request decoration.
+   */
+  anthropicApiKey?: string;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ApiConfig {
@@ -28,5 +33,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     tracksDir: env.TRACKS_DIR ?? './tracks',
     trustProxy: env.TRUST_PROXY === 'true',
     settings: parseOperatorSettings(env),
+    anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() || undefined,
   };
 }

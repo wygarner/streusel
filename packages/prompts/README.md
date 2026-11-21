@@ -13,11 +13,22 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `src/generated/prompts.ts` | **Generated, committed. Don't edit.** `prompts:check` and a unit test fail when it's out of date. In CI, `pnpm build` regenerates it and the next step (`git diff --exit-code`) fails if the committed copy was stale |
 | `src/v1/system.ts` | Exports `SYSTEM_V1`, `CODE_RULES` and `STRUDEL_REFERENCE` from the generated module, plus the `DRUM_SOUNDS`/`SYNTH_SOUNDS`/`EXTRA_SAMPLES` arrays (also written literally in the Markdown; a test keeps them in step) |
 | `src/v2/system.ts` | Exports `SYSTEM_V2` and the `<file>` tags (`FILE_OPEN`, `FILE_CLOSE`; a test checks the Markdown uses the same tags) |
-| `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatRequest({ turns, message, currentCode })` and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET`. All build the exact Messages API request the browser and the eval send |
+| `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatMessages({ turns, message, currentCode })` (the bounded messages a client sends to the local API), `buildProviderRequest(envelope)` (the fixed provider request for a validated `AiMessagesRequest`), `buildChatRequest(input)` (both together, for the eval) and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `MAX_TOKENS`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET` (re-exported from `@streusel/shared`'s `AI_CONTEXT_BUDGET`) |
 | `src/eval/` | The eval harness (Node only; it uses the headless evaluator). `report.ts` builds the per-version report |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
 
 `src/index.ts` is browser-safe: no evaluator and no network. The browser calls Anthropic itself in `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2), with the user's key. v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
+
+## Server transport boundary (#57)
+
+The approved direction ([server-managed Create AI](../../docs/product-docs/features/server-managed-create-ai/README.md), [task brief](../../tasks/server-managed-ai-key/task-brief.md)) moves the provider call into the local API:
+
+- A client builds only the conversation: `buildChatMessages(input)` returns `{ messages, trimmed }`. It sends `{ promptVersion: 'v2', messages }` to `POST /ai/messages`. `AiMessagesRequest` in `@streusel/shared` validates that body strictly.
+- The API (`apps/api/src/ai/provider.ts`, the only runtime module with the key) calls `buildProviderRequest(envelope)`. Model, effort, token limit, system prompt and betas come from the prompt version here. A client can never choose them.
+- The eval uses `buildChatRequest`, which is `buildProviderRequest` applied to `buildChatMessages`. A unit test proves the two produce the same request, so the eval scores what the API sends.
+- Adding a prompt version means extending `AI_PROMPT_VERSIONS` and its allowed block types in `@streusel/shared`, and its settings in `buildProviderRequest`.
+
+Until #57 PR 2 ships, the browser still calls Anthropic directly with `buildChatRequest` (below). PR 2 switches it to the local API.
 
 ## Chat protocol (v2)
 

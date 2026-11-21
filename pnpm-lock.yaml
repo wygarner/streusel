@@ -37,12 +37,18 @@ importers:
 
   apps/api:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: 1.10.0
+        version: 1.10.0(zod@4.6.7)
       '@fastify/multipart':
         specifier: 10.1.9
         version: 10.1.9
       '@fastify/rate-limit':
         specifier: 11.2.2
         version: 11.2.2
+      '@streusel/prompts':
+        specifier: workspace:*
+        version: link:../../packages/prompts
       '@streusel/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -211,6 +217,9 @@ importers:
       '@streusel/pattern-gen':
         specifier: workspace:*
         version: link:../pattern-gen
+      '@streusel/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@strudel/transpiler':
         specifier: 1.2.6
         version: 1.2.6

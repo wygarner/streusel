@@ -13,8 +13,14 @@ import { checkOutput, passed } from './eval/checks.js';
 import { isChat, loadFixtures } from './eval/fixtures.js';
 import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
+import { AiMessagesRequest } from '@streusel/shared';
 import {
+  buildChatMessages,
   buildChatRequest,
+  buildProviderRequest,
+  CHAT_PROMPT_VERSION,
+  EFFORT,
+  MAX_TOKENS,
   buildRequest,
   CHANGED_FILE_MARK,
   CHAT_CONTEXT_BUDGET,
@@ -310,6 +316,64 @@ describe('buildChatRequest', () => {
     ]);
     const total = messages.flatMap((m) => m.content).reduce((n, c) => n + c.text.length, 0);
     expect(total).toBeLessThanOrEqual(CHAT_CONTEXT_BUDGET);
+  });
+});
+
+describe('server transport boundary (#57)', () => {
+  const input = {
+    turns: [
+      { role: 'user', text: 'a techno beat' },
+      { role: 'assistant', text: 'Here is a beat.', changedFile: true },
+    ] satisfies ChatTurn[],
+    message: 'busier hats',
+    currentCode: 's("bd*4")',
+  };
+
+  it('builds messages the API accepts', () => {
+    const { messages } = buildChatMessages(input);
+    const envelope = { promptVersion: CHAT_PROMPT_VERSION, messages };
+    expect(AiMessagesRequest.parse(envelope)).toEqual(envelope);
+  });
+
+  it('produces exactly the pre-#57 v2 request from the envelope', () => {
+    const { messages, trimmed } = buildChatMessages(input);
+    const viaApi = buildProviderRequest({ promptVersion: 'v2', messages });
+    const legacy = buildChatRequest(input);
+    expect(legacy.trimmed).toBe(trimmed);
+    expect(viaApi).toEqual(legacy.request);
+    expect(viaApi).toEqual({
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: EFFORT },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: SYSTEM_V2,
+      messages,
+    });
+  });
+
+  it('never lets envelope fields choose provider settings', () => {
+    const request = buildProviderRequest({
+      promptVersion: 'v2',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'x' }] }],
+      // Extra fields are stripped by the API's schema; the builder ignores them regardless.
+      ...({ model: 'other', system: 'evil', max_tokens: 1 } as object),
+    } as Parameters<typeof buildProviderRequest>[0]);
+    expect(request.model).toBe(MODEL);
+    expect(request.system).toBe(SYSTEM_V2);
+    expect(request.max_tokens).toBe(MAX_TOKENS);
+  });
+
+  it('builds valid envelopes for every chat fixture', () => {
+    for (const f of loadFixtures().filter(isChat)) {
+      const { messages } = buildChatMessages({
+        turns: f.turns ?? [],
+        message: f.message,
+        currentCode: f.currentCode,
+      });
+      expect(AiMessagesRequest.safeParse({ promptVersion: 'v2', messages }).success).toBe(true);
+    }
   });
 });
 

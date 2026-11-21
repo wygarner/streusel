@@ -1,6 +1,12 @@
-// Browser-safe: no evaluator, no network. The browser and the eval harness build requests here, so both
-// send exactly the same thing to the provider.
+// Browser-safe: no evaluator, no network. The browser builds chat messages here; the local API and the
+// eval harness turn them into the provider request here, so both send exactly the same thing (#57).
 import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import {
+  AI_CONTEXT_BUDGET,
+  type AiMessage,
+  type AiMessagesRequest,
+  type AiPromptVersion,
+} from '@streusel/shared';
 import { SYSTEM_V1 } from './v1/system.js';
 import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 
@@ -10,7 +16,7 @@ import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
  */
 export const PROMPT_VERSION = 'v1';
 /** The version behind `buildChatRequest` (the Create workspace chat). */
-export const CHAT_PROMPT_VERSION = 'v2';
+export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
 export const EFFORT = 'medium' as const;
@@ -78,7 +84,7 @@ export interface ChatInput {
  * Character budget for everything sent as messages (earlier turns, the new message and the file).
  * Over it, the oldest turns are dropped; the new message and the current file are always sent.
  */
-export const CHAT_CONTEXT_BUDGET = 120_000;
+export const CHAT_CONTEXT_BUDGET = AI_CONTEXT_BUDGET;
 
 export const CHANGED_FILE_MARK = '[changed the file]';
 
@@ -110,8 +116,12 @@ function alternate(messages: ApiMessage[]): ApiMessage[] {
 
 const size = (m: ApiMessage) => m.content.reduce((n, c) => n + c.text.length, 0);
 
-export function buildChatRequest(input: ChatInput): {
-  request: BetaMessageStreamParams;
+/**
+ * The v2 conversation messages for one chat turn: what the browser sends to the local API's
+ * `POST /ai/messages` (#57). Bounded by `CHAT_CONTEXT_BUDGET`.
+ */
+export function buildChatMessages(input: ChatInput): {
+  messages: AiMessage[];
   /** True when older turns were left out to fit CHAT_CONTEXT_BUDGET. */
   trimmed: boolean;
 } {
@@ -137,17 +147,42 @@ export function buildChatRequest(input: ChatInput): {
     history = history.slice(1);
     trimmed = true;
   }
+  return { messages: alternate([...history, latest]), trimmed };
+}
+
+/** Repository-owned settings per prompt version. Clients choose only the version. */
+const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string }> = {
+  v2: { system: SYSTEM_V2 },
+};
+
+/**
+ * Turns a validated `AiMessagesRequest` into the exact provider request. The local API (the only
+ * runtime caller with network credentials) and the eval both use this, so they send the same thing.
+ * Model, effort, token limit, system prompt and betas are fixed here, never taken from the client.
+ */
+export function buildProviderRequest(envelope: AiMessagesRequest): BetaMessageStreamParams {
+  const { system } = PROVIDER_SETTINGS[envelope.promptVersion];
   return {
-    request: {
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      thinking: { type: 'adaptive' },
-      output_config: { effort: EFFORT },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: SYSTEM_V2,
-      messages: alternate([...history, latest]),
-    },
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    thinking: { type: 'adaptive' },
+    output_config: { effort: EFFORT },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system,
+    messages: envelope.messages,
+  };
+}
+
+/** v2 chat request, as built before #57. Kept for the eval; equals `buildProviderRequest` of the messages. */
+export function buildChatRequest(input: ChatInput): {
+  request: BetaMessageStreamParams;
+  /** True when older turns were left out to fit CHAT_CONTEXT_BUDGET. */
+  trimmed: boolean;
+} {
+  const { messages, trimmed } = buildChatMessages(input);
+  return {
+    request: buildProviderRequest({ promptVersion: CHAT_PROMPT_VERSION, messages }),
     trimmed,
   };
 }
