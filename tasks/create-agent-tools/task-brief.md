@@ -5,6 +5,8 @@ issue: 54
 status: approved
 ---
 
+> **Dependency update (Issue #57):** The approved [server-managed AI plan](../server-managed-ai-key/task-brief.md) supersedes this brief's browser-key and direct-browser-provider assumptions. `runAgentTurn` remains network-free and receives an injected stream, but the web stream must call the typed local `/api/ai/messages` transport after #57 PR 2. Do not reintroduce `@anthropic-ai/sdk`, `keyStore`, or `api.anthropic.com` in the web implementation. The tools, prompt, eval and UI requirements below remain in force; sequence this task's remaining agent-loop/web branches with #57 as described there.
+
 # Task brief: Create Agent tools and prompts
 
 ## Links
