@@ -1,5 +1,7 @@
 # Create workspace: full-screen editor with a side panel
 
+> **AI-key direction:** [Issue #57](https://github.com/wygarner/streusel/issues/57) supersedes Create's browser-held key and direct provider path with one operator-managed server key for strictly localhost operation. Existing layout and editing behavior remain; see [Server-managed Create AI](../server-managed-create-ai/README.md).
+
 **Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
 **Status:** Implemented: patterns API ([#48](https://github.com/wygarner/streusel/pull/48)), chat prompt ([#49](https://github.com/wygarner/streusel/pull/49)), workspace layout and browse tabs ([#51](https://github.com/wygarner/streusel/pull/51)), the chat ([#52](https://github.com/wygarner/streusel/pull/52)), and the Sounds tab (committed to `develop`). The live prompt eval has not run yet: the repo has no `ANTHROPIC_API_KEY` secret. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
 **Builds on:** [Side navigation](../side-navigation/README.md) (#37), [Saved tracks](../saved-tracks/README.md) (#40), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41)

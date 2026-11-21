@@ -4,6 +4,8 @@
 > Every later doc, agent prompt and CI job refers to this file. When a decision changes, update this file in the same PR.
 > Architecture principles: [architecture.md](architecture.md).
 
+> **Approved target change, not yet implemented:** [Issue #57](https://github.com/wygarner/streusel/issues/57) makes Streusel strictly localhost-only with one operator-managed server-side Anthropic key and no accounts or authentication. It supersedes the hosted/ngrok, operator-token, and browser-held-key decisions recorded below. Engineering owns the coordinated stack, configuration, deployment, and release updates; current rows continue to describe the running implementation until #57 lands.
+
 | Area | Decision | Why |
 |---|---|---|
 | **License** | AGPL-3.0 (in `LICENSE`). The app links to its source. | Strudel (`@strudel/*`, `superdough`) is AGPL-3.0-or-later and Streusel bundles it. The hosted private instance still offers source to anyone it serves. |

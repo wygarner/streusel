@@ -3,6 +3,8 @@
 **Issue:** [#8](https://github.com/wygarner/streusel/issues/8)  
 **Status:** Implemented (PR for #8). The one-shot *Write with AI* form was replaced by the Create chat in #46; see [Create workspace § Chat tab](../create-workspace/README.md#chat-tab). The key, privacy and sandbox rules below still apply. Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
 
+> **Approved supersession:** [Issue #57](https://github.com/wygarner/streusel/issues/57) replaces browser-held BYOK with one operator-managed server key for strictly localhost operation. This document describes the current implementation until #57 lands; the [server-managed Create AI product document](../server-managed-create-ai/README.md) defines the target behavior.
+
 ## User problem and outcome
 
 A user wants help drafting a new Strudel pattern or revising the pattern they are editing, without giving Streusel custody of an AI-provider key or prompt. The result should appear progressively in the editor and remain subject to the same sandbox boundary as any other untrusted pattern.

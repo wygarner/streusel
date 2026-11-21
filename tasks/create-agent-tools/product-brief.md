@@ -5,6 +5,8 @@ issue: 54
 status: ready-for-engineering-planning
 ---
 
+> **Dependency update:** [Issue #57](https://github.com/wygarner/streusel/issues/57) supersedes the browser-held key and direct provider path assumed below. The agent tools and prompt requirements remain, but provider turns must follow the [server-managed Create AI product document](../../docs/product-docs/features/server-managed-create-ai/README.md). Engineering must coordinate sequencing with #57.
+
 # Product brief: Create Agent tools and prompts
 
 Durable product doc: [docs/product-docs/features/create-agent/README.md](../../docs/product-docs/features/create-agent/README.md). The doc is the source of truth; this brief summarizes it for planning.

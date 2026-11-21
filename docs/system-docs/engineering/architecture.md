@@ -3,6 +3,8 @@
 > **Status:** Not yet implemented. These are the day-one decisions from the bootstrap guide (§2). Nothing below is built yet.
 > **Source of truth:** this file, until code exists. Stack choices live in [stack.md](stack.md).
 
+> **Approved charter change, not yet implemented:** [Issue #57](https://github.com/wygarner/streusel/issues/57) changes Streusel to a strictly localhost-only, open-source application with one operator-managed server-side Anthropic key, no accounts or authentication, and transient AI traffic through the local API. This supersedes the hosted/ngrok and browser-held-key direction below. Engineering must reconcile this document, [stack.md](stack.md), configuration/privacy docs, and deployment artifacts as part of #57; until then, the remaining sections describe the current implementation.
+
 ## What Streusel is
 
 Streusel turns audio into [Strudel](https://strudel.cc) patterns and helps people write new ones with AI. It has two features:
