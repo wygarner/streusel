@@ -4,6 +4,8 @@
 > **Brief:** [tasks/create-agent-tools/product-brief.md](../../../../tasks/create-agent-tools/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46, the Chat tab), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41), [Saved tracks](../saved-tracks/README.md) (#40)
 
+> **AI-key direction:** [Issue #57](https://github.com/wygarner/streusel/issues/57) supersedes browser-held BYOK and the browser-direct provider path. The tools and expertise in this document remain product requirements, but their provider turns will use the operator-managed local-server path defined in [Server-managed Create AI](../server-managed-create-ai/README.md).
+
 ## User problem and outcome
 
 The Create chat agent works blind. It sees only the conversation and the current file. It knows 27 sound names, although the player loads the whole Strudel catalogue. It can't look at the user's own Tracks, Patterns or Imports. It can't check how a Strudel function works, and it has never seen how other people write Strudel. Its prompt is TypeScript string constants, which are hard to read and review.

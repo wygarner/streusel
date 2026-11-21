@@ -2,6 +2,8 @@
 
 > **Source of truth:** `apps/api/src/config.ts`, `docker-compose.yml`, `.env.example`, `deploy/hosted/.env.example`, `packages/shared/src/settings.ts`, `apps/api/.env.example`, `apps/web/.env.example`.
 
+> **Approved target change, not yet implemented:** [Issue #57](https://github.com/wygarner/streusel/issues/57) moves the Anthropic credential from browser storage to one operator-managed, server-only environment variable for strictly localhost operation. The browser key row and hosted/authentication configuration below describe the current implementation until #57 lands. The target privacy and secret-handling requirements are in [Server-managed Create AI](../../product-docs/features/server-managed-create-ai/README.md).
+
 All configuration is environment variables. A restart picks up a change. Nothing secret is committed. Hosted-instance values live on the Mac, outside the repo.
 
 ## API
