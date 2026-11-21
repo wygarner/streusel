@@ -1,0 +1,16 @@
+{
+  "id": "agent-melody-over-chords",
+  "mode": "agent",
+  "message": "Add a lead melody over these chords on the triangle synth.",
+  "currentCode": "setcps(100/60/4)\n\nstack(\n  // chords in A minor\n  note(\"<[a3,c4,e4] [f3,a3,c4] [c4,e4,g4] [g3,b3,d4]>\").s(\"gm_epiano1\").gain(0.5),\n  note(\"<a1 f1 c2 g1>\").s(\"gm_acoustic_bass\"),\n)\n",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 100,
+    "instruments": ["triangle"],
+    "keepInstruments": ["gm_epiano1", "gm_acoustic_bass"],
+    "scale": "A:minor",
+    "parts": ["triangle"],
+    "minPitches": 4
+  },
+  "reference": "Added a triangle lead built on a three-note motif that lands on a chord tone at the start of each bar and answers itself in the second half.\n<file>\nsetcps(100/60/4)\n\nstack(\n  // chords in A minor\n  note(\"<[a3,c4,e4] [f3,a3,c4] [c4,e4,g4] [g3,b3,d4]>\").s(\"gm_epiano1\").gain(0.5),\n  note(\"<a1 f1 c2 g1>\").s(\"gm_acoustic_bass\"),\n  // lead\n  note(\"<[e5 ~ d5 c5] [a4 ~ c5 ~] [g5 ~ e5 d5] [b4 ~ d5 ~]>\").s(\"triangle\").gain(0.5),\n)\n</file>"
+}

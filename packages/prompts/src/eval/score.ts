@@ -1,26 +1,63 @@
+import type { AiToolName } from '@streusel/shared';
 import { parseChatReply } from '../index.js';
-import { checkOutput, passed, type CheckResult } from './checks.js';
-import { isChat, type Fixture } from './fixtures.js';
+import type { EvalCatalog } from './catalog.js';
+import { checkOutput, passed, type CheckOptions, type CheckResult } from './checks.js';
+import { DEFAULT_FORBID, isAgent, isConversation, type Fixture } from './fixtures.js';
 
 export interface Score {
-  /** Checks 1–5 (and 8) on the code. null for a chat reply that rightly has no file. */
+  /** Checks 1–5, 8 and 10–14 on the code. null for a chat reply that rightly has no file. */
   check: CheckResult | null;
-  /** Check 6, chat only: a <file> block is present exactly when expected. null for v1 fixtures. */
+  /** Check 6, chat and agent only: a <file> block is present exactly when expected. null for v1. */
   file: boolean | null;
+  /**
+   * Check 9, agent fixtures only: every expected tool was called. null when the fixture expects none,
+   * or when no tools ran (the dry run scores a reference reply).
+   */
+  tools: boolean | null;
+  /** Check 9: expected tools that weren't called. */
+  missingTools: string[];
+}
+
+export interface ScoreContext {
+  /** The tools the turn called (live v3 runs). Omitted for the dry run and for v1/v2. */
+  toolsCalled?: readonly AiToolName[];
+  /** The fixture catalogue, for check 12 on agent fixtures. */
+  catalog?: EvalCatalog;
+}
+
+function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
+  if (!isAgent(f)) return {};
+  return {
+    ...(f.expectCredit ? { credit: new RegExp(f.expectCredit) } : {}),
+    forbid: (f.forbid ?? DEFAULT_FORBID).map((p) => new RegExp(p)),
+    ...(ctx.catalog ? { catalog: ctx.catalog } : {}),
+  };
 }
 
 /**
- * Scores one output. v1 fixtures: `output` is the code. Chat fixtures: `output` is the whole reply;
- * the file block (if any) is scored as code (check 7).
+ * Scores one output. v1 fixtures: `output` is the code. Chat and agent fixtures: `output` is the
+ * whole reply; the file block (if any) is scored as code (check 7).
  */
-export async function scoreOutput(f: Fixture, output: string): Promise<Score> {
-  if (!isChat(f)) return { check: await checkOutput(output, f.constraints), file: null };
+export async function scoreOutput(
+  f: Fixture,
+  output: string,
+  ctx: ScoreContext = {},
+): Promise<Score> {
+  let tools: boolean | null = null;
+  let missingTools: string[] = [];
+  if (isAgent(f) && f.expectTools?.length && ctx.toolsCalled) {
+    missingTools = f.expectTools.filter((t) => !ctx.toolsCalled!.includes(t));
+    tools = missingTools.length === 0;
+  }
+  if (!isConversation(f))
+    return { check: await checkOutput(output, f.constraints), file: null, tools, missingTools };
   const reply = parseChatReply(output);
   const hasFile = reply.file?.complete === true;
   const file = hasFile === f.expectFile;
-  if (!hasFile) return { check: null, file };
-  return { check: await checkOutput(reply.file!.code, f.constraints), file };
+  if (!hasFile) return { check: null, file, tools, missingTools };
+  const check = await checkOutput(reply.file!.code, f.constraints, agentOptions(f, ctx));
+  return { check, file, tools, missingTools };
 }
 
 export const scorePassed = (s: Score): boolean =>
-  s.file !== false && (s.check ? passed(s.check) : s.file === true);
+  s.file !== false && s.tools !== false && (s.check ? passed(s.check) : s.file === true);

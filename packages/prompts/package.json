@@ -21,6 +21,7 @@
     "@anthropic-ai/sdk": "1.10.0",
     "@streusel/pattern-gen": "workspace:*",
     "@streusel/shared": "workspace:*",
+    "@streusel/strudel-docs": "workspace:*",
     "@strudel/transpiler": "1.2.6"
   },
   "devDependencies": {

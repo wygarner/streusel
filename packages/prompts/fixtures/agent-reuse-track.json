@@ -1,0 +1,20 @@
+{
+  "id": "agent-reuse-track",
+  "mode": "agent",
+  "library": {
+    "library": ["night-drive", "sunday-keys"],
+    "patterns": ["offbeat-hats"]
+  },
+  "message": "Put the bassline from my track night-drive under this beat.",
+  "currentCode": "setcps(118/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n)\n",
+  "expectFile": true,
+  "expectTools": ["list_saved", "read_saved"],
+  "constraints": {
+    "bpm": 118,
+    "instruments": ["sawtooth"],
+    "keepInstruments": ["bd", "cp", "hh"],
+    "scale": "D:minor",
+    "parts": ["sawtooth"]
+  },
+  "reference": "Added the D minor sawtooth bassline from night-drive under your drums, unchanged apart from sitting in this file.\n<file>\nsetcps(118/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass (from night-drive)\n  note(\"<[d2 ~ d2 f2] [~ d2 a1 ~] [bb1 ~ bb1 c2] [~ a1 a1 ~]>\").s(\"sawtooth\").lpf(600).release(0.1),\n)\n</file>"
+}

@@ -1,30 +1,50 @@
 // The eval report: markdown, one section per prompt version, each with its own pass rate (task
 // brief A19), so a version's score is never mixed with another's. Printed to stdout and appended to
 // $GITHUB_STEP_SUMMARY by run.ts. Contains fixture ids, check results and safe notes only.
-import { CHAT_PROMPT_VERSION, EFFORT, MODEL, PROMPT_VERSION } from '../index.js';
+import {
+  AGENT_PROMPT_VERSION,
+  CHAT_PROMPT_VERSION,
+  EFFORT,
+  MODEL,
+  PROMPT_VERSION,
+} from '../index.js';
 import { EVAL_CYCLES } from './checks.js';
-import { isChat, type Fixture } from './fixtures.js';
+import { isAgent, isChat, isConversation, type Fixture } from './fixtures.js';
 import { scorePassed, type Score } from './score.js';
 
 export interface Row {
   fixture: Fixture;
+  /** The prompt version this row scored. */
+  version: string;
+  /** 1-based run number when the eval repeats (`--repeat`). */
+  run?: number;
   score: Score | null;
   stopReason: string | null;
+  /** v3: lookups made in the turn. */
+  lookups?: number;
   error?: string;
   seconds: number;
 }
 
 const mark = (v: boolean | null) => (v === null ? '–' : v ? '✅' : '❌');
 
-/** The prompt version a fixture is scored against: v1 for new/edit, the chat version for chat. */
-export const versionOf = (f: Fixture) => (isChat(f) ? CHAT_PROMPT_VERSION : PROMPT_VERSION);
+/**
+ * The prompt versions a fixture is scored against: v1 for new/edit; v2 and v3 for chat fixtures
+ * (so v3 is compared with v2 on the same fixtures); v3 alone for agent fixtures.
+ */
+export const versionsOf = (f: Fixture): string[] =>
+  isAgent(f)
+    ? [AGENT_PROMPT_VERSION]
+    : isChat(f)
+      ? [CHAT_PROMPT_VERSION, AGENT_PROMPT_VERSION]
+      : [PROMPT_VERSION];
 
 /**
  * One section per prompt version, each with its own pass rate, so versions are never averaged
- * together (task brief A19). Versions appear in the order their first fixture does.
+ * together (task brief A19). Versions appear in order (v1, v2, v3).
  */
 export function report(rows: Row[], dryRun: boolean): string {
-  const versions = [...new Set(rows.map((r) => versionOf(r.fixture)))];
+  const versions = [...new Set(rows.map((r) => r.version))].sort();
   const lines = [
     `## Prompt eval${dryRun ? ' (dry run: reference outputs)' : ''}`,
     '',
@@ -32,32 +52,53 @@ export function report(rows: Row[], dryRun: boolean): string {
     '',
   ];
   for (const version of versions) {
-    const own = rows.filter((r) => versionOf(r.fixture) === version);
+    const own = rows.filter((r) => r.version === version);
     lines.push(...versionTable(version, own), '');
   }
   return lines.join('\n');
 }
 
+const pct = (ok: number, n: number) => Math.round((100 * ok) / Math.max(n, 1));
+
 function versionTable(version: string, rows: Row[]): string[] {
   const ok = rows.filter((r) => r.score && scorePassed(r.score)).length;
-  const lines = [
-    `### ${version}: ${ok}/${rows.length} passed (${Math.round((100 * ok) / Math.max(rows.length, 1))}%)`,
-    '',
-    '| Fixture | File | Parses | Evaluates | Events | Tempo | Instruments | Kept | Notes |',
-    '|---|---|---|---|---|---|---|---|---|',
-  ];
+  const agentCols = rows.some((r) => isAgent(r.fixture) || r.lookups !== undefined);
+  const lines = [`### ${version}: ${ok}/${rows.length} passed (${pct(ok, rows.length)}%)`, ''];
+  // With repeated runs, a pass count per fixture comes first (success: ≥ 2 of 3 per agent fixture).
+  if (rows.some((r) => (r.run ?? 1) > 1)) {
+    lines.push('| Fixture | Passed runs |', '|---|---|');
+    for (const id of [...new Set(rows.map((r) => r.fixture.id))]) {
+      const own = rows.filter((r) => r.fixture.id === id);
+      const passedRuns = own.filter((r) => r.score && scorePassed(r.score)).length;
+      lines.push(`| ${id} | ${passedRuns}/${own.length} |`);
+    }
+    lines.push('');
+  }
+  const head = ['Fixture', 'File', 'Parses', 'Evaluates', 'Events', 'Tempo', 'Instruments', 'Kept'];
+  if (agentCols) head.push('Tools', 'Credit', 'Clean', 'Catalogue', 'Key', 'Groove');
+  head.push('Notes');
+  lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
     const c = r.score?.check ?? null;
     // A chat reply that rightly has no file skips the code checks.
     const noCode = r.score !== null && c === null;
     const cell = (v: boolean | null | undefined) => (noCode ? '–' : mark(v ?? false));
+    const opt = (v: boolean | null | undefined) => (noCode || v === null ? '–' : mark(v ?? false));
     const notes = [
       r.stopReason && r.stopReason !== 'end_turn' ? `stop: ${r.stopReason}` : '',
+      r.lookups !== undefined ? `${r.lookups} lookups` : '',
       c?.bpm !== null && c?.bpm !== undefined ? `${c.bpm} BPM` : '',
       c?.missingInstruments.length ? `missing ${c.missingInstruments.join(', ')}` : '',
       c?.missingKept.length ? `dropped ${c.missingKept.join(', ')}` : '',
+      r.score?.missingTools.length ? `didn't call ${r.score.missingTools.join(', ')}` : '',
+      c?.forbidden.length ? `forbidden ${c.forbidden.join(', ')}` : '',
+      c?.unknownSounds.length ? `not in catalogue ${c.unknownSounds.slice(0, 5).join(', ')}` : '',
+      c?.outOfKey !== null && c?.outOfKey !== undefined
+        ? `${Math.round(c.outOfKey * 100)}% out of key, ${c.pitches} pitches`
+        : '',
+      c?.missingHits.length ? `missing hits ${c.missingHits.join(', ')}` : '',
       r.score?.file === false
-        ? isChat(r.fixture) && r.fixture.expectFile
+        ? isConversation(r.fixture) && r.fixture.expectFile
           ? 'no file block'
           : 'unexpected file block'
         : '',
@@ -68,9 +109,28 @@ function versionTable(version: string, rows: Row[]): string[] {
       .join('; ');
     const events = noCode ? '–' : c ? `${mark(c.hasEvents)} ${c.events}` : '❌';
     const kept = noCode || c?.kept === null ? '–' : mark(c?.kept ?? false);
-    lines.push(
-      `| ${r.fixture.id} | ${mark(r.score?.file ?? null)} | ${cell(c?.parses)} | ${cell(c?.evaluates)} | ${events} | ${noCode ? '–' : mark(c?.tempo ?? false)} | ${noCode ? '–' : mark(c?.instruments ?? false)} | ${kept} | ${notes} |`,
-    );
+    const id = `${r.fixture.id}${r.run && r.run > 1 ? ` #${r.run}` : ''}`;
+    const cells = [
+      id,
+      mark(r.score?.file ?? null),
+      cell(c?.parses),
+      cell(c?.evaluates),
+      events,
+      noCode ? '–' : c ? mark(c.tempo) : '❌',
+      noCode ? '–' : c ? mark(c.instruments) : '❌',
+      kept,
+    ];
+    if (agentCols)
+      cells.push(
+        mark(r.score?.tools ?? null),
+        opt(c?.credit),
+        opt(c?.clean),
+        opt(c?.catalog),
+        opt(c?.inKey),
+        opt(c?.groove),
+      );
+    cells.push(notes);
+    lines.push(`| ${cells.join(' | ')} |`);
   }
   return lines;
 }

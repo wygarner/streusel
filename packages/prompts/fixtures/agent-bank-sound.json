@@ -1,0 +1,13 @@
+{
+  "id": "agent-bank-sound",
+  "mode": "agent",
+  "message": "Make a trap beat at 140 BPM on an 808 drum kit.",
+  "currentCode": "",
+  "expectFile": true,
+  "expectTools": ["search_sounds"],
+  "constraints": {
+    "bpm": 140,
+    "instruments": ["bd", "hh"]
+  },
+  "reference": "Here's a half-time trap beat on the TR-808, with hi-hat rolls at the end of every other bar.\n<file>\nsetcps(140/60/4)\n\nstack(\n  // drums (TR-808)\n  s(\"bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~\").bank(\"RolandTR808\"),\n  s(\"~ ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~\").bank(\"RolandTR808\"),\n  s(\"<[hh*8] [hh*6 [hh hh hh hh]*2]>\").bank(\"RolandTR808\").gain(0.6),\n)\n</file>"
+}

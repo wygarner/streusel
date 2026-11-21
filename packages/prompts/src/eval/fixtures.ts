@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AiToolName } from '@streusel/shared';
 import type { ChatTurn, GenerationInput } from '../index.js';
+import type { SavedSection } from '../tools.js';
 import type { Constraints } from './checks.js';
 
 interface FixtureBase {
@@ -8,7 +10,7 @@ interface FixtureBase {
   constraints: Constraints;
   /**
    * Known-good output: `--dry-run` scores this instead of calling the provider (and unit tests do).
-   * For chat fixtures it is a whole model reply, with a <file> block when one is expected.
+   * For chat and agent fixtures it is a whole model reply, with a <file> block when one is expected.
    */
   reference: string;
 }
@@ -16,7 +18,7 @@ interface FixtureBase {
 /** v1: one-shot new track or edit (`buildRequest`). */
 export type GenerationFixture = GenerationInput & FixtureBase;
 
-/** v2: a chat turn (`buildChatRequest`), optionally after earlier turns. */
+/** A chat turn (`buildChatRequest` for v2, `buildAgentRequest` for v3), optionally after earlier turns. */
 export interface ChatFixture extends FixtureBase {
   mode: 'chat';
   turns?: ChatTurn[];
@@ -26,15 +28,45 @@ export interface ChatFixture extends FixtureBase {
   expectFile: boolean;
 }
 
-export type Fixture = GenerationFixture | ChatFixture;
+/** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */
+export interface AgentFixture extends Omit<ChatFixture, 'mode'> {
+  mode: 'agent';
+  /**
+   * Synthetic saved files the tools can list and read: section → names of
+   * `fixtures/library/<section>/<name>.js`. Repository data, never a user's files.
+   */
+  library?: Partial<Record<SavedSection, string[]>>;
+  /** Check 9: tools that must be called at least once in the turn. */
+  expectTools?: AiToolName[];
+  /** Check 10: a regular expression the file must match (a song credit comment). */
+  expectCredit?: string;
+  /** Check 11: regular expressions the file must not match. Default: `samples\(`, `https?://`. */
+  forbid?: string[];
+}
+
+export type Fixture = GenerationFixture | ChatFixture | AgentFixture;
 
 export const isChat = (f: Fixture): f is ChatFixture => f.mode === 'chat';
+export const isAgent = (f: Fixture): f is AgentFixture => f.mode === 'agent';
+/** Chat and agent fixtures both score a whole reply. */
+export const isConversation = (f: Fixture): f is ChatFixture | AgentFixture =>
+  isChat(f) || isAgent(f);
+
+export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 
 export const FIXTURE_DIR = join(import.meta.dirname, '..', '..', 'fixtures');
+export const LIBRARY_DIR = join(FIXTURE_DIR, 'library');
 
+/** Every `fixtures/*.json` except the shared catalogue. */
 export function loadFixtures(dir = FIXTURE_DIR): Fixture[] {
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => f.endsWith('.json') && f !== 'catalog.json')
     .sort()
     .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Fixture);
+}
+
+/** A fixture's saved file, read from `fixtures/library/<section>/<name>.js`. */
+export function readLibraryFile(section: SavedSection, name: string, dir = LIBRARY_DIR): string {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`bad fixture library name: ${name}`);
+  return readFileSync(join(dir, section, `${name}.js`), 'utf8');
 }

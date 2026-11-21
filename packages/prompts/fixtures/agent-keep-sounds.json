@@ -1,0 +1,13 @@
+{
+  "id": "agent-keep-sounds",
+  "mode": "agent",
+  "message": "Add a ride cymbal, and make the hats change every 4 bars.",
+  "currentCode": "setcps(122/60/4)\n\nstack(\n  // drums (TR-909)\n  s(\"bd*4\").bank(\"RolandTR909\"),\n  s(\"~ sd ~ sd\").bank(\"RolandTR909\"),\n  s(\"[~ hh]*4\").bank(\"RolandTR909\").gain(0.6),\n  // keys and bass\n  chord(\"<Am7 Dm7>\").voicing().s(\"gm_epiano1\").gain(0.5),\n  note(\"<a1 d2>*4\").s(\"sawtooth\").lpf(500),\n)\n",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 122,
+    "instruments": ["rd"],
+    "keepInstruments": ["bd", "sd", "hh", "gm_epiano1", "sawtooth"]
+  },
+  "reference": "Added a 909 ride on the quarter notes and made the hats double up every fourth bar; everything else is as it was.\n<file>\nsetcps(122/60/4)\n\nstack(\n  // drums (TR-909)\n  s(\"bd*4\").bank(\"RolandTR909\"),\n  s(\"~ sd ~ sd\").bank(\"RolandTR909\"),\n  s(\"<[~ hh]*4 [~ hh]*4 [~ hh]*4 hh*16>\").bank(\"RolandTR909\").gain(0.6),\n  s(\"rd*4\").bank(\"RolandTR909\").gain(0.4),\n  // keys and bass\n  chord(\"<Am7 Dm7>\").voicing().s(\"gm_epiano1\").gain(0.5),\n  note(\"<a1 d2>*4\").s(\"sawtooth\").lpf(500),\n)\n</file>"
+}

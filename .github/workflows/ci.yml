@@ -53,6 +53,7 @@ jobs:
             prompts:
               - 'packages/prompts/**'
               - 'packages/pattern-gen/**'
+              - 'packages/strudel-docs/**'
             deploy:
               - 'deploy/**'
               - '**/Dockerfile'
