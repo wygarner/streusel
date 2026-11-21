@@ -1,26 +1,105 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  compilePrompts,
+  constantName,
+  expand,
+  GENERATED_FILE,
+} from '../scripts/compile-prompts.mjs';
 import { checkOutput, passed } from './eval/checks.js';
 import { isChat, loadFixtures } from './eval/fixtures.js';
+import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
 import {
   buildChatRequest,
   buildRequest,
   CHANGED_FILE_MARK,
   CHAT_CONTEXT_BUDGET,
+  DRUM_SOUNDS,
+  EXTRA_SAMPLES,
   extractCode,
+  FILE_CLOSE,
+  FILE_OPEN,
   MODEL,
   parseChatReply,
+  SYNTH_SOUNDS,
   SYSTEM_V1,
   SYSTEM_V2,
   type ChatTurn,
 } from './index.js';
 
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
 describe('SYSTEM_V1', () => {
   it('is byte-identical to v1 as shipped (v2 shares its pieces, so it must not drift)', () => {
-    expect(createHash('sha256').update(SYSTEM_V1).digest('hex')).toBe(
+    expect(sha256(SYSTEM_V1)).toBe(
       '66b6f2f2354f185abe00d900664971a7a631de1d99da9277c7ab5e3446a5cc3e',
     );
+  });
+
+  it('lists exactly the exported sound names (the Markdown writes them literally)', () => {
+    expect(SYSTEM_V1).toContain(`- Drums: ${DRUM_SOUNDS.join(', ')} (`);
+    expect(SYSTEM_V1).toContain(`- Synths for note(...)/n(...): ${SYNTH_SOUNDS.join(', ')}.`);
+    expect(SYSTEM_V1).toContain(`- Other samples: ${EXTRA_SAMPLES.join(', ')}.`);
+  });
+});
+
+describe('SYSTEM_V2', () => {
+  it('is byte-identical to v2 as shipped (#49), now compiled from Markdown', () => {
+    expect(sha256(SYSTEM_V2)).toBe(
+      '0dc0f1f2523fc66b72753429e2e19ec72114b263d8e5b7ce430d7a44e8ba4fd1',
+    );
+  });
+
+  it('uses the same file tags the reply parser looks for', () => {
+    expect(SYSTEM_V2).toContain(`${FILE_OPEN} on its own line`);
+    expect(SYSTEM_V2).toContain(`then ${FILE_CLOSE} on its own line`);
+  });
+});
+
+describe('Markdown prompts (compile-prompts)', () => {
+  const tmp = () => mkdtempSync(join(tmpdir(), 'prompts-'));
+
+  it('the committed generated module is up to date', () => {
+    expect(readFileSync(GENERATED_FILE, 'utf8')).toBe(compilePrompts());
+  });
+
+  it('names constants after their path', () => {
+    expect(constantName('v1/code-rules.md')).toBe('V1_CODE_RULES');
+    expect(constantName('v3/drums.md')).toBe('V3_DRUMS');
+  });
+
+  it('expands nested includes relative to the including file and drops one trailing newline', () => {
+    const root = tmp();
+    mkdirSync(join(root, 'a'));
+    mkdirSync(join(root, 'b'));
+    writeFileSync(join(root, 'b', 'part.md'), 'inner\n\n');
+    writeFileSync(join(root, 'a', 'mid.md'), '[{{include:../b/part.md}}]\n');
+    writeFileSync(join(root, 'a', 'system.md'), 'start {{ include:mid.md }} end\n');
+    expect(expand(join(root, 'a', 'system.md'), root)).toBe('start [inner\n] end');
+    expect(compilePrompts(root)).toContain('export const A_SYSTEM = "start [inner\\n] end";');
+  });
+
+  it('rejects unknown placeholders, escapes from prompts/, and cycles', () => {
+    const root = tmp();
+    writeFileSync(join(root, 'typo.md'), 'hi {{FILE_OPEN}}');
+    expect(() => expand(join(root, 'typo.md'), root)).toThrow(/unknown placeholder/);
+    writeFileSync(join(root, 'out.md'), '{{include:../secret.md}}');
+    expect(() => expand(join(root, 'out.md'), root)).toThrow(/outside prompts/);
+    writeFileSync(join(root, 'x.md'), '{{include:y.md}}');
+    writeFileSync(join(root, 'y.md'), '{{include:x.md}}');
+    expect(() => expand(join(root, 'x.md'), root)).toThrow(/include cycle/);
+  });
+
+  it('rejects two files that would compile to the same constant', () => {
+    const root = tmp();
+    mkdirSync(join(root, 'v9'));
+    writeFileSync(join(root, 'v9', 'a-b.md'), '1');
+    writeFileSync(join(root, 'v9', 'a_b.md'), '2');
+    expect(() => compilePrompts(root)).toThrow(/both compile to V9_A_B/);
   });
 });
 
@@ -231,5 +310,33 @@ describe('buildChatRequest', () => {
     ]);
     const total = messages.flatMap((m) => m.content).reduce((n, c) => n + c.text.length, 0);
     expect(total).toBeLessThanOrEqual(CHAT_CONTEXT_BUDGET);
+  });
+});
+
+describe('eval report', () => {
+  it('has one section per prompt version, each with its own pass rate', async () => {
+    const fixtures = loadFixtures();
+    const v1 = fixtures.filter((f) => !isChat(f)).slice(0, 2);
+    const chat = fixtures.filter(isChat).slice(0, 1);
+    const rows: Row[] = [
+      {
+        fixture: v1[0]!,
+        score: await scoreOutput(v1[0]!, v1[0]!.reference),
+        stopReason: null,
+        seconds: 0,
+      },
+      { fixture: v1[1]!, score: null, stopReason: null, error: 'APIError 500', seconds: 0 },
+      {
+        fixture: chat[0]!,
+        score: await scoreOutput(chat[0]!, chat[0]!.reference),
+        stopReason: null,
+        seconds: 0,
+      },
+    ];
+    const md = report(rows, true);
+    expect(md).toContain('### v1: 1/2 passed (50%)');
+    expect(md).toContain('### v2: 1/1 passed (100%)');
+    expect(md).not.toMatch(/Pass rate: \d+\/3/);
+    expect(md.indexOf(`| ${chat[0]!.id} |`)).toBeGreaterThan(md.indexOf('### v2'));
   });
 });

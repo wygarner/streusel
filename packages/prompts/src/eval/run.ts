@@ -5,26 +5,10 @@
 // scores only (fixtures are repo data, never user data); never prints the key.
 import { appendFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
-import {
-  buildChatRequest,
-  buildRequest,
-  CHAT_PROMPT_VERSION,
-  EFFORT,
-  extractCode,
-  MODEL,
-  PROMPT_VERSION,
-} from '../index.js';
-import { EVAL_CYCLES } from './checks.js';
+import { buildChatRequest, buildRequest, extractCode } from '../index.js';
 import { isChat, loadFixtures, type Fixture } from './fixtures.js';
-import { scoreOutput, scorePassed, type Score } from './score.js';
-
-interface Row {
-  fixture: Fixture;
-  score: Score | null;
-  stopReason: string | null;
-  error?: string;
-  seconds: number;
-}
+import { report, type Row } from './report.js';
+import { scoreOutput, scorePassed } from './score.js';
 
 /** Live output: the code for v1 fixtures, the whole reply for chat fixtures (scored by scoreOutput). */
 async function generate(
@@ -42,47 +26,6 @@ async function generate(
     .map((b) => b.text)
     .join('');
   return { output: isChat(f) ? text : extractCode(text), stop: message.stop_reason };
-}
-
-const mark = (v: boolean | null) => (v === null ? '–' : v ? '✅' : '❌');
-
-function report(rows: Row[], dryRun: boolean): string {
-  const ok = rows.filter((r) => r.score && scorePassed(r.score)).length;
-  const lines = [
-    `## Prompt eval: ${PROMPT_VERSION} (new/edit) + ${CHAT_PROMPT_VERSION} (chat)${dryRun ? ' (dry run: reference outputs)' : ''}`,
-    '',
-    `Model \`${MODEL}\`, effort \`${EFFORT}\`, ${EVAL_CYCLES} cycles. **Pass rate: ${ok}/${rows.length} (${Math.round((100 * ok) / Math.max(rows.length, 1))}%)**`,
-    '',
-    '| Fixture | File | Parses | Evaluates | Events | Tempo | Instruments | Kept | Notes |',
-    '|---|---|---|---|---|---|---|---|---|',
-  ];
-  for (const r of rows) {
-    const c = r.score?.check ?? null;
-    // A chat reply that rightly has no file skips the code checks.
-    const noCode = r.score !== null && c === null;
-    const cell = (v: boolean | null | undefined) => (noCode ? '–' : mark(v ?? false));
-    const notes = [
-      r.stopReason && r.stopReason !== 'end_turn' ? `stop: ${r.stopReason}` : '',
-      c?.bpm !== null && c?.bpm !== undefined ? `${c.bpm} BPM` : '',
-      c?.missingInstruments.length ? `missing ${c.missingInstruments.join(', ')}` : '',
-      c?.missingKept.length ? `dropped ${c.missingKept.join(', ')}` : '',
-      r.score?.file === false
-        ? isChat(r.fixture) && r.fixture.expectFile
-          ? 'no file block'
-          : 'unexpected file block'
-        : '',
-      (r.error ?? c?.error ?? '').slice(0, 120).replace(/\|/g, '\\|').replace(/\n/g, ' '),
-      `${r.seconds}s`,
-    ]
-      .filter(Boolean)
-      .join('; ');
-    const events = noCode ? '–' : c ? `${mark(c.hasEvents)} ${c.events}` : '❌';
-    const kept = noCode || c?.kept === null ? '–' : mark(c?.kept ?? false);
-    lines.push(
-      `| ${r.fixture.id} | ${mark(r.score?.file ?? null)} | ${cell(c?.parses)} | ${cell(c?.evaluates)} | ${events} | ${noCode ? '–' : mark(c?.tempo ?? false)} | ${noCode ? '–' : mark(c?.instruments ?? false)} | ${kept} | ${notes} |`,
-    );
-  }
-  return lines.join('\n') + '\n';
 }
 
 async function main() {

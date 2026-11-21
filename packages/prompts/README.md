@@ -8,10 +8,13 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 
 | Path | What |
 |---|---|
-| `src/v1/system.ts` | System prompt v1: output rules, a compact Strudel reference, and the sound names the player actually has. Also exports `CODE_RULES` and `STRUDEL_REFERENCE`, which v2 reuses (a unit test pins v1's exact text, so sharing can't change it) |
-| `src/v2/system.ts` | System prompt v2: the Create workspace chat (#46). Reply rules, plus v1's code rules and reference |
+| `prompts/<version>/*.md` | **The prompt text, in Markdown.** `v1/system.md` (one-shot output rules) includes `v1/code-rules.md` and `v1/strudel-reference.md`. `v2/system.md` (the Create chat, #46) includes the same two files. Read and review prompts here |
+| `scripts/compile-prompts.mjs` | Compiles every `prompts/**/*.md` into `src/generated/prompts.ts`, one string constant per file (`v1/code-rules.md` → `V1_CODE_RULES`), with includes expanded. Runs as the first step of `build` |
+| `src/generated/prompts.ts` | **Generated, committed. Don't edit.** A unit test (and `prompts:check`) fails when it's out of date |
+| `src/v1/system.ts` | Exports `SYSTEM_V1`, `CODE_RULES` and `STRUDEL_REFERENCE` from the generated module, plus the `DRUM_SOUNDS`/`SYNTH_SOUNDS`/`EXTRA_SAMPLES` arrays (also written literally in the Markdown; a test keeps them in step) |
+| `src/v2/system.ts` | Exports `SYSTEM_V2` and the `<file>` tags (`FILE_OPEN`, `FILE_CLOSE`; a test checks the Markdown uses the same tags) |
 | `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatRequest({ turns, message, currentCode })` and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET`. All build the exact Messages API request the browser and the eval send |
-| `src/eval/` | The eval harness (Node only; it uses the headless evaluator) |
+| `src/eval/` | The eval harness (Node only; it uses the headless evaluator). `report.ts` builds the per-version report |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
 
 `src/index.ts` is browser-safe: no evaluator and no network. The browser calls Anthropic itself in `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2), with the user's key. v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
@@ -27,9 +30,23 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 
 `claude-opus-5-5` at effort `medium`, adaptive thinking, streaming, with server-side refusal fallbacks (`fallbacks: 'default'`). The user pays with their own key. To change the model or effort, edit the constants in `src/index.ts`, then re-run the eval and compare.
 
+## Editing prompts (Markdown)
+
+```sh
+$EDITOR packages/prompts/prompts/v2/system.md
+pnpm --filter @streusel/prompts prompts:compile   # regenerate src/generated/prompts.ts (build does this too)
+pnpm --filter @streusel/prompts test              # hash pins, drift check, eval dry run
+```
+
+- A file's single trailing newline is dropped, so a prompt ends exactly where its text does.
+- `{{include:<path>.md}}` inserts another prompt file, resolved relative to the including file and confined to `prompts/`. Includes can nest, and cycles are an error.
+- Any other `{{…}}` is an error, so a typo can't ship as literal text. Write tags like `<file>` literally.
+- There is no runtime templating: the browser and the eval import the same compiled strings.
+- Repository Markdown is ignored by Prettier (`*.md` in `.prettierignore`), so formatting tools never change prompt bytes.
+
 ## Versioning
 
-A prompt change that could change output goes in a new directory (`src/v2/system.ts`), with `PROMPT_VERSION` bumped and `buildRequest` switched over in the same PR. The eval report names the version, so pass rates stay comparable. Typo fixes can stay in place.
+A prompt change that could change output goes in a new directory (`prompts/v3/`), with its version constant bumped and its request builder switched over in the same PR. v1 and v2 were moved to Markdown byte for byte (#54): unit tests pin both prompts' SHA-256, so any change to their files fails. The eval report has one section per version, each with its own pass rate, so versions stay comparable and are never averaged together. Typo fixes in a version that isn't pinned can stay in place.
 
 ## Eval
 
@@ -56,7 +73,7 @@ Chat fixtures add:
 
 New/edit fixtures are scored against v1 (`buildRequest`) and chat fixtures against v2 (`buildChatRequest`). The report names both versions.
 
-The report is a markdown table with the pass rate, printed to stdout and appended to `$GITHUB_STEP_SUMMARY` in CI. The exit code is 0 unless the harness itself fails: quality is signal, not a merge gate. Provider errors are recorded as error type and status only. Unit tests (`pnpm --filter @streusel/prompts test`) run the dry run, so every fixture's reference must pass the checks.
+The report has one markdown table per prompt version, each with its own pass rate, printed to stdout and appended to `$GITHUB_STEP_SUMMARY` in CI. The exit code is 0 unless the harness itself fails: quality is signal, not a merge gate. Provider errors are recorded as error type and status only. Unit tests (`pnpm --filter @streusel/prompts test`) run the dry run, so every fixture's reference must pass the checks.
 
 **CI:** the `prompt-eval` job runs when `packages/prompts/**` or `packages/pattern-gen/**` change, or on manual dispatch. It uses the `ANTHROPIC_API_KEY` repo secret (a separate, low-limit key; never used at runtime) and is skipped when the secret isn't available.
 

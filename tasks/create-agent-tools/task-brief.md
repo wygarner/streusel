@@ -2,7 +2,7 @@
 title: Create Agent: read-only tools, Markdown prompts, music-theory and Strudel expertise
 type: enhancement
 issue: 54
-status: proposed
+status: approved
 ---
 
 # Task brief: Create Agent tools and prompts
@@ -264,8 +264,8 @@ These come from the product doc. The plan proceeds with the product's stated def
 
 | # | Branch | Into | Scope | Links | Status |
 |---|---|---|---|---|---|
-| Docs | `docs/create-agent-tools-product-brief` | `develop` | Product doc, product brief, this task brief, product doc correction | PR [#53](https://github.com/wygarner/streusel/pull/53), Refs #54 | open, awaiting approval |
-| 1 | `enhancement/54-prompts-markdown` | `develop` | Subtasks 1–6 | Refs #54 | not started |
+| Docs | `docs/create-agent-tools-product-brief` | `develop` | Product doc, product brief, this task brief, product doc correction | PR [#53](https://github.com/wygarner/streusel/pull/53), Refs #54 | merged 2026-11-21 (`61f4dbd`); plan approved |
+| 1 | `enhancement/54-prompts-markdown` | `develop` | Subtasks 1–6 | Refs #54 | in review |
 | 2 | `enhancement/54-strudel-docs-pack` | `develop` | Subtasks 7–10 | Refs #54 | not started; parallel with 1 |
 | 3 | `enhancement/54-agent-loop-v3` | `develop` | Subtasks 11–15 | Refs #54; needs 1, 2 and the CI secret (A20) | not started |
 | 4 | `enhancement/54-create-agent-web` | `develop` | Subtasks 16–22 | **Closes #54**; needs 3 | not started |
