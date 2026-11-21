@@ -6,3 +6,4 @@ workers
 packages/shared/schema
 **/__snapshots__/
 packages/strudel-docs/src/content
+packages/prompts/src/generated

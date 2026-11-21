@@ -89,6 +89,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Builds regenerate committed files (the compiled Markdown prompts): fail if any were stale.
+      - name: Generated files are up to date
+        run: git diff --exit-code
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
