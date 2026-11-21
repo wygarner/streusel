@@ -13,11 +13,15 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `src/generated/prompts.ts` | **Generated, committed. Don't edit.** `prompts:check` and a unit test fail when it's out of date. In CI, `pnpm build` regenerates it and the next step (`git diff --exit-code`) fails if the committed copy was stale |
 | `src/v1/system.ts` | Exports `SYSTEM_V1`, `CODE_RULES` and `STRUDEL_REFERENCE` from the generated module, plus the `DRUM_SOUNDS`/`SYNTH_SOUNDS`/`EXTRA_SAMPLES` arrays (also written literally in the Markdown; a test keeps them in step) |
 | `src/v2/system.ts` | Exports `SYSTEM_V2` and the `<file>` tags (`FILE_OPEN`, `FILE_CLOSE`; a test checks the Markdown uses the same tags) |
+| `prompts/v3/*.md`, `src/v3/system.ts` | **v3, the Create agent (#54).** `system.md` includes `reply-rules.md`, `code-rules.md`, `tools.md`, `harmony.md`, `melody.md`, `drums.md`, `arrangement.md`, `strudel.md` and `docs-guide.md`. Exports `SYSTEM_V3` |
+| `src/tools.ts` | The seven read-only tool definitions, input validation, limits (`MAX_LOOKUPS_PER_TURN`, `TOOL_RESULT_CHARS`, `TOOL_LIST_LIMIT`), failure categories (`ToolError`), `<tool_data>` wrapping, and the result formatters the app's and the eval's executors share |
+| `src/agent.ts` | `runAgentTurn`: the tool-use loop. Network-free: the caller injects `stream` and the executors |
 | `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatMessages({ turns, message, currentCode })` (the bounded messages a client sends to the local API), `buildProviderRequest(envelope)` (the fixed provider request for a validated `AiMessagesRequest`), `buildChatRequest(input)` (both together, for the eval) and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `MAX_TOKENS`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET` (re-exported from `@streusel/shared`'s `AI_CONTEXT_BUDGET`) |
-| `src/eval/` | The eval harness (Node only; it uses the headless evaluator). `report.ts` builds the per-version report |
+| `src/eval/` | The eval harness (Node only; it uses the headless evaluator and `@streusel/strudel-docs`). `checks.ts` (checks 1–14), `score.ts`, `report.ts` (the per-version report), `executors.ts` (fixture executors for the agent loop), `catalog.ts` |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
+| `fixtures/catalog.json`, `fixtures/library/<section>/*.js` | The agent fixtures' data: a fixed subset of the sound catalogue and synthetic saved files. Repository data, never a user's files or songs from the collection |
 
-`src/index.ts` is browser-safe: no evaluator and no network. The browser never calls Anthropic: `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2) sends `buildChatMessages` output to the local API, which holds the operator's key (#57). v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
+`src/index.ts` (with `tools.ts` and `agent.ts`) is browser-safe: no evaluator and no network. The browser never calls Anthropic: `apps/web/src/features/ai/generate.ts` (`streamChat`, prompt v2) sends `buildChatMessages` output to the local API, which holds the operator's key (#57). v1 (`buildRequest`) is used only by the eval now, so its fixtures stay comparable.
 
 ## Server transport boundary (#57)
 
@@ -29,6 +33,19 @@ The approved direction ([server-managed Create AI](../../docs/product-docs/featu
 - Adding a prompt version means extending `AI_PROMPT_VERSIONS` and its allowed block types in `@streusel/shared`, and its settings in `buildProviderRequest`.
 
 The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` output to the local API; `buildChatRequest` (below) is kept for the eval.
+
+## Create agent (v3, #54)
+
+Task brief: [tasks/create-agent-tools/task-brief.md](../../tasks/create-agent-tools/task-brief.md). Product: [Create Agent](../../docs/product-docs/features/create-agent/README.md).
+
+- **Request.** `buildAgentRequest({ turns, message, currentCode })` returns `{ request, trimmed }`, where `request` is `{ promptVersion: 'v3', messages }`. The messages are exactly v2's: history is text only plus `[changed the file]`, and earlier turns' lookups are never re-sent (A9). The reply format (`<file>` blocks, `parseChatReply`) is unchanged.
+- **Provider request.** `buildProviderRequest` gives v3 the seven tool definitions, `tool_choice` from the envelope (`auto` by default, `none` for the final request), and the system prompt as one block with `cache_control: { type: 'ephemeral' }`. Tools come before the system prompt in the cache prefix, so every request in a turn reuses the cached tools and prompt (A4). The client still chooses only the version and `toolChoice`.
+- **Loop.** `runAgentTurn({ request, stream, executors, maxLookups, signal, onEvent })` streams a response. When it stops for `tool_use`, it runs each call through its executor one at a time, appends the assistant content **unchanged** (thinking blocks and their signatures included) and the tool results, and streams again. It returns `{ text, stopReason, lookups, requests, usage, toolsCalled }`; `text` joins every request's text with a blank line and is what `parseChatReply` reads. Events: `text`, `lookup-start` (with the validated input, for activity labels only), `lookup-done`, `lookup-failed` (with a category).
+- **Limits (A7).** `MAX_LOOKUPS_PER_TURN = 8`. Calls past the limit get a `limit_reached` error result without running, and the next request is sent with `toolChoice: 'none'`, so the turn ends with a reply. A result over `TOOL_RESULT_CHARS` (16,000) is cut at a line boundary and ends with `[truncated: N more characters]`. Lists and searches return at most `TOOL_LIST_LIMIT` (40) items.
+- **Results are data (A8).** A result is wrapped as `<tool_data source="<tool>">…</tool_data>`; a `<tool_data` tag inside it is escaped so a file can't close the wrapper. A failure is `is_error: true` with only a category: `unavailable`, `not_found`, `too_large`, `invalid_input` or `limit_reached`. Executors throw `ToolError(kind)`; any other error becomes `unavailable`, and its message is never sent.
+- **Abort.** When `signal` fires, the loop throws `AgentAborted` and makes no further request. Executors receive the signal.
+- **Tools.** `search_sounds`, `list_saved`/`read_saved` (`section`: `library`, `patterns`, `imports`), `search_docs`/`read_doc`, `search_songs`/`read_song`. All are read-only and inputs are validated against their definitions before an executor runs. The executors live with the caller: the web app's in `apps/web` (#54 PR 4), the eval's in `src/eval/executors.ts`. Both use the formatters in `tools.ts`.
+- **Prompt budget (A3).** v3's system prompt plus tool definitions is about 16,700 characters (13,400 prompt, 3,300 tool definitions), roughly 4,200 tokens by the usual four-characters-a-token estimate, under the 8,000-token budget. A unit test keeps the estimate under budget; the exact count from the token-counting endpoint is recorded in the PR once measured with a key.
 
 ## Chat protocol (v2)
 
@@ -82,7 +99,18 @@ Chat fixtures add:
 7. when it is present, checks 1–5 run on the file
 8. every name in `keepInstruments` (sounds already in `currentCode` that the request didn't ask to change) still appears as a sound
 
-New/edit fixtures are scored against v1 (`buildRequest`) and chat fixtures against v2 (`buildChatRequest`). The report names both versions.
+Agent fixtures (v3) add:
+
+9. every tool in `expectTools` was called at least once (live runs only; the dry run scores a reference reply and shows `–`)
+10. the file matches `expectCredit` (a song credit comment)
+11. the file matches none of `forbid` (default: `samples\(` and `https?://`)
+12. every event's sound, and bank for banked drums, is in the fixture catalogue
+13. **in key:** with `scale` (for example `"A:minor"`), the pitched notes of `parts` (matched by `s`; every part when unset) are in the scale, with at most `keyTolerance` (default 10%) outside it, and at least `minPitches` different pitches
+14. **groove:** `hits` maps a sound (`"sd|cp"` accepts either) to onset positions within a cycle (for example `{ "bd": [0, 0.25, 0.5, 0.75] }`). Each must be hit in each of the first 4 cycles, within 0.045 of a cycle so 16th swing passes. Extra hits are allowed
+
+New/edit fixtures are scored against v1 (`buildRequest`). Chat fixtures are scored against both v2 (`buildChatRequest`) and v3 (the agent loop, with an empty library and the fixture catalogue), so v3 can be compared with v2 on the same fixtures. Agent fixtures are scored against v3 only. Live v3 runs use the real loop: `buildAgentRequest`, `runAgentTurn`, and a stream that calls the provider with `buildProviderRequest`, the request the local API sends. Their executors read the fixture catalogue and `fixtures/library`, search the bundled docs snapshot, and fetch songs live from the pinned commit (never stored).
+
+`--repeat N` (1–10) repeats every live fixture N times, and each version's table starts with a passed-runs count per fixture. The #54 bar is that every `agent-*` fixture passes at least 2 of 3 runs: `pnpm --filter @streusel/prompts eval -- --repeat 3`.
 
 The report has one markdown table per prompt version, each with its own pass rate, printed to stdout and appended to `$GITHUB_STEP_SUMMARY` in CI. The exit code is 0 unless the harness itself fails: quality is signal, not a merge gate. Provider errors are recorded as error type and status only. Unit tests (`pnpm --filter @streusel/prompts test`) run the dry run, so every fixture's reference must pass the checks.
 
@@ -122,5 +150,23 @@ A chat fixture (`mode: "chat"`):
 ```
 
 `turns` is optional. `reference` is a whole model reply. A question fixture sets `expectFile: false` and may leave `constraints` empty.
+
+An agent fixture (`mode: "agent"`) has the chat fields plus:
+
+```json
+{
+  "id": "agent-reuse-track",
+  "mode": "agent",
+  "library": { "library": ["night-drive", "sunday-keys"], "patterns": ["offbeat-hats"] },
+  "message": "Put the bassline from my track night-drive under this beat.",
+  "currentCode": "setcps(118/60/4)\n…",
+  "expectFile": true,
+  "expectTools": ["list_saved", "read_saved"],
+  "constraints": { "bpm": 118, "instruments": ["sawtooth"], "scale": "D:minor", "parts": ["sawtooth"] },
+  "reference": "Added the D minor sawtooth bassline from night-drive…\n<file>\n…\n</file>"
+}
+```
+
+`library` names files in `fixtures/library/<section>/<name>.js`. `expectCredit` and `forbid` are regular expressions. A song fixture names a song in its message and checks the credit; it never contains the song's code.
 
 Fixtures are repository data only, never user prompts.

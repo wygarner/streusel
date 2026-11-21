@@ -9,6 +9,8 @@ import {
 } from '@streusel/shared';
 import { SYSTEM_V1 } from './v1/system.js';
 import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
+import { SYSTEM_V3 } from './v3/system.js';
+import { TOOL_DEFINITIONS } from './tools.js';
 
 /**
  * The version behind `buildRequest` (one-shot new/edit). The app no longer uses it (the chat, #46,
@@ -17,6 +19,8 @@ import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 export const PROMPT_VERSION = 'v1';
 /** The version behind `buildChatRequest` (the Create workspace chat). */
 export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
+/** The version behind `buildAgentRequest` (the Create agent with read-only tools, #54). */
+export const AGENT_PROMPT_VERSION = 'v3' satisfies AiPromptVersion;
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
 export const EFFORT = 'medium' as const;
@@ -64,6 +68,9 @@ export function extractCode(text: string): string {
 
 export { DRUM_SOUNDS, EXTRA_SAMPLES, SYNTH_SOUNDS, SYSTEM_V1 } from './v1/system.js';
 export { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
+export { SYSTEM_V3 } from './v3/system.js';
+export * from './tools.js';
+export * from './agent.js';
 
 // ---------------------------------------------------------------------------------------------------
 // Chat (v2, #46). The conversation lives only in the browser's memory; this builds the request from it.
@@ -150,9 +157,13 @@ export function buildChatMessages(input: ChatInput): {
   return { messages: alternate([...history, latest]), trimmed };
 }
 
-/** Repository-owned settings per prompt version. Clients choose only the version. */
-const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string }> = {
-  v2: { system: SYSTEM_V2 },
+/**
+ * Repository-owned settings per prompt version. Clients choose only the version (and, for versions
+ * with tools, whether this request may use them).
+ */
+const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string; tools: boolean }> = {
+  v2: { system: SYSTEM_V2, tools: false },
+  v3: { system: SYSTEM_V3, tools: true },
 };
 
 /**
@@ -161,16 +172,24 @@ const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string }> = {
  * Model, effort, token limit, system prompt and betas are fixed here, never taken from the client.
  */
 export function buildProviderRequest(envelope: AiMessagesRequest): BetaMessageStreamParams {
-  const { system } = PROVIDER_SETTINGS[envelope.promptVersion];
-  return {
+  const { system, tools } = PROVIDER_SETTINGS[envelope.promptVersion];
+  const base = {
     model: MODEL,
     max_tokens: MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: EFFORT },
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    system,
     messages: envelope.messages,
+  } satisfies Partial<BetaMessageStreamParams>;
+  if (!tools) return { ...base, system };
+  // A4: every request in an agent turn shares the tool definitions and system prompt, so the system
+  // block is cached (tools come before it in the cache prefix and are cached with it).
+  return {
+    ...base,
+    tools: [...TOOL_DEFINITIONS],
+    tool_choice: { type: envelope.toolChoice ?? 'auto' },
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
   };
 }
 
@@ -185,6 +204,20 @@ export function buildChatRequest(input: ChatInput): {
     request: buildProviderRequest({ promptVersion: CHAT_PROMPT_VERSION, messages }),
     trimmed,
   };
+}
+
+/**
+ * v3 agent request for one turn: the same bounded, text-only conversation as v2 (earlier turns' tool
+ * calls and results are not re-sent, A9), tagged with the agent's prompt version. A client sends it to
+ * the local API, and `runAgentTurn` extends it with this turn's lookups.
+ */
+export function buildAgentRequest(input: ChatInput): {
+  request: AiMessagesRequest;
+  /** True when older turns were left out to fit CHAT_CONTEXT_BUDGET. */
+  trimmed: boolean;
+} {
+  const { messages, trimmed } = buildChatMessages(input);
+  return { request: { promptVersion: AGENT_PROMPT_VERSION, messages }, trimmed };
 }
 
 export interface ChatReply {

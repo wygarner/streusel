@@ -15,7 +15,14 @@ const NO_PROVIDER_SDK = {
 };
 
 export default defineConfig([
-  globalIgnores(['**/dist/', '**/coverage/', '**/__snapshots__/', 'workers/']),
+  globalIgnores([
+    '**/dist/',
+    '**/coverage/',
+    '**/__snapshots__/',
+    'workers/',
+    // Synthetic Strudel programs are eval data, not JavaScript executed by Node or the browser.
+    'packages/prompts/fixtures/library/**/*.js',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

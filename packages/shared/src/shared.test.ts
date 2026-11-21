@@ -198,6 +198,55 @@ describe('AI contracts (#57)', () => {
     expect(AiMessagesRequest.parse(body)).toEqual(body);
   });
 
+  describe('v3 (the Create agent, #54)', () => {
+    const toolTurn = [
+      user('use my bassline'),
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 't', signature: 'sig' },
+          { type: 'redacted_thinking', data: 'opaque' },
+          { type: 'tool_use', id: 'toolu_1', name: 'list_saved', input: { section: 'library' } },
+        ],
+      },
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 'toolu_1', content: '<tool_data>…</tool_data>' },
+        ],
+      },
+    ];
+
+    it('accepts thinking, tool calls and tool results sent back unchanged', () => {
+      const body = { promptVersion: 'v3', messages: toolTurn };
+      expect(AiMessagesRequest.parse(body)).toEqual(body);
+    });
+
+    it('accepts both tool choices', () => {
+      for (const toolChoice of ['auto', 'none'])
+        expect(
+          AiMessagesRequest.safeParse({ promptVersion: 'v3', messages: toolTurn, toolChoice })
+            .success,
+        ).toBe(true);
+    });
+
+    it.each([
+      ['a tool choice other than auto or none', { toolChoice: 'any' }],
+      ['a tool definition', { tools: [{ name: 'write_file' }] }],
+      ['a system prompt', { system: 'x' }],
+    ])('rejects %s', (_label, extra) => {
+      expect(
+        AiMessagesRequest.safeParse({ promptVersion: 'v3', messages: toolTurn, ...extra }).success,
+      ).toBe(false);
+    });
+
+    it('rejects a tool call to a tool that is not one of the seven', () => {
+      const messages = structuredClone(toolTurn) as typeof toolTurn;
+      (messages[1]!.content[2] as { name: string }).name = 'delete_track';
+      expect(AiMessagesRequest.safeParse({ promptVersion: 'v3', messages }).success).toBe(false);
+    });
+  });
+
   it.each([
     ['an unknown top-level key', chat([user('x')], { model: 'claude-other' })],
     ['a credential field', chat([user('x')], { apiKey: 'sk-ant-sentinel' })],

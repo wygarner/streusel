@@ -1,0 +1,17 @@
+{
+  "id": "agent-drums-house",
+  "mode": "agent",
+  "message": "Make a four-on-the-floor house beat at 124 BPM with claps and offbeat open hats.",
+  "currentCode": "",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 124,
+    "instruments": ["bd", "oh"],
+    "hits": {
+      "bd": [0, 0.25, 0.5, 0.75],
+      "cp|sd": [0.25, 0.75],
+      "oh": [0.125, 0.375, 0.625, 0.875]
+    }
+  },
+  "reference": "A classic four-on-the-floor house groove: kick on every beat, claps on 2 and 4, open hats on the offbeats and 16th closed hats with accents.\n<file>\nsetcps(124/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\").bank(\"RolandTR909\"),\n  s(\"~ cp ~ cp\").bank(\"RolandTR909\"),\n  s(\"[~ oh]*4\").bank(\"RolandTR909\").gain(0.6),\n  s(\"hh*16\").bank(\"RolandTR909\").velocity(\"1 .5 .7 .5\").gain(0.4),\n)\n</file>"
+}

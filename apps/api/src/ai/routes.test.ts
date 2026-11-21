@@ -208,6 +208,44 @@ describe('POST /ai/messages', () => {
     );
   });
 
+  it('accepts a v3 agent turn with thinking, a tool call and its result, unchanged (#54)', async () => {
+    const { provider, calls } = fakeProvider(() => success());
+    const { app, logs } = await setup(provider);
+    const agentTurn: AiMessagesRequest = {
+      promptVersion: 'v3',
+      toolChoice: 'none',
+      messages: [
+        ...body().messages,
+        {
+          role: 'assistant',
+          content: [
+            { type: 'thinking', thinking: THINKING, signature: 'sig' },
+            {
+              type: 'tool_use',
+              id: 'toolu_1',
+              name: 'read_saved',
+              input: { section: 'library', name: TRACK },
+            },
+          ],
+        },
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_1',
+              content: `<tool_data source="read_saved">\n${CODE}\n</tool_data>`,
+            },
+          ],
+        },
+      ],
+    };
+    const res = await app.inject({ method: 'POST', url: '/ai/messages', payload: agentTurn });
+    expect(res.statusCode).toBe(200);
+    expect(calls[0]!.request).toEqual(agentTurn);
+    expectNoSentinels(logs.lines.join(''));
+  });
+
   it.each(['refusal', 'max_tokens'] as const)('passes a %s stop reason through', async (reason) => {
     const { app, logs } = await setup(fakeProvider(() => success(reason)).provider);
     const res = await app.inject({ method: 'POST', url: '/ai/messages', payload: body() });
@@ -432,6 +470,70 @@ describe('Anthropic provider boundary', () => {
     for await (const e of provider.stream(body(), new AbortController().signal)) events.push(e);
     return events;
   }
+
+  it('sends the v3 request with tools, a cached system prompt and tool choice (#54)', async () => {
+    const toolTurn = sse([
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 9, output_tokens: 0 },
+        },
+      },
+      {
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'tool_use', id: 'toolu_01', name: 'search_sounds', input: {} },
+      },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '{"query":"808"}' },
+      },
+      { type: 'content_block_stop', index: 0 },
+      {
+        type: 'message_delta',
+        delta: { stop_reason: 'tool_use', stop_sequence: null },
+        usage: { output_tokens: 5 },
+      },
+      { type: 'message_stop' },
+    ]);
+    const { baseURL, seen } = await fakeAnthropic(() => ({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      body: toolTurn,
+    }));
+    const provider = createAnthropicProvider(KEY, { baseURL });
+    const events: AiProviderEvent[] = [];
+    const signal = new AbortController().signal;
+    for await (const e of provider.stream({ ...body(), promptVersion: 'v3' }, signal))
+      events.push(e);
+    expect(events).toEqual([
+      {
+        type: 'message',
+        content: [
+          { type: 'tool_use', id: 'toolu_01', name: 'search_sounds', input: { query: '808' } },
+        ],
+        stopReason: 'tool_use',
+        usage: { inputTokens: 9, outputTokens: 5 },
+      },
+    ]);
+    const sent = JSON.parse(seen[0]!.body) as {
+      tools: { name: string }[];
+      tool_choice: unknown;
+      system: { cache_control?: unknown }[];
+    };
+    expect(sent.tools).toHaveLength(7);
+    expect(sent.tool_choice).toEqual({ type: 'auto' });
+    expect(sent.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
+    expect(JSON.stringify(sent)).not.toContain(KEY);
+  });
 
   it('sends the fixed v2 request with the key only in the outbound header', async () => {
     const { baseURL, seen } = await fakeAnthropic(() => ({

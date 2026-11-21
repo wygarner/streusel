@@ -1,0 +1,10 @@
+{
+  "id": "agent-docs-question",
+  "mode": "agent",
+  "message": "What does .jux do?",
+  "currentCode": "setcps(120/60/4)\n\nstack(\n  s(\"bd*4\"),\n  n(\"0 2 4 7\").scale(\"C:minor\").s(\"triangle\"),\n)\n",
+  "expectFile": false,
+  "expectTools": ["search_docs"],
+  "constraints": {},
+  "reference": "jux applies a function to the right channel only, so .jux(rev) plays the pattern forwards on the left and reversed on the right, for a wide stereo effect. See https://strudel.cc/learn/effects/ for the details."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "agent-song-adapt",
+  "mode": "agent",
+  "message": "Write a short piece in the style of the Enjoy The Silence coda from the example songs.",
+  "currentCode": "",
+  "expectFile": true,
+  "expectTools": ["search_songs", "read_song"],
+  "expectCredit": "//.*[Ee]njoy [Tt]he [Ss]ilence",
+  "constraints": {
+    "bpm": 113,
+    "bpmTolerance": 10,
+    "minEvents": 8
+  },
+  "reference": "I borrowed the coda's idea from \"Enjoy The Silence (coda)\" (song by Depeche Mode, script by eefano): a steady pulse under a falling minor line, played with catalogue sounds.\n<file>\n// technique from \"Enjoy The Silence (coda)\" arr. eefano\nsetcps(113/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ ~ ~ sd ~ ~ ~\").bank(\"LinnDrum\"),\n  s(\"hh*8\").bank(\"LinnDrum\").gain(0.4),\n  // line\n  n(\"<[4 3 2 0] [2 1 0 ~]>\").scale(\"C:minor\").s(\"gm_string_ensemble_1\").gain(0.5),\n  note(\"<c2 g1>\").s(\"gm_synth_bass_1\"),\n)\n</file>"
+}
