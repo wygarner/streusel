@@ -12,7 +12,8 @@ status: proposed
 - Product brief: [product-brief.md](product-brief.md)
 - Durable product doc: [Server-managed Create AI](../../docs/product-docs/features/server-managed-create-ai/README.md) (acceptance criteria 1–10)
 - Issue: [#57](https://github.com/wygarner/streusel/issues/57) (`enhancement`, open)
-- Planning/specification PR: [#58](https://github.com/wygarner/streusel/pull/58) (targets `develop`; links without closing #57)
+- Product documentation PR: [#58](https://github.com/wygarner/streusel/pull/58) (merged to `develop`; did not close #57)
+- Engineering planning/specification PR: this branch's PR into `develop` (links without closing #57)
 - Related implemented behavior: [AI-assisted track creation](../../docs/product-docs/features/ai-assisted-track-creation/README.md), [Create workspace](../../docs/product-docs/features/create-workspace/README.md)
 - Related in-flight work: [Create Agent](../../docs/product-docs/features/create-agent/README.md), [Issue #54](https://github.com/wygarner/streusel/issues/54), [task brief](../create-agent-tools/task-brief.md)
 - System contracts:
@@ -234,12 +235,13 @@ Alerting remains **none**, consistent with the localhost-only single-operator pr
 
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
-| Docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs, product brief, task brief and active-plan supersession notes | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | open; CI blocked by GitHub billing/spending limit; awaiting human approval |
+| Product docs | `enhancement/57-server-managed-ai-key` | `develop` | Product docs and product brief | PR [#58](https://github.com/wygarner/streusel/pull/58), `Refs #57` | merged by human 2026-11-20 (`4cd3d82`) |
+| Plan | `docs/57-server-managed-ai-task-brief` | `develop` | This task brief and #54 active-plan supersession note | planning PR, `Refs #57` | open after creation; awaiting green CI and human approval |
 | 1 | `enhancement/57-ai-proxy-api` | `develop` | Shared AI contracts, prompt boundary, API config/provider/routes/tests | `Refs #57` | expected; starts only after plan approval and PR #58 merge |
 | 2 | `enhancement/57-ai-proxy-web` | `develop` | Web API client, Chat UI migration, key-store/SDK removal, CSP and tests | `Refs #57`; needs PR 1 merged | expected |
 | 3 | `enhancement/57-localhost-only` | `develop` | Remove auth/hosted paths, enforce local config, reconcile deploy/release/system/product docs | `Closes #57`; needs PR 2 merged | expected final implementation PR |
 
-No branch is based on another task branch. Each implementation branch starts from updated `develop` after its prerequisite merges. The implementation agent owns product-code changes and implementation PRs; engineering reviews them against this brief. Do not merge PR #58 or any implementation PR without explicit human approval, and never merge red CI.
+No branch is based on another task branch. Each implementation branch starts from updated `develop` after its prerequisite merges. The implementation agent owns product-code changes and implementation PRs; engineering reviews them against this brief. Do not merge the planning PR or any implementation PR without explicit human approval, and never merge red CI.
 
 ## Coordination with Issue #54
 
