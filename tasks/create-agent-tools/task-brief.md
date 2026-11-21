@@ -269,7 +269,7 @@ These come from the product doc. The plan proceeds with the product's stated def
 | Docs | `docs/create-agent-tools-product-brief` | `develop` | Product doc, product brief, this task brief, product doc correction | PR [#53](https://github.com/wygarner/streusel/pull/53), Refs #54 | merged 2026-11-21 (`61f4dbd`); plan approved |
 | 1 | `enhancement/54-prompts-markdown` | `develop` | Subtasks 1–6 | PR [#55](https://github.com/wygarner/streusel/pull/55), Refs #54 | merged 2026-11-21 (`655631f`) |
 | 2 | `enhancement/54-strudel-docs-pack` | `develop` | Subtasks 7–10 | PR [#56](https://github.com/wygarner/streusel/pull/56), Refs #54 | merged 2026-11-21 (`f53ca4b`) |
-| 3 | `enhancement/54-agent-loop-v3` | `develop` | Subtasks 11–15 | Refs #54; needs 1, 2 and the CI secret (A20) | not started |
+| 3 | `enhancement/54-agent-loop-v3` | `develop` | Subtasks 11–15 | PR [#65](https://github.com/wygarner/streusel/pull/65), Refs #54; needs 1, 2 and the CI secret (A20) | implementation complete; review pending |
 | 4 | `enhancement/54-create-agent-web` | `develop` | Subtasks 16–22 | **Closes #54**; needs 3 and #57 PR 2 (see the [#57 task brief](../server-managed-ai-key/task-brief.md#coordination-with-issue-54)) | not started |
 
 Each branch starts from `develop` after its prerequisites merge. No nested branches.
