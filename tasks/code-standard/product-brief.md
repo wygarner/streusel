@@ -49,7 +49,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 1. Import snapshots match the full standard.
 2. Agent eval: new-track fixtures follow the standard, and edit fixtures keep the user's style. Prompt versions are reported separately.
 3. Insert starters follow the form, and Pattern inserts are unchanged.
-4. Any Strudel visual shows in Create while playing, without hiding the editor. Stop clears or freezes it.
+4. Any Strudel visual shows below the editor in Create while playing, without hiding it. Stop clears or freezes it.
 5. Sliders are draggable in the editor and change the sound live without restarting. Re-evaluating keeps the value.
 6. One line mutes a part, and one line mutes an instrument song-wide. Commenting out any part keeps the code valid.
 7. No identifying source-audio data appears in headers or names. Logs are unchanged.
@@ -70,7 +70,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 
 ## Assumptions
 
-- Imports get one volume slider per instrument, and the agent adds sliders sparingly.
+- The agent adds sliders sparingly.
 - `@title` is omitted, because the file name is the track name.
 
 ## Decisions already made
@@ -78,7 +78,9 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - The standard applies to imports, the Create agent and panel inserts (operator).
 - Strudel's own visuals and controls are used. Streusel ones are added only if needed (operator).
 - "Classes" means named groups per instrument (operator).
-- The piano roll is on by default, with fixed colours per instrument.
+- The piano roll is on by default (not commented out), with fixed colours per instrument (operator).
+- Imports get one volume slider per instrument group (operator).
+- Create shows the visual below the editor (operator).
 - `setcpm` replaces `setcps`.
 - The agent keeps the user's style when editing their file.
 
@@ -87,16 +89,14 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - How visuals reach a visible surface while pattern code stays in the opaque-origin player.
 - How slider widgets in the parent editor send values to the player.
 - Which Strudel packages the player loads.
-- The Create layout for the visual.
+- The visual area's size and behaviour below the editor.
 - The exact constructs for groups, muting and arrangement.
 - How conformance is checked.
 - Player startup and size budgets.
 
 ## Open questions
 
-1. Should the piano roll be on by default, or included but commented out?
-2. Imports: one volume slider per instrument, none, or something else?
-3. Where should the visual sit in Create?
+None. All three were settled by the operator on 2026-11-22.
 
 ## Risks
 
