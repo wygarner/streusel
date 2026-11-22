@@ -43,7 +43,10 @@ A person converting audio they have the rights to on Imports, then opening the i
 ### Chords instead of notes
 
 - Chordal parts (`rhythm guitar`, `keys`, and any other part that mainly plays chords) are written as a **chord progression using chord names** (for example `C`, `Am7`, `F`, `G/B`), and they play as voiced chords. A chord progression is far shorter and easier to edit than the individual notes.
-- *(Assumption)* Chord timing follows the song's harmonic rhythm on the bar grid (for example, one or two chords per bar). It does not copy every strum. The user hears the right chord in the right place, but not the original strumming pattern.
+- **Chords keep the original strum rhythm where possible.** The chord names say *what* is played, and a separate rhythm on the 16th-note grid says *when* each strum or stab lands. For example, a progression like `<C Am F G>` is played on a rhythm like `x ~ x x ~ x x ~`. The user can change the chords and the rhythm independently.
+- Repeated strum rhythms are written once and reused, like repeated bars today.
+- Where the strum rhythm can't be detected with reasonable confidence, that stretch falls back to the harmonic rhythm: each chord is held for its full length, about one or two chords per bar. The chord names are still correct.
+- The rhythm covers strum onsets only. Strum direction, accents and the spread between strings are flattened, in the same way that velocity and swing are flattened today.
 - Single-line parts (`bass`, `lead guitar`) stay as **notes**, since they are melodies, not chords.
 - Chord names use the most common symbols: major, minor, 7, maj7, m7, sus2, sus4, dim, aug and slash bass. Anything more complex is simplified to the nearest of these.
 - If a stretch of a chordal part can't be named as a chord with reasonable confidence, that stretch stays as notes, so the sound is never lost.
@@ -58,7 +61,7 @@ A person converting audio they have the rights to on Imports, then opening the i
 ## Non-goals
 
 - Any vocal transcription: no sung melody, lyrics or vocal harmonies in imports.
-- Strumming, picking or fingering patterns, guitar tabs, or fret positions.
+- Strum direction, accents, string spread, picking or fingering patterns, guitar tabs, or fret positions. Strum *timing* is in scope.
 - Exact voicings, inversions beyond slash chords, or extended jazz harmony (9, 11, 13, alterations).
 - Separating more than one instance of the same instrument (for example, two lead guitars) beyond the rhythm and lead split.
 - Choosing sounds that match the original timbre (for example, a distorted-guitar sample). Default sounds only.
@@ -75,13 +78,14 @@ A person converting audio they have the rights to on Imports, then opening the i
 3. **Instruments.** Each section lists only the instruments that play in it, in the fixed order, each with a clear label. Commenting out any single instrument line or block, in any section, leaves code that still evaluates.
 4. **Rhythm and lead guitar.** In a fixture with a chordal guitar and a single-line guitar, the import has separate `rhythm guitar` and `lead guitar` parts. In a fixture with only one guitar role, it has a single correctly named part.
 5. **Chords.** In fixtures with known progressions, chordal parts are written as chord names. At least 90% of bars have the correct root and quality (major or minor) at the generated tempo, and every chord name comes from the supported symbol list.
-6. **Notes stay notes.** Bass and lead round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
-7. **Equivalence.** Playing the arrangement produces the song's sections in order with the stated bar lengths. Headless evaluation of the full import matches the expected sequence of sections.
-8. **No vocals.** For a fixture with a distinct sung melody over instruments, the import has no vocal part and no part reproduces the vocal melody's notes. The current `vocals` block is gone from new imports.
-9. **Fallbacks.** A clip with no repeated structure yields one valid section. A stretch of a chordal part that can't be named keeps its notes. An empty result is valid and silent.
-10. **Readability.** A typical 3–4 minute import is noticeably shorter than today's output for the same input, and reviewable snapshots guard the layout.
-11. **Unchanged flows.** Existing imports are untouched. Upload limits, progress, auto-save, naming and audio deletion behave exactly as today, and the existing upload-deletion tests still pass.
-12. **Real recordings.** Before release, a manual check on a few real recordings (the operator's own audio, never committed) confirms that sections, instruments and chords are useful. The results are recorded as pass or fail notes in the task folder, without filenames, titles or audio.
+6. **Strum rhythm.** In a fixture where a chordal part plays a known strum rhythm, the import plays each chord at the original strum onsets within one 16th cell (at least 90% of onsets), with no extra strums. In a fixture with sustained chords, or with unreadable rhythm, chords are held for their harmonic length.
+7. **Notes stay notes.** Bass and lead round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
+8. **Equivalence.** Playing the arrangement produces the song's sections in order with the stated bar lengths. Headless evaluation of the full import matches the expected sequence of sections.
+9. **No vocals.** For a fixture with a distinct sung melody over instruments, the import has no vocal part and no part reproduces the vocal melody's notes. The current `vocals` block is gone from new imports.
+10. **Fallbacks.** A clip with no repeated structure yields one valid section. A stretch of a chordal part that can't be named keeps its notes. An empty result is valid and silent.
+11. **Readability.** A typical 3–4 minute import is noticeably shorter than today's output for the same input, and reviewable snapshots guard the layout.
+12. **Unchanged flows.** Existing imports are untouched. Upload limits, progress, auto-save, naming and audio deletion behave exactly as today, and the existing upload-deletion tests still pass.
+13. **Real recordings.** Before release, a manual check on a few real recordings (the operator's own audio, never committed) confirms that sections, instruments and chords are useful. The results are recorded as pass or fail notes in the task folder, without filenames, titles or audio.
 
 ## Privacy and security
 
@@ -98,15 +102,17 @@ A person converting audio they have the rights to on Imports, then opening the i
 - **Decision (operator, 2026-11-22):** sections are not classified by role. They are lettered `section A`, `section B`… in order of first appearance.
 - **Decision:** instrument names come from a fixed list, with neutral fallbacks instead of low-confidence guesses.
 - **Decision:** new conversions only. Existing imports are not migrated.
-- **Assumption:** the user prefers the shorter, editable chord progression over a note-for-note copy of the strumming.
+- **Decision (operator, 2026-11-22):** chords keep the original strum rhythm where possible, and fall back to the harmonic rhythm otherwise.
 - **Decision (operator, 2026-11-22):** remove all vocal transcription. Imports have no vocal part. The vocals are separated out only so they don't bleed into instrument parts.
 - **For engineering:** how instruments beyond Demucs's four stems are identified (for example, a six-stem separation model, or role detection within `other`), how sections and chords are detected, where structuring runs (worker or pattern-gen), the shape of the `ConversionResult` contract and any version bump, the exact Strudel constructs for sections, arrangement and chords, the effect on conversion time and image size, and whether the separation model change keeps the licences permissive. Each of these needs an entry in [stack.md](../../../system-docs/engineering/stack.md) if it changes a stack decision.
 
 ## Open product questions
 
-1. Is a simplified chord progression (one or two chords per bar) acceptable, or should rhythm guitar keep its rhythm, with chords played in the original strum timing?
+None. The operator settled vocals, section naming and strum rhythm on 2026-11-22 (see Decisions).
 
 ## Risks
+
+- **Strum detection.** Strum onsets in a dense mix may blur with drums or other parts. The harmonic-rhythm fallback keeps chords correct, but may be common on real recordings.
 
 - **Instrument identification is limited by separation.** Demucs's default model has no guitar or keys stem, and no model separates rhythm from lead. The split depends on role detection, which may be unreliable on dense mixes.
 - **Section detection quality.** Boundaries and repeat matching on real recordings are untested. A slightly varied repeat may get a new letter, or two different parts may share one.

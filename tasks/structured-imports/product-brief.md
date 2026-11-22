@@ -18,7 +18,7 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 - **Song sections:** unclassified blocks lettered `section A`, `section B`… in order of first appearance, each written once, with an arrangement that plays them in song order.
 - **Instrument parts:** a labelled, independently mutable part per instrument in each section (`drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `other`).
 - **No vocals:** all vocal transcription is removed. Imports have no vocal part, and the sung melody doesn't reappear in another part.
-- **Chords:** chordal parts are written as chord names (`C`, `Am7`, `G/B`) instead of individual notes. Bass and lead stay as notes.
+- **Chords:** chordal parts are written as chord names (`C`, `Am7`, `G/B`) instead of individual notes, played in the original strum rhythm where possible. Bass and lead stay as notes.
 
 ## Scope
 
@@ -33,7 +33,7 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 ## Non-goals
 
 - Any vocal transcription (melody, lyrics, harmonies).
-- Tabs, strumming or picking patterns, or extended jazz harmony.
+- Strum direction, accents or string spread, picking patterns, tabs, or extended jazz harmony. Strum timing is in scope.
 - Timbre-matched sounds.
 - Classifying sections by role (intro, verse, chorus, bridge, outro…).
 - User-chosen structure or labels, or re-structuring existing imports.
@@ -50,13 +50,14 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 3. Each section lists only the instruments playing in it, in a fixed order. Commenting out any part keeps the code valid.
 4. Separate `rhythm guitar` and `lead guitar` parts appear when both roles exist. Otherwise one correctly named part.
 5. Chordal parts use chord names from the supported list, with at least 90% of fixture bars having the correct root and major or minor quality.
-6. Bass and lead keep today's onset and pitch round-trip tolerance.
-7. Headless evaluation of the arrangement matches the expected section sequence.
-8. No vocal part, and no part reproduces the vocal melody, for a fixture with a distinct sung melody.
-9. Fallbacks: no structure gives one section, an unnameable stretch keeps its notes, and an empty result stays silent and valid.
-10. A typical import is noticeably shorter than today's, with snapshots guarding the layout.
-11. Existing imports and the upload, progress, auto-save, naming and audio-deletion behaviour are unchanged.
-12. A manual check on real recordings is recorded as pass or fail notes, with no filenames, titles or audio.
+6. Chords play at the original strum onsets within one 16th cell (at least 90%) in a known-strum fixture, and are held for their harmonic length when the rhythm is sustained or unreadable.
+7. Bass and lead keep today's onset and pitch round-trip tolerance.
+8. Headless evaluation of the arrangement matches the expected section sequence.
+9. No vocal part, and no part reproduces the vocal melody, for a fixture with a distinct sung melody.
+10. Fallbacks: no structure gives one section, an unnameable stretch keeps its notes, and an empty result stays silent and valid.
+11. A typical import is noticeably shorter than today's, with snapshots guarding the layout.
+12. Existing imports and the upload, progress, auto-save, naming and audio-deletion behaviour are unchanged.
+13. A manual check on real recordings is recorded as pass or fail notes, with no filenames, titles or audio.
 
 ## Privacy and security
 
@@ -74,7 +75,6 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 
 ## Assumptions
 
-- Chord timing is simplified to the harmonic rhythm (about one or two chords per bar), not every strum.
 - Instrument names come from `drums, bass, rhythm guitar, lead guitar, keys, other` (plus `guitar` as a fallback).
 
 ## Decisions already made
@@ -84,6 +84,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - Sections are not classified by role, only lettered (operator decision, 2026-11-22).
 - Fixed instrument names with neutral fallbacks.
 - No vocal transcription (operator decision, 2026-11-22).
+- Chords keep the original strum rhythm where possible, with a harmonic-rhythm fallback (operator decision, 2026-11-22).
 - New conversions only.
 
 ## For engineering to decide
@@ -97,9 +98,11 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 
 ## Open questions
 
-1. Is a simplified progression acceptable, or should chords keep the original strum rhythm?
+None. All were settled by the operator on 2026-11-22.
 
 ## Risks
+
+- Strum onsets may blur in dense mixes, so the harmonic-rhythm fallback may be common.
 
 - Default Demucs has no guitar or keys stem, and nothing separates rhythm from lead. The split relies on role detection.
 - Section boundaries and repeat matching on real recordings are untested.
@@ -109,4 +112,4 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 
 ## Source request (summarized)
 
-The operator asked for three changes to imports: write chords instead of notes, split the song into sections (intro, chorus, bridge, etc.), and split it into instrument parts (bass line, drums, rhythm guitar, lead guitar, etc.). Follow-ups asked to remove all vocal transcription and not to classify sections by role.
+The operator asked for three changes to imports: write chords instead of notes, split the song into sections (intro, chorus, bridge, etc.), and split it into instrument parts (bass line, drums, rhythm guitar, lead guitar, etc.). Follow-ups asked to remove all vocal transcription, not to classify sections by role, and to keep the strum rhythm where possible.
