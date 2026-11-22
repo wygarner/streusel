@@ -74,7 +74,7 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | `streusel.createPanelSize` | Create's side panel width, a percentage clamped to 20–50. A UI preference, not secret | The user finishes resizing the panel (#46) |
 | `streusel.createPanelOpen` | `'1'` (Create's side panel shown) or `'0'` (hidden). A UI preference, not secret | The user hides or shows the panel (#46). Ignored at phone width, where the panel is a sheet |
 
-Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions.
+Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions. The Create agent (#54) adds no keys: its lookups, activity lines, the docs package and fetched example songs are kept in the open app's memory only.
 
 Retired (#57): `streusel.anthropicKey` (the browser-held Anthropic key) and `streusel.operatorToken` (the removed operator token). The app never reads them and removes both at startup (`RETIRED_KEYS`/`removeRetired` in `lib/storage.ts`), so a secret from an older version doesn't linger. That cleanup is the only place the names appear in the bundle.
 

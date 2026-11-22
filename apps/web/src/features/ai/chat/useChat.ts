@@ -1,7 +1,10 @@
-import { parseChatReply, type ChatTurn } from '@streusel/prompts';
+import { parseChatReply, type ChatTurn, type ToolInput } from '@streusel/prompts';
 import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { CatalogGroup } from '../../../protocol/player';
 import type { EditorHandle } from '../../editor/CodeEditor';
-import { GenerationError, streamChat, type GenerationFailure } from '../generate';
+import { activityLabel, failureLabel, type Activity } from '../agent/activity';
+import { createExecutors } from '../agent/executors';
+import { GenerationError, streamAgentTurn, type GenerationFailure } from '../generate';
 
 export interface ChatMessage {
   id: number;
@@ -15,6 +18,8 @@ export interface ChatMessage {
   truncated?: boolean;
   /** Assistant only: the user pressed Stop; the file was put back. Not sent as context. */
   stopped?: boolean;
+  /** Assistant only: one line per lookup (#54 A17). Shown only; never sent back or stored. */
+  activity?: Activity[];
 }
 
 /** The latest AI change: what Revert puts back. */
@@ -28,14 +33,18 @@ interface LastChange {
  * is never stored and is cleared by New, Open, Clear chat or a reload. Each turn sends the conversation
  * and the editor's current file through the local Streusel API to Anthropic (#57); the API keeps
  * nothing after the request. A reply with a <file> block streams into the editor (read-only meanwhile)
- * and lands as one undo step; it never plays.
+ * and lands as one undo step; it never plays. The agent can look things up with read-only tools
+ * (#54): sounds, saved files, the Strudel docs and example songs; each lookup shows an activity line.
  */
 export function useChat({
   editor,
   getCode,
+  catalog,
 }: {
   editor: RefObject<EditorHandle | null>;
   getCode: () => string;
+  /** The trusted sound catalogue, from the preview-only player (A10). */
+  catalog: (signal?: AbortSignal) => Promise<readonly CatalogGroup[]>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
@@ -78,6 +87,14 @@ export function useChat({
       const before = getCode();
       let began = false;
 
+      const activity: Activity[] = [];
+      const inputs = new Map<string, ToolInput>();
+      const setActivity = (id: string, patch: Partial<Activity>) => {
+        const i = activity.findIndex((a) => a.id === id);
+        if (i >= 0) activity[i] = { ...activity[i]!, ...patch };
+        update(replyId, { activity: [...activity] });
+      };
+
       const onText = (full: string) => {
         if (!alive()) return;
         const reply = parseChatReply(full);
@@ -92,9 +109,34 @@ export function useChat({
       };
 
       try {
-        const result = await streamChat(
+        const result = await streamAgentTurn(
           { turns, message, currentCode: before },
-          { onText, signal: controller.signal },
+          {
+            executors: createExecutors({ catalog }),
+            signal: controller.signal,
+            onEvent: (event) => {
+              if (!alive()) return;
+              if (event.type === 'text') onText(event.text);
+              else if (event.type === 'lookup-start') {
+                inputs.set(event.id, event.input);
+                activity.push({
+                  id: event.id,
+                  tool: event.tool,
+                  label: activityLabel(event.tool, event.input),
+                  status: 'running',
+                });
+                update(replyId, { activity: [...activity] });
+              } else if (event.type === 'lookup-done') setActivity(event.id, { status: 'done' });
+              else {
+                // Category only: never the input, name, query, path or result.
+                console.warn('[streusel] AI lookup failed', { tool: event.tool, kind: event.kind });
+                setActivity(event.id, {
+                  status: 'failed',
+                  label: failureLabel(event.tool, inputs.get(event.id) ?? {}),
+                });
+              }
+            },
+          },
         );
         if (!alive()) return;
         const reply = parseChatReply(result.text);
@@ -133,7 +175,7 @@ export function useChat({
         }
       }
     },
-    [editor, getCode],
+    [editor, getCode, catalog],
   );
 
   const stop = useCallback(() => abort.current?.abort(), []);

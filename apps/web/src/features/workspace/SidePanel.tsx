@@ -1,10 +1,11 @@
-import { useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
+import { useEffect, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { EditorHandle } from '../editor/CodeEditor';
 import type { Tracks } from '../tracks/useTracks';
 import { PatternsTab } from './tabs/PatternsTab';
 import { SavedTracksTab } from './tabs/SavedTracksTab';
 import { SoundsTab } from './tabs/SoundsTab';
+import { useSoundCatalog } from '../sounds/useSoundCatalog';
 
 export const PANEL_TABS = ['chat', 'tracks', 'patterns', 'imports', 'sounds'] as const;
 type Tab = (typeof PANEL_TABS)[number];
@@ -42,9 +43,14 @@ export function SidePanel({
   stopSounds: MutableRefObject<(() => void) | null>;
 }) {
   const [tab, setTab] = useState<Tab>('chat');
-  // The Sounds tab's player loads only once the tab is first opened.
-  const [soundsOpened, setSoundsOpened] = useState(false);
-  if (tab === 'sounds' && !soundsOpened) setSoundsOpened(true);
+  // The Sounds tab's preview player loads only once the tab is first opened, or once the agent first
+  // searches the sounds (its catalog is the only trusted one, #54 A10).
+  const sounds = useSoundCatalog();
+  const { markNeeded } = sounds;
+  useEffect(() => {
+    if (tab === 'sounds') markNeeded();
+  }, [tab, markNeeded]);
+  const soundsOpened = sounds.needed || tab === 'sounds';
   const shown = (t: Tab) => visible && tab === t;
 
   return (

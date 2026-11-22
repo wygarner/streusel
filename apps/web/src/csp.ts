@@ -5,10 +5,19 @@
 export const SAMPLE_HOSTS = ['https://raw.githubusercontent.com'] as const;
 
 /**
- * Third-party origins the parent app may call. None: AI goes through the local API (#57), so a direct
- * browser call to the provider is a CSP violation.
+ * The example songs the Create agent can read (#54, task brief A16): one read-only path, the
+ * collection's pinned commit. A CSP source ending in `/` matches that path as a prefix only. Equal to
+ * `SONGS_BASE` in `@streusel/strudel-docs` (a test checks); written out here so the build config
+ * doesn't load the docs package.
  */
-export const PARENT_CONNECT_HOSTS: readonly string[] = [];
+export const SONGS_CONNECT_SOURCE =
+  'https://raw.githubusercontent.com/eefano/strudel-songs-collection/04ec3d64a841b82b016a3c228a23a8c8ce81af24/';
+
+/**
+ * Third-party sources the parent app may call: only the songs path. AI goes through the local API
+ * (#57), so a direct browser call to the provider is a CSP violation.
+ */
+export const PARENT_CONNECT_HOSTS: readonly string[] = [SONGS_CONNECT_SOURCE];
 
 /** The app. Never evaluates pattern code, so no 'unsafe-eval'. */
 export const PARENT_CSP = [

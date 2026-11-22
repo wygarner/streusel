@@ -33,7 +33,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 - **Parent:** accepts a message only when `event.source` is the player's window, `event.origin === 'null'`, and the schema parses. It sends only through `sendToPlayer()`, which validates and strips unknown fields. It posts with target `'*'`, the only target that reaches an opaque origin, and this is why only editor text may ever be sent: never keys, tokens or app state.
 - **Player:** accepts only messages from `window.parent` that parse.
 - Pattern code runs in the player's window, so it *can* post messages to the parent that look like player messages. The worst it can do is change the player status the app shows. Error text is rendered as text, never as HTML.
-- A catalog is data from the sandbox. The Sounds page and Create's Sounds tab each accept it only from their own preview-only iframe, which receives `preview` but never user pattern code. Create's player runs user code, so its catalog is ignored. Names are regex-limited and rendered as text. A forged catalog could at worst display incorrect names.
+- A catalog is data from the sandbox. The Sounds page and Create's Sounds tab each accept it only from their own preview-only iframe, which receives `preview` but never user pattern code. Create's player runs user code, so its catalog is ignored. The Create agent's `search_sounds` (#54) reads the same trusted catalog: `SoundCatalogProvider` owns the Sounds tab's preview-only player and mounts it on the agent's first sound search if the tab hasn't been opened. A forged catalog would otherwise reach the AI as text. Names are regex-limited and rendered as text. A forged catalog could at worst display incorrect names.
 
 ## Visuals and sliders (#68)
 
@@ -68,7 +68,7 @@ base-uri 'none'; form-action 'none'
 - `data:` in `script-src`: superdough 1.3.0's prebuilt bundle loads its AudioWorklets from a `data:text/javascript` URL, and `audioWorklet.addModule` is governed by `script-src`.
 - Both are acceptable only because the document has no origin and no access to the app. `connect-src` limits pattern code's network reach to the sample host.
 
-**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self'` (AI goes through the local API, #57, so a direct browser call to the provider is a CSP violation); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
+**App** (`index.html`): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (CodeMirror injects styles); `connect-src 'self' https://raw.githubusercontent.com/eefano/strudel-songs-collection/<SONGS_SHA>/` (AI goes through the local API, #57, so a direct browser call to the provider is a CSP violation; the one extra source is a path prefix, the Create agent's example songs at their pinned commit, #54 A16, `SONGS_CONNECT_SOURCE` in `csp.ts`, checked against `SONGS_BASE` by a unit test and against the built page by `e2e/sandbox.spec.ts`); `frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`. No `'unsafe-eval'`.
 
 ## Self-contained player: no requests to our server
 

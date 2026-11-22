@@ -166,3 +166,19 @@ test('the Sounds page’s player is the same sandbox and loads nothing from our 
   });
   expect(refused).toEqual([]);
 });
+
+test('the app may connect only to its own origin and the pinned songs path (#54 A16)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  const connect = (csp ?? '')
+    .split(';')
+    .map((d) => d.trim())
+    .find((d) => d.startsWith('connect-src'));
+  expect(connect).toBe(
+    "connect-src 'self' https://raw.githubusercontent.com/eefano/strudel-songs-collection/04ec3d64a841b82b016a3c228a23a8c8ce81af24/",
+  );
+});

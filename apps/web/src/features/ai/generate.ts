@@ -1,5 +1,13 @@
-import { buildChatMessages, CHAT_PROMPT_VERSION, type ChatInput } from '@streusel/prompts';
-import type { AiMessagesRequest } from '@streusel/shared';
+import {
+  AgentAborted,
+  buildAgentRequest,
+  runAgentTurn,
+  type ChatInput,
+  type ToolExecutors,
+  type ToolFailure,
+  type ToolInput,
+} from '@streusel/prompts';
+import type { AiMessagesRequest, AiToolName } from '@streusel/shared';
 import { AiAborted, streamAiMessages, type AiTurn } from '../../api/ai';
 import { ApiError } from '../../api/client';
 
@@ -48,8 +56,8 @@ export function classify(e: unknown): GenerationFailure {
 }
 
 /**
- * One provider turn through the local API (#57): the only way the app reaches the AI. The chat below
- * uses it, and #54's `runAgentTurn` takes it as its injected `stream`.
+ * One provider turn through the local API (#57): the only way the app reaches the AI. The agent loop
+ * below takes it as its injected `stream`.
  */
 export function aiStream(
   body: AiMessagesRequest,
@@ -67,33 +75,47 @@ export interface ChatResult {
   trimmed: boolean;
 }
 
+/** Progress the chat shows while a turn runs: text so far, and one activity line per lookup (A17). */
+export type TurnEvent =
+  | { type: 'text'; text: string }
+  | { type: 'lookup-start'; id: string; tool: AiToolName; input: ToolInput }
+  | { type: 'lookup-done'; id: string }
+  | { type: 'lookup-failed'; id: string; tool: AiToolName; kind: ToolFailure };
+
 /**
- * One chat turn (prompt v2, #46), streamed through the local Streusel API, which holds the key and
- * calls Anthropic. Nothing here touches the player. `onText` receives the reply so far; the caller
+ * One Create agent turn (#54, prompt v4 with the code standard, #68): the shared tool loop, streamed
+ * through the local Streusel API, which holds the key and calls Anthropic (#57). The executors are
+ * read-only and nothing here touches the player. `text` events carry the whole reply so far; the caller
  * splits it with `parseChatReply`.
  */
-export async function streamChat(
+export async function streamAgentTurn(
   input: ChatInput,
-  { onText, signal }: { onText: (text: string) => void; signal?: AbortSignal },
+  {
+    executors,
+    onEvent,
+    signal,
+  }: { executors: ToolExecutors; onEvent: (event: TurnEvent) => void; signal?: AbortSignal },
 ): Promise<ChatResult> {
-  const { messages, trimmed } = buildChatMessages(input);
+  const { request, trimmed } = buildAgentRequest(input);
   let text = '';
   try {
-    const turn = await aiStream(
-      { promptVersion: CHAT_PROMPT_VERSION, messages },
-      {
-        onText: (delta) => {
-          text += delta;
-          onText(text);
-        },
-        signal,
+    const turn = await runAgentTurn({
+      request,
+      stream: aiStream,
+      executors,
+      signal,
+      onEvent: (event) => {
+        if (event.type === 'text') {
+          text += event.text;
+          onEvent({ type: 'text', text });
+        } else if (event.type === 'lookup-done') onEvent({ type: 'lookup-done', id: event.id });
+        else onEvent(event);
       },
-    );
+    });
     if (turn.stopReason === 'refusal') throw new GenerationError('refusal');
-    // The final message is authoritative; v2 replies are text blocks only.
-    const final = turn.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-    return { text: final || text, truncated: turn.stopReason === 'max_tokens', trimmed };
+    return { text: turn.text || text, truncated: turn.stopReason === 'max_tokens', trimmed };
   } catch (e) {
+    if (e instanceof AgentAborted) throw new GenerationError('aborted');
     throw new GenerationError(classify(e));
   }
 }

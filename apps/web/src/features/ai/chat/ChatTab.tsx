@@ -142,9 +142,10 @@ export function ChatTab({
 
       {messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Ask for something, like “add an open hi-hat on the off-beats” or “what tempo is this?”.
-          Changes go straight into the file, and you can undo them. Nothing plays until you press
-          Play.
+          Ask for something, like “add an open hi-hat on the off-beats”, “use the bassline from my
+          track Night drive” or “what does .jux do?”. The AI can look up sounds, your saved tracks,
+          the Strudel docs and example songs, but never changes them. Changes go straight into the
+          file, and you can undo them. Nothing plays until you press Play.
         </p>
       ) : (
         <ol aria-label="Conversation" role="log" aria-live="polite" className="space-y-3">
@@ -157,6 +158,20 @@ export function ChatTab({
               )}
             >
               <span className="sr-only">{m.role === 'user' ? 'You: ' : 'AI: '}</span>
+              {m.activity && m.activity.length > 0 && (
+                <ul aria-label="Lookups" className="mb-1 space-y-0.5 text-xs text-muted-foreground">
+                  {m.activity.map((a) => (
+                    <li
+                      key={a.id}
+                      data-status={a.status}
+                      className={cn(a.status === 'failed' && 'text-destructive')}
+                    >
+                      {a.label}
+                      {a.status === 'running' && '…'}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {m.text ||
                 (m.streaming ? <span className="text-muted-foreground">Writing…</span> : null)}
               {m.changedFile && (

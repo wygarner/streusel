@@ -11,6 +11,7 @@ import { ChatTab } from '../features/ai/chat/ChatTab';
 import { useChat } from '../features/ai/chat/useChat';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { PatternPanel } from '../features/editor/PatternPanel';
+import { SoundCatalogProvider, useSoundCatalog } from '../features/sounds/useSoundCatalog';
 import type { Tracks } from '../features/tracks/useTracks';
 import { PanelSheet } from '../features/workspace/PanelSheet';
 import { SidePanel } from '../features/workspace/SidePanel';
@@ -33,6 +34,15 @@ function trackLabel(current: Tracks['current']): string {
  * stream and the panel survive navigation.
  */
 export function CreatePage({ active, tracks }: { active: boolean; tracks: Tracks }) {
+  // The preview-only sound player lives here, so the Sounds tab and the agent share its catalogue (#54).
+  return (
+    <SoundCatalogProvider>
+      <CreateWorkspace active={active} tracks={tracks} />
+    </SoundCatalogProvider>
+  );
+}
+
+function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }) {
   const { code, setCode, current, dirty, status } = tracks;
   const editor = useRef<EditorHandle>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -60,7 +70,8 @@ export function CreatePage({ active, tracks }: { active: boolean; tracks: Tracks
   const codeRef = useRef(code);
   codeRef.current = code;
   const getCode = useCallback(() => codeRef.current, []);
-  const conversation = useChat({ editor, getCode });
+  const { waitForCatalog } = useSoundCatalog();
+  const conversation = useChat({ editor, getCode, catalog: waitForCatalog });
   const clearChat = conversation.clear;
   const firstLoad = useRef(tracks.loadId);
   useEffect(() => {
