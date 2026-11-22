@@ -21,6 +21,7 @@
     "@streusel/pattern-gen": "workspace:*",
     "@streusel/prompts": "workspace:*",
     "@streusel/shared": "workspace:*",
+    "@streusel/strudel-docs": "workspace:*",
     "@strudel/core": "1.2.6",
     "@strudel/draw": "1.2.6",
     "@strudel/mini": "1.2.6",

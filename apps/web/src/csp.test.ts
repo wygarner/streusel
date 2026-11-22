@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PARENT_CONNECT_HOSTS, PARENT_CSP, SAMPLE_HOSTS, playerCsp } from './csp';
+import { SONGS_BASE } from '@streusel/strudel-docs';
+import {
+  PARENT_CONNECT_HOSTS,
+  PARENT_CSP,
+  SAMPLE_HOSTS,
+  SONGS_CONNECT_SOURCE,
+  playerCsp,
+} from './csp';
 
 describe('player CSP', () => {
   it('keeps the single approved sound host', () => {
@@ -14,9 +21,13 @@ describe('player CSP', () => {
 });
 
 describe('app CSP', () => {
-  it('lets the app connect to its own origin only: AI goes through the local API (#57)', () => {
-    expect(PARENT_CONNECT_HOSTS).toEqual([]);
-    expect(PARENT_CSP).toContain("connect-src 'self';");
+  it('lets the app connect to its own origin and the pinned songs path only (#57, #54 A16)', () => {
+    expect(SONGS_CONNECT_SOURCE).toBe(SONGS_BASE);
+    expect(SONGS_CONNECT_SOURCE).toMatch(
+      /^https:\/\/raw\.githubusercontent\.com\/[^ ;]+\/[0-9a-f]{40}\/$/,
+    );
+    expect(PARENT_CONNECT_HOSTS).toEqual([SONGS_BASE]);
+    expect(PARENT_CSP).toContain(`connect-src 'self' ${SONGS_BASE};`);
     expect(PARENT_CSP).not.toContain('anthropic');
     expect(PARENT_CSP).not.toContain('unsafe-eval');
   });

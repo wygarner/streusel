@@ -101,6 +101,9 @@ importers:
       '@streusel/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@streusel/strudel-docs':
+        specifier: workspace:*
+        version: link:../../packages/strudel-docs
       '@strudel/core':
         specifier: 1.2.6
         version: 1.2.6
