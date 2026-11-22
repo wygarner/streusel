@@ -149,8 +149,8 @@ No code, slider values, track names or prompts are logged. Alerting: none (stack
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
 | Product + plan | `enhancement/68-code-standard-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#69](https://github.com/wygarner/streusel/pull/69), `Refs #68` | merged by human 2026-11-22 (`2aa9a76`); plan approved |
-| 1 | `enhancement/68-standard-core` | `develop` | Shared constants, headless stubs, `checkStandard` | PR [#70](https://github.com/wygarner/streusel/pull/70), `Refs #68` | in review |
-| 2 | `enhancement/68-player-visuals-sliders` | `develop` | Player draw and sliders, protocol, visual area, editor widgets, e2e, player-sandbox.md | `Refs #68`; after PR 1 | not started |
+| 1 | `enhancement/68-standard-core` | `develop` | Shared constants, headless stubs, `checkStandard` | PR [#70](https://github.com/wygarner/streusel/pull/70), `Refs #68` | merged by human 2026-11-22 (`597eac3`) |
+| 2 | `enhancement/68-player-visuals-sliders` | `develop` | Player draw and sliders, protocol, visual area, editor widgets, e2e, player-sandbox.md | `Refs #68`; after PR 1 | in review |
 | 3 | `enhancement/68-pattern-gen-standard` | `develop` | Import output in the standard form | `Refs #68`; after PR 2 | not started |
 | 4 | `enhancement/68-prompt-v4` | `develop` | Docs snapshot, prompt v4, eval checks 15–18, web v4, insert test | `Closes #68`; after PR 3 | not started |
 

@@ -106,6 +106,58 @@ describe('player protocol', () => {
     expect(readFromPlayer(event, player)).toBeNull();
   });
 
+  it('accepts slider messages and playing with a visual flag', () => {
+    const spec = { sliderId: 'slider_42', from: 42, to: 45, value: 0.8, min: 0, max: 1 };
+    expect(
+      PlayerToParent.safeParse({ v: 1, type: 'sliders', id: 'e1', sliders: [spec] }).success,
+    ).toBe(true);
+    expect(
+      PlayerToParent.safeParse({
+        v: 1,
+        type: 'sliders',
+        id: 'e1',
+        sliders: [{ ...spec, step: 0.5 }],
+      }).success,
+    ).toBe(true);
+    expect(
+      PlayerToParent.safeParse({ v: 1, type: 'playing', id: 'e1', visual: true }).success,
+    ).toBe(true);
+    expect(
+      ParentToPlayer.safeParse({ v: 1, type: 'slider', sliderId: 'slider_42', value: 0.5 }).success,
+    ).toBe(true);
+  });
+
+  it('rejects slider ids, ranges and numbers that are out of bounds', () => {
+    const spec = { sliderId: 'slider_42', from: 42, to: 45, value: 0.8, min: 0, max: 1 };
+    const bad = [
+      { ...spec, sliderId: 'slider_x' },
+      { ...spec, sliderId: 'slider_12345678' },
+      { ...spec, sliderId: '<img src=x>' },
+      { ...spec, from: 45, to: 42 },
+      { ...spec, to: 2_000_000 },
+      { ...spec, min: 1, max: 0 },
+      { ...spec, value: Number.NaN },
+      { ...spec, max: Number.POSITIVE_INFINITY },
+      { ...spec, step: 0 },
+    ];
+    for (const s of bad)
+      expect(
+        PlayerToParent.safeParse({ v: 1, type: 'sliders', id: 'e1', sliders: [s] }).success,
+      ).toBe(false);
+    const many = Array.from({ length: 65 }, (_, i) => ({ ...spec, sliderId: `slider_${i}` }));
+    expect(
+      PlayerToParent.safeParse({ v: 1, type: 'sliders', id: 'e1', sliders: many }).success,
+    ).toBe(false);
+    expect(
+      ParentToPlayer.safeParse({ v: 1, type: 'slider', sliderId: 'slider_1', value: Infinity })
+        .success,
+    ).toBe(false);
+    expect(
+      ParentToPlayer.safeParse({ v: 1, type: 'slider', sliderId: 'slider_1', value: 1, code: 'x' })
+        .data,
+    ).toEqual({ v: 1, type: 'slider', sliderId: 'slider_1', value: 1 });
+  });
+
   it('truncates long error text', () => {
     expect(truncate('a'.repeat(600))).toHaveLength(500);
   });

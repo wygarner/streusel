@@ -8,6 +8,16 @@ import {
 } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import type { SliderId } from '../../protocol/player';
+import type { SliderSet } from '../player/usePlayer';
+import {
+  formatSliderValue,
+  setSliders,
+  sliderEdit,
+  sliderField,
+  sliderWidgets,
+  type SliderHandlers,
+} from './slider-widgets';
 import { soundInsertion, type SoundToInsert } from './sound-insertion';
 
 /**
@@ -70,6 +80,8 @@ export function CodeEditor({
   onSelectionChange,
   ref,
   className,
+  sliders,
+  onSlider,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -80,6 +92,10 @@ export function CodeEditor({
   onSelectionChange?: (hasSelection: boolean) => void;
   ref?: Ref<EditorHandle>;
   className?: string;
+  /** Sliders in the code the player last evaluated: shown as draggable controls (#68). */
+  sliders?: SliderSet | null;
+  /** A dragged slider's value, to send to the player. */
+  onSlider?: (sliderId: SliderId, value: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -96,11 +112,57 @@ export function CodeEditor({
    */
   const ai = useRef<{ state: EditorState } | null>(null);
   const editedSinceAi = useRef(false);
+  const onSliderRef = useRef(onSlider);
+  onSliderRef.current = onSlider;
+  /**
+   * A slider drag in progress. Intermediate rewrites skip history; at the end the starting state is put
+   * back and the final value applied once, so a whole gesture is one undo step (same approach as AI).
+   */
+  const sliderGesture = useRef<{ state: EditorState; sliderId: SliderId } | null>(null);
 
   useEffect(() => {
     if (!host.current) return;
+    const rewrite = (v: EditorView, sliderId: SliderId, value: number, history: boolean) => {
+      const placed = v.state.field(sliderField).find((s) => s.spec.sliderId === sliderId);
+      if (!placed) return null;
+      const text = formatSliderValue(value, placed.spec);
+      if (v.state.sliceDoc(placed.from, placed.to) !== text)
+        v.dispatch({
+          changes: { from: placed.from, to: placed.to, insert: text },
+          annotations: [
+            sliderEdit.of(sliderId),
+            ...(history ? [] : [Transaction.addToHistory.of(false)]),
+          ],
+          userEvent: 'input.slider',
+        });
+      return Number(text);
+    };
+    const handlers: SliderHandlers = {
+      drag(v, sliderId, value, phase) {
+        if (ai.current || v.state.readOnly) return;
+        if (phase === 'start') {
+          sliderGesture.current = { state: v.state, sliderId };
+          return;
+        }
+        const gesture = sliderGesture.current;
+        if (!gesture || gesture.sliderId !== sliderId) return;
+        if (phase === 'move') {
+          const sent = rewrite(v, sliderId, value, false);
+          if (sent !== null) onSliderRef.current?.(sliderId, sent);
+          return;
+        }
+        sliderGesture.current = null;
+        const placed = v.state.field(sliderField).find((s) => s.spec.sliderId === sliderId);
+        if (!placed) return;
+        const final = Number(v.state.sliceDoc(placed.from, placed.to));
+        if (gesture.state.doc.eq(v.state.doc)) return;
+        restore(v, gesture.state);
+        rewrite(v, sliderId, final, true);
+      },
+    };
     extensions.current = [
       basicSetup,
+      sliderWidgets(handlers),
       javascript(),
       EditorView.lineWrapping,
       readOnly.current.of(EditorState.readOnly.of(false)),
@@ -153,6 +215,15 @@ export function CodeEditor({
     v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
     onSelectionRef.current?.(false);
   }, [resetKey, value]);
+
+  // New sliders from the player: show controls where the evaluated code's positions still hold.
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    v.dispatch({
+      effects: setSliders.of({ code: sliders?.code ?? '', sliders: sliders?.sliders ?? [] }),
+    });
+  }, [sliders]);
 
   // Other outside changes to `value` (the stopgap AI panel): swap the document without history.
   useEffect(() => {

@@ -13,7 +13,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 | Typed `postMessage` protocol | The only channel. Zod schemas on both sides; anything else is ignored. |
 | Player CSP | Limits what pattern code can load or send (below). |
 | Lint rule | `no-restricted-imports` bans `@strudel/*`, `superdough` and `@streusel/pattern-gen/headless` everywhere in `apps/web/src` except `src/player/`. The e2e test also checks that the built app bundle has no evaluator in it. |
-| Plain CodeMirror in the app | `@strudel/codemirror` is not used: it bundles the evaluator. The editor is CodeMirror with JavaScript highlighting. |
+| Plain CodeMirror in the app | `@strudel/codemirror` is not used: it bundles the evaluator. The editor is CodeMirror with JavaScript highlighting. Its slider controls (`slider-widgets.ts`, #68) are drawn from positions the player reports and never evaluate anything. |
 | Two frames, each kept for the app's lifetime | **Create** and **Sounds** each have their own player iframe: the same `player.html`, rendered by one `PlayerFrame` component, so the sandbox attributes are defined once. Create's player mounts with the app. The Sounds player mounts on the first visit to `/sounds`, so Create's startup is unaffected until then. Each page stays mounted (hidden) while the user is elsewhere, so navigation never re-creates a frame. Leaving either page sends `stop` to its own player, and the two pages are never visible together, so only one sound plays at a time. The Sounds player receives only `preview` and `stop`, never `evaluate`. Create's **Sounds tab** (#46) has a third frame of the same kind, titled "Panel sound player": it mounts on the first visit to the tab, receives only `preview` and `stop`, and is stopped when Create plays (and stops Create's playback when it previews), so only one sound plays at a time. Routes carry no data to either player (#37). |
 
 ## Protocol (`v: 1`)
@@ -22,16 +22,32 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 |---|---|---|
 | parent → player | `{ type: 'evaluate', id, code }` | `code` is editor text. Evaluates and plays (replaces what's playing). Never sent automatically: AI output, an opened saved track or a conversion result plays only when the user presses Play. The Library and Imports lists, Open, Save and the conversion's auto-save never send anything to the player (#40). Nor do the Create side panel's tabs: Insert and Open only change the editor's text, and pattern previews are shown as text (#46) |
 | parent → player | `{ type: 'preview', id, group, name }` | Requests a catalog entry. The player constructs fixed preview code; the parent never supplies preview code |
-| parent → player | `{ type: 'stop' }` | |
+| parent → player | `{ type: 'stop' }` | Also clears any visual |
+| parent → player | `{ type: 'slider', sliderId, value }` | A dragged slider's new value (#68). `sliderId` matches `/^slider_\d{1,7}$/`, and `value` is a finite number taken from the editor text. The player applies it only to a slider in the code it last evaluated, without re-evaluating. The preview players have none, so they ignore it. Sent at most once per slider per animation frame |
 | player → parent | `{ type: 'catalog', groups }` | The bounded, validated catalog that this player actually registered; sent before `ready` |
 | player → parent | `{ type: 'ready' }` | Strudel loaded and sample maps registered. Play is disabled until then |
-| player → parent | `{ type: 'playing', id }` / `{ type: 'stopped', id? }` | A preview includes its id when it stops itself |
+| player → parent | `{ type: 'playing', id, visual? }` / `{ type: 'stopped', id? }` | A preview includes its id when it stops itself. `visual: true` means the evaluated code draws a Strudel visual, so Create shows the frame (#68) |
+| player → parent | `{ type: 'sliders', id, sliders }` | Sent after each successful `evaluate`: each numeric-literal `slider(...)` in that code as `{ sliderId, from, to, value, min, max, step? }`, at most 64. Offsets are bounded to 1,000,000, and `from < to`, `min < max`, all finite. Untrusted: the parent shows a control only where the current editor text at `from`–`to` still holds that number, and renders it as an `<input type="range">` |
 | player → parent | `{ type: 'error', id?, code, message }` | `code`: `eval` (pattern error, `message` ≤ 500 chars, shown as text), `audio_blocked`, `internal`, `sound_unavailable`, or `unknown_sound` |
 
 - **Parent:** accepts a message only when `event.source` is the player's window, `event.origin === 'null'`, and the schema parses. It sends only through `sendToPlayer()`, which validates and strips unknown fields. It posts with target `'*'`, the only target that reaches an opaque origin, and this is why only editor text may ever be sent: never keys, tokens or app state.
 - **Player:** accepts only messages from `window.parent` that parse.
 - Pattern code runs in the player's window, so it *can* post messages to the parent that look like player messages. The worst it can do is change the player status the app shows. Error text is rendered as text, never as HTML.
 - A catalog is data from the sandbox. The Sounds page and Create's Sounds tab each accept it only from their own preview-only iframe, which receives `preview` but never user pattern code. Create's player runs user code, so its catalog is ignored. Names are regex-limited and rendered as text. A forged catalog could at worst display incorrect names.
+
+## Visuals and sliders (#68)
+
+Create's player frame is also the **visual area**. Strudel's visuals (`pianoroll`, `punchcard`, `scope`, `spectrum`, `spiral`, `pitchwheel`, `.color()`) and their inline `_` forms draw on canvases inside the player document, which stays opaque-origin. `src/player/visuals.ts`:
+
+- registers `@strudel/draw`, pinned `1.2.6` and already a dependency of `@strudel/webaudio`, in the function scope, and runs Strudel's `Drawer` so `onPaint` visuals (pitchwheel and others) draw;
+- marks an evaluation as visual when any of those methods runs, and the parent then shows the frame **below the editor** at `clamp(120px, 28vh, 240px)` with pointer events still disabled. Otherwise the frame stays collapsed, and the Sounds frames never show it;
+- gives inline forms equal-height rows on separate canvases, at most four (more are ignored with one console warning);
+- stops animations before each evaluation but keeps the last frame, so a pattern error leaves it frozen. Stop clears it;
+- defines `sliderWithID(id, value)` as `ref(() => dragged value ?? value)`. A `slider` message changes the sound at the next scheduler query, with no restart. A new evaluation resets to the values in the code, which the editor has already rewritten.
+
+The editor rewrites a dragged slider's literal as one undo step per gesture, and disables the controls while an AI change streams. `e2e/visuals.spec.ts` covers these: drawing below the editor, Stop clearing, a collapsed frame without visuals, and a slider drag that changes the code and the playing value without a new evaluate round trip.
+
+Budgets (2026-11-22, headless Chromium, production preview, live GitHub, median of five new browser contexts, same machine as the baseline run): Create's Play-enabled time went from 642 ms on `develop` to 663 ms (+21 ms). `player.html` went from 271.32 KB to 276.26 KB gzip (+4.94 KB), because `@strudel/draw` was already bundled through `@strudel/webaudio`.
 
 ## CSPs
 

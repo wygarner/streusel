@@ -25,11 +25,34 @@ export const CatalogGroup = z.discriminatedUnion('status', [
 ]);
 export type CatalogGroup = z.infer<typeof CatalogGroup>;
 
-/** Parent → player. Only editor text ever crosses: never keys, tokens, or app state. */
+/** The id the transpiler gives a `slider(...)`: `slider_` plus its first argument's offset in the code. */
+export const SliderId = z.string().regex(/^slider_\d{1,7}$/);
+export type SliderId = z.infer<typeof SliderId>;
+const finite = z.number().finite();
+export const MAX_SLIDERS = 64;
+const MAX_CODE_CHARS = 1_000_000;
+
+/** A `slider(value, min, max, step?)` in the evaluated code. `from`/`to` are the value literal's offsets. */
+export const SliderSpec = z
+  .object({
+    sliderId: SliderId,
+    from: z.number().int().min(0).max(MAX_CODE_CHARS),
+    to: z.number().int().min(1).max(MAX_CODE_CHARS),
+    value: finite,
+    min: finite,
+    max: finite,
+    step: finite.positive().optional(),
+  })
+  .refine((s) => s.from < s.to && s.min < s.max, { message: 'bad slider range' });
+export type SliderSpec = z.infer<typeof SliderSpec>;
+
+/** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
-  z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(1_000_000) }),
+  z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(MAX_CODE_CHARS) }),
   z.object({ v, type: z.literal('preview'), id, group: GroupId, name: SoundName }),
   z.object({ v, type: z.literal('stop') }),
+  /** A dragged slider's new value. Create's player only; the preview players ignore it. */
+  z.object({ v, type: z.literal('slider'), sliderId: SliderId, value: finite }),
 ]);
 export type ParentToPlayer = z.infer<typeof ParentToPlayer>;
 
@@ -45,7 +68,15 @@ export const PLAYER_ERROR_CODES = [
 export const PlayerToParent = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('ready') }),
   z.object({ v, type: z.literal('catalog'), groups: z.array(CatalogGroup).max(16) }),
-  z.object({ v, type: z.literal('playing'), id }),
+  /** `visual`: the evaluated code draws a Strudel visual, so Create shows the player below the editor. */
+  z.object({ v, type: z.literal('playing'), id, visual: z.boolean().optional() }),
+  /** The sliders in the code just evaluated (empty when there are none). Untrusted: rendered as numbers only. */
+  z.object({
+    v,
+    type: z.literal('sliders'),
+    id,
+    sliders: z.array(SliderSpec).max(MAX_SLIDERS),
+  }),
   z.object({ v, type: z.literal('stopped'), id: id.optional() }),
   z.object({
     v,
