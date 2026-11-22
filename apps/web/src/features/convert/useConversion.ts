@@ -1,7 +1,7 @@
 import { generatePattern } from '@streusel/pattern-gen';
 import type { JobStatusResponse, TrackSummary } from '@streusel/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, createJob, getJob } from '../../api/client';
+import { ApiError, createJob, getConversionStatus, getJob } from '../../api/client';
 import { createImportTrack } from '../../api/tracks';
 import { importName } from '../tracks/names';
 import type { FailureCode, Stage } from './messages';
@@ -17,6 +17,8 @@ export type ConversionState =
    */
   | { phase: 'save_failed'; code: FailureCode; source: string }
   | { phase: 'failed'; code: FailureCode };
+
+export type ConversionAvailability = 'checking' | 'ready' | 'disabled' | 'not_set_up';
 
 export interface ConversionTimings {
   pollMs: number;
@@ -59,9 +61,12 @@ export function useConversion(opts: {
   /** Called after a conversion is saved to Imports (null: it already was), so lists can refresh. */
   onSaved?: (track: TrackSummary | null) => void;
   timings?: ConversionTimings;
+  /** Status is checked when Imports is visible, not from unrelated pages. */
+  enabled?: boolean;
 }) {
-  const { onSaved, timings = DEFAULT_TIMINGS } = opts;
+  const { onSaved, timings = DEFAULT_TIMINGS, enabled = true } = opts;
   const [state, setState] = useState<ConversionState>({ phase: 'idle' });
+  const [availability, setAvailability] = useState<ConversionAvailability>('checking');
   const runId = useRef(0);
   const pending = useRef<PendingSave | null>(null);
   const onSavedRef = useRef(onSaved);
@@ -72,6 +77,20 @@ export function useConversion(opts: {
     },
     [],
   );
+
+  const checkAvailability = useCallback(async () => {
+    setAvailability('checking');
+    try {
+      setAvailability((await getConversionStatus()).state);
+    } catch {
+      // Upload remains server-gated; allowing a try here surfaces the ordinary network error.
+      setAvailability('ready');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (enabled) void checkAvailability();
+  }, [checkAvailability, enabled]);
 
   /** Saves a finished conversion to Imports: one retry after a network error, then `save_failed`. */
   const save = useCallback(
@@ -128,7 +147,13 @@ export function useConversion(opts: {
       try {
         jobId = await createJob(file);
       } catch (e) {
-        return fail(e instanceof ApiError ? e.code : 'network');
+        const code = e instanceof ApiError ? e.code : 'network';
+        if (code === 'conversion_not_set_up' || code === 'conversion_disabled') {
+          setAvailability(code === 'conversion_not_set_up' ? 'not_set_up' : 'disabled');
+          setState({ phase: 'idle' });
+          return;
+        }
+        return fail(code);
       }
 
       let failures = 0;
@@ -190,5 +215,5 @@ export function useConversion(opts: {
     setState({ phase: 'idle' });
   }, []);
 
-  return { state, start, retrySave, reset };
+  return { state, availability, checkAvailability, start, retrySave, reset };
 }

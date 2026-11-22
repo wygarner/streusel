@@ -20,11 +20,30 @@ import {
   PatternSummary,
   patternPreview,
   RenameTrackRequest,
+  ConversionStatusResponse,
+  FETCH_MODELS_COMMAND,
+  REQUIRED_SEPARATION_MODEL,
   Track,
   TrackListResponse,
   TrackName,
   TrackSection,
 } from './index.js';
+
+describe('conversion model contract (#76)', () => {
+  it('pins the official checkpoint and setup command', () => {
+    expect(REQUIRED_SEPARATION_MODEL.name).toBe('htdemucs');
+    expect(REQUIRED_SEPARATION_MODEL.files[0]).toMatchObject({
+      path: 'hybrid_transformer/955717e8-8726e21a.th',
+      bytes: 84_141_911,
+    });
+    expect(REQUIRED_SEPARATION_MODEL.files[0].sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(FETCH_MODELS_COMMAND).toBe('docker compose run --rm worker fetch-models');
+  });
+
+  it.each(['ready', 'disabled', 'not_set_up'] as const)('accepts conversion state %s', (state) => {
+    expect(ConversionStatusResponse.parse({ state })).toEqual({ state });
+  });
+});
 
 describe('NoteEvent', () => {
   it('accepts a pitched note and a drum hit', () => {

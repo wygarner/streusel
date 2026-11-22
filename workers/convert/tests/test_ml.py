@@ -30,7 +30,13 @@ def track(tmp_path_factory):
 @pytest.fixture(scope="module")
 def result(track):
     stages = []
-    duration, result = convert(track, max_seconds=60, device="cpu", on_stage=stages.append)
+    duration, result = convert(
+        track,
+        max_seconds=60,
+        device="cpu",
+        models_dir=WorkerConfig.from_env(os.environ).models_dir,
+        on_stage=stages.append,
+    )
     assert stages == ["separating", "transcribing"]
     assert duration == pytest.approx(8.0, abs=0.1)
     return result
@@ -82,5 +88,11 @@ def test_tempo_is_close_to_120(result):
 def test_too_long_is_enforced_before_separation(track):
     stages = []
     with pytest.raises(TooLong):
-        convert(track, max_seconds=5, device="cpu", on_stage=stages.append)
+        convert(
+            track,
+            max_seconds=5,
+            device="cpu",
+            models_dir=WorkerConfig.from_env(os.environ).models_dir,
+            on_stage=stages.append,
+        )
     assert stages == []

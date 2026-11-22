@@ -24,6 +24,7 @@ class Converter(Protocol):
         *,
         max_seconds: int,
         device: str,
+        models_dir: Path,
         on_stage: Callable[[str], None],
     ) -> tuple[float, dict]:
         """Returns (duration_sec, ConversionResult). Raises ConversionError."""

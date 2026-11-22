@@ -7,6 +7,7 @@ import psycopg
 from streusel_convert import queue
 from streusel_convert.config import WorkerConfig
 from streusel_convert.contract import InvalidResult, validate_result
+from streusel_convert.models import ModelReadiness, load_required
 from streusel_convert.pipeline import ConversionError, Converter
 from streusel_convert.storage import delete_upload, sweep, upload_path
 
@@ -65,6 +66,7 @@ def process_job(
                     path,
                     max_seconds=cfg.max_audio_seconds,
                     device=cfg.worker_device,
+                    models_dir=cfg.models_dir,
                     on_stage=on_stage,
                 )
                 validate_result(result, cfg.schema_path)
@@ -110,17 +112,37 @@ def run_sweep(conn: psycopg.Connection, cfg: WorkerConfig, log) -> None:
         log.info("Upload sweep removed stale files", removed=len(removed))
 
 
-def run(cfg: WorkerConfig, convert: Converter, log, stop: threading.Event) -> None:
+def run(
+    cfg: WorkerConfig,
+    convert: Converter,
+    log,
+    stop: threading.Event,
+    model_readiness: ModelReadiness | None = None,
+) -> None:
     """Claim and process jobs until `stop` is set. Finishes the current job before returning."""
     log.info("Worker started", device=cfg.worker_device)
     # None, not 0.0: monotonic() counts from boot, so 0.0 would skip the startup sweep on a
     # freshly booted host.
     last_sweep: float | None = None
+    model_readiness = model_readiness or ModelReadiness(
+        cfg.models_dir, load_required(cfg.model_schema_path)
+    )
+    last_model_state: str | None = None
     with queue.connect(cfg.database_url) as conn:
         while not stop.is_set():
             if last_sweep is None or time.monotonic() - last_sweep >= cfg.sweep_seconds:
                 run_sweep(conn, cfg, log)
                 last_sweep = time.monotonic()
+            model_state = model_readiness.state()
+            if model_state != last_model_state:
+                if model_state == "ready":
+                    log.info("models_ready", model=model_readiness.required.name)
+                else:
+                    log.info("models_not_ready", state=model_state)
+                last_model_state = model_state
+            if model_state != "ready":
+                stop.wait(cfg.poll_seconds)
+                continue
             job = queue.claim(conn, cfg.lease_seconds)
             if job is None:
                 stop.wait(cfg.poll_seconds)

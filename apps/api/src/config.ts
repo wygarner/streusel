@@ -12,6 +12,8 @@ export interface ApiConfig {
   storageDir: string;
   /** Directory containing user-readable Library and Imports `.js` files. */
   tracksDir: string;
+  /** Operator-fetched model files and their readiness manifest (#76). */
+  modelsDir: string;
   /** Trust X-Forwarded-For from the reverse proxy (Caddy) so rate limits key on the real client IP. */
   trustProxy: boolean;
   settings: OperatorSettings;
@@ -32,6 +34,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     databaseUrl: env.DATABASE_URL ?? 'postgres://streusel:streusel@localhost:54320/streusel',
     storageDir: env.STORAGE_DIR ?? './data',
     tracksDir: env.TRACKS_DIR ?? './tracks',
+    modelsDir: env.MODELS_DIR ?? './models',
     trustProxy: env.TRUST_PROXY === 'true',
     settings: parseOperatorSettings(env),
     anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() || undefined,

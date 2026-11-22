@@ -62,6 +62,16 @@ services:
       disable: true
     restart: 'no'
 
+  # The explicit fetch-models command runs as uid 10001 and writes only this persistent volume.
+  models-init:
+    image: busybox:1.37
+    command: ['sh', '-c', 'mkdir -p /models && chown -R 10001:10001 /models']
+    volumes:
+      - models:/models
+    healthcheck:
+      disable: true
+    restart: 'no'
+
   api:
     image: ghcr.io/wygarner/streusel-api:${STREUSEL_TAG:-local}
     build: *api-build
@@ -77,13 +87,17 @@ services:
       HOST: 0.0.0.0
       # Create AI (#57). Secret, API only (never the worker or web). Empty means AI isn't configured.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODELS_DIR: /models
     volumes:
       - uploads:/data
+      - models:/models:ro
       - ${TRACKS_HOST_DIR:-./tracks}:/tracks
     depends_on:
       migrate:
         condition: service_completed_successfully
       tracks-init:
+        condition: service_completed_successfully
+      models-init:
         condition: service_completed_successfully
     restart: unless-stopped
 
@@ -99,10 +113,14 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MAX_AUDIO_SECONDS: ${MAX_AUDIO_SECONDS:-600}
       WORKER_DEVICE: ${WORKER_DEVICE:-cpu}
+      MODELS_DIR: /models
     volumes:
       - uploads:/data
+      - models:/models
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      models-init:
         condition: service_completed_successfully
     restart: unless-stopped
 
@@ -124,3 +142,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  models:

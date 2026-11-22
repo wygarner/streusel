@@ -18,17 +18,18 @@ The ML side of the worker (Demucs, Basic Pitch) runs only on Linux, inside the w
 ```sh
 cp .env.example .env              # set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`); ANTHROPIC_API_KEY for AI
 pnpm stack:up                     # build and start everything; the first worker build takes a while (~3 GB)
+docker compose run --rm worker fetch-models  # review the Demucs terms, then download and verify once
 open http://127.0.0.1:8080
 pnpm smoke                        # converts a synthesized fixture end to end
 pnpm stack:logs                   # follow the logs
 pnpm stack:down
 ```
 
-`RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. `docker compose down -v` also deletes the database and uploads volumes, but not the bind-mounted `tracks/` folder.
+`RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. The fetched model persists in the named `models` volume across ordinary `down`/`up`. `docker compose down -v` deletes that volume along with the database and uploads, but not the bind-mounted `tracks/` folder.
 
 Streusel is localhost-only and has no authentication (#57): never publish another port or put a tunnel or proxy in front of it.
 
-Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, `migrate`, and the one-shot `tracks-init`. Only `api` and `worker` mount the `uploads` volume. Only `api` mounts `tracks/`; `tracks-init` creates `library/`, `imports/` and `patterns/` with ownership for uid 10001. Files use mode `0644` and folders `0755`, so the host user can read them in Finder or an editor.
+Services: `web` (Caddy: static app, `/api/*` → API, the only published port, on loopback), `api`, `worker`, `postgres`, `migrate`, and the one-shot `tracks-init` and `models-init`. Only `api` and `worker` mount the `uploads` volume. Only `api` mounts `tracks/`; `tracks-init` creates `library/`, `imports/` and `patterns/` with ownership for uid 10001. `models-init` makes the persistent model volume writable by the worker's same uid. Files use mode `0644` and folders `0755`, so the host user can read them in Finder or an editor.
 
 `TRACKS_HOST_DIR` can point compose at another host folder. Native API development uses the repo-root `tracks/` through `apps/api/.env.example`. To reset saved tracks and patterns intentionally, stop the API and run `rm -rf tracks`; the next startup recreates the section folders.
 
@@ -58,6 +59,8 @@ Worker (queue, storage and contract code; the ML code runs in the image):
 ```sh
 cd workers/convert && uv sync && uv run pytest -q
 ```
+
+For native conversion work, set `MODELS_DIR=../../models` and run `uv run python -m streusel_convert fetch-models` from `workers/convert` first. Scripted setups must pass `--accept-terms`; without a TTY or that flag, nothing downloads.
 
 ## Tests
 

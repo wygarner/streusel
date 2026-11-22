@@ -6,6 +6,7 @@ export type FailureCode = ClientErrorCode | 'expired' | 'pattern_failed';
 /** Plain, safe copy for each failure. Typed as a full record: a new code fails the typecheck. */
 export const FAILURE_MESSAGES: Record<FailureCode, string> = {
   conversion_disabled: 'Conversion is turned off on this server right now.',
+  conversion_not_set_up: 'Conversion isn’t set up on this server yet.',
   unsupported_format: 'That file type isn’t supported. Try WAV, MP3, FLAC or OGG.',
   too_large: 'That file is too large for this server.',
   too_long: 'That track is too long for this server.',

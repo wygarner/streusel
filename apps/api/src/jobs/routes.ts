@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   JobId,
   type ApiErrorResponse,
+  type ConversionStatusResponse,
   type CreateJobResponse,
   type JobStatusResponse,
 } from '@streusel/shared';
@@ -11,6 +12,7 @@ import type { ApiConfig } from '../config.js';
 import type { JobRow } from '../db.js';
 import type { JobsRepo } from './repo.js';
 import { detectFormat, SNIFF_BYTES } from './sniff.js';
+import { createConversionReadiness } from './readiness.js';
 import type { UploadStorage } from './storage.js';
 
 export interface JobRoutesDeps {
@@ -37,6 +39,11 @@ function isTooLarge(e: unknown): boolean {
 
 export async function jobRoutes(app: FastifyInstance, { config, repo, storage }: JobRoutesDeps) {
   const { settings } = config;
+  const modelState = createConversionReadiness(config.modelsDir);
+
+  app.get('/jobs/status', async (): Promise<ConversionStatusResponse> => ({
+    state: !settings.CONVERSION_ENABLED ? 'disabled' : await modelState(),
+  }));
 
   app.post(
     '/jobs',
@@ -44,6 +51,9 @@ export async function jobRoutes(app: FastifyInstance, { config, repo, storage }:
     async (request, reply) => {
       // Containment switch (bootstrap guide §5): refuse before reading the body.
       if (!settings.CONVERSION_ENABLED) return reply.code(503).send(err('conversion_disabled'));
+      if ((await modelState()) !== 'ready') {
+        return reply.code(503).send(err('conversion_not_set_up'));
+      }
       if (!request.isMultipart()) return reply.code(400).send(err('bad_request'));
 
       const jobId = randomUUID();

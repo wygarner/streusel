@@ -26,6 +26,8 @@ export function ImportsPage({
       </PageHeading>
       <ConvertPanel
         state={conversion.state}
+        availability={conversion.availability}
+        onCheckAvailability={() => void conversion.checkAvailability()}
         onStart={(file) => void conversion.start(file)}
         onReset={conversion.reset}
         onRetrySave={() => void conversion.retrySave()}

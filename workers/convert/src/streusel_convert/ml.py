@@ -56,10 +56,11 @@ def resolve_device(device: str) -> str:
 
 
 @cache
-def _separator(device: str):
+def _separator(device: str, models_dir: Path):
     from demucs.api import Separator
 
-    return Separator(model="htdemucs", device=device, progress=False)
+    checkpoint_dir = models_dir / "demucs" / "hybrid_transformer"
+    return Separator(model="htdemucs", repo=checkpoint_dir, device=device, progress=False)
 
 
 @cache
@@ -87,8 +88,10 @@ def _quiet():
 
 
 def warmup(device: str) -> None:
-    """Loads (and on first run downloads) every model. The image build runs this."""
-    _separator(resolve_device(device))
+    """Loads models baked into the PR 1 image. PR 2 removes the Demucs download."""
+    from demucs.api import Separator
+
+    Separator(model="htdemucs", device=resolve_device(device), progress=False)
     _pitch_model()
 
 
@@ -200,7 +203,12 @@ def estimate_tempo(mono, sr: int) -> float | None:
 
 
 def convert(
-    path: Path, *, max_seconds: int, device: str, on_stage: Callable[[str], None]
+    path: Path,
+    *,
+    max_seconds: int,
+    device: str,
+    models_dir: Path,
+    on_stage: Callable[[str], None],
 ) -> tuple[float, dict]:
     import soundfile as sf
 
@@ -209,7 +217,7 @@ def convert(
         raise TooLong(duration)
 
     on_stage("separating")
-    separator = _separator(resolve_device(device))
+    separator = _separator(resolve_device(device), models_dir)
     _origin, stems = separator.separate_audio_file(path)
     sr = separator.samplerate
     mono = {name: audio.mean(dim=0).numpy() for name, audio in stems.items()}

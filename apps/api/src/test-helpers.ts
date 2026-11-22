@@ -1,10 +1,11 @@
-import { mkdtemp, readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { loadConfig, type ApiConfig } from './config.js';
 import type { JobRow } from './db.js';
 import type { JobsRepo, NewJob } from './jobs/repo.js';
+import { REQUIRED_SEPARATION_MODEL } from '@streusel/shared';
 
 export function testConfig(
   env: Record<string, string> = {},
@@ -14,8 +15,19 @@ export function testConfig(
     ...loadConfig({ RELEASE: 'test-sha', ...env }),
     storageDir,
     tracksDir: storageDir,
+    modelsDir: storageDir,
     logLevel: 'info',
   };
+}
+
+export async function writeReadyManifest(root: string) {
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({
+      name: REQUIRED_SEPARATION_MODEL.name,
+      files: REQUIRED_SEPARATION_MODEL.files.map(({ path, sha256 }) => ({ path, sha256 })),
+    }),
+  );
 }
 
 export async function tempStorageDir() {

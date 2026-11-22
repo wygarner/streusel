@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 describe('loadConfig', () => {
   it('binds to loopback by default (#57): Streusel is localhost-only', () => {
     expect(loadConfig({}).host).toBe('127.0.0.1');
+    expect(loadConfig({}).modelsDir).toBe('./models');
   });
 
   it('keeps an explicit HOST (Compose sets 0.0.0.0 inside its private network)', () => {

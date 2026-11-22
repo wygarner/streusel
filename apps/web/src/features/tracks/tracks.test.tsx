@@ -44,6 +44,7 @@ const calls = (requests: Recorded[]) =>
 const bodyOf = (r: Recorded) => JSON.parse(String(r.body)) as Record<string, string>;
 
 async function convert(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
   await user.upload(
     screen.getByLabelText('Audio file'),
     new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' }),

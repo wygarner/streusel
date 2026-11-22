@@ -210,6 +210,7 @@ describe('pages and routing', () => {
     expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
       'GET /api/tracks/library',
       'GET /api/tracks/imports',
+      'GET /api/jobs/status',
     ]);
 
     await user.click(link('Library'));
@@ -231,6 +232,7 @@ describe('pages and routing', () => {
     });
     const user = renderApp('/imports');
     const before = editorText();
+    await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
     await user.upload(
       screen.getByLabelText('Audio file'),
       new File([new Uint8Array([1, 2, 3])], SECRET_NAME, { type: 'audio/wav' }),

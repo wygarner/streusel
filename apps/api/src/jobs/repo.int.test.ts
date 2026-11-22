@@ -5,7 +5,14 @@ import { loadConfig } from '../config.js';
 import { createDb } from '../db.js';
 import { migrateToLatest } from '../migrate.js';
 import { buildServer } from '../server.js';
-import { listUploads, multipart, tempStorageDir, testConfig, wavBytes } from '../test-helpers.js';
+import {
+  listUploads,
+  multipart,
+  tempStorageDir,
+  testConfig,
+  wavBytes,
+  writeReadyManifest,
+} from '../test-helpers.js';
 import { claimNextJob, MAX_ATTEMPTS, PostgresJobsRepo } from './repo.js';
 import { FsUploadStorage } from './storage.js';
 import { FsTrackStorage } from '../tracks/storage.js';
@@ -100,6 +107,7 @@ describe('claimNextJob', () => {
 describe('POST /jobs against Postgres', () => {
   it('stores the upload and the queued row', async () => {
     const dir = await tempStorageDir();
+    await writeReadyManifest(dir);
     const app = await buildServer({
       config: { ...testConfig({}, dir), logLevel: 'silent' },
       repo,

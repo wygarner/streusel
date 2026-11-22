@@ -18,10 +18,12 @@ import {
   tempStorageDir,
   testConfig,
   wavBytes,
+  writeReadyManifest,
 } from './test-helpers.js';
 
 async function setup(env: Record<string, string> = {}) {
   const dir = await tempStorageDir();
+  if (env.MODELS_READY !== 'false') await writeReadyManifest(dir);
   const repo = new MemoryJobsRepo();
   const logs = captureLogs();
   const tracks = new FsTrackStorage(dir);
@@ -91,6 +93,34 @@ describe('GET /health', () => {
 });
 
 describe('POST /jobs', () => {
+  it('reports model setup state and gives disabled precedence', async () => {
+    const missing = await setup({ MODELS_READY: 'false' });
+    expect((await missing.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'not_set_up',
+    });
+    const disabled = await setup({ MODELS_READY: 'false', CONVERSION_ENABLED: 'false' });
+    expect((await disabled.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'disabled',
+    });
+    const ready = await setup();
+    expect((await ready.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'ready',
+    });
+  });
+
+  it('refuses an upload before reading its body when models are not set up', async () => {
+    const { app, repo, dir } = await setup({ MODELS_READY: 'false' });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/jobs',
+      ...multipart('must-not-be-read.wav', wavBytes()),
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ error: 'conversion_not_set_up' });
+    expect(repo.rows.size).toBe(0);
+    expect(await listUploads(dir)).toEqual([]);
+  });
+
   it('stores the upload and queues a job', async () => {
     const { app, repo, dir } = await setup();
     const res = await app.inject({
