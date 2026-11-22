@@ -8,12 +8,14 @@ Product behaviour: [docs/product-docs/features/pattern-gen](../../docs/product-d
 
 | Import | What | Where it may run |
 |---|---|---|
-| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES` | Browser (parent app) and Node. Never executes code |
+| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES`, `checkStandard(code, { kind })` | Browser (parent app) and Node. Never executes code |
 | `@streusel/pattern-gen/headless` | `evaluateHeadless(code, { cycles }) → { cps, events }`, `HeadlessEvalError` | **Node only** (tests, CI, eval harness) |
 
 ### Headless trust boundary
 
 `evaluateHeadless` registers the same function scope as the browser player (`@strudel/core`, `@strudel/mini`, `@strudel/tonal`), without audio. It runs arbitrary JavaScript in the current realm and registers Strudel's functions on `globalThis`. It must never be imported into the web app's parent bundle: in the browser, patterns run only inside the opaque-origin player (architecture.md § Running untrusted code). It never creates an `AudioContext`. `setcps`/`setcpm` are stubbed to record the tempo. Calls are serialized.
+
+Strudel's visuals (`pianoroll`, `punchcard`, `scope`, `spectrum`, `spiral`, `pitchwheel` and their inline `_` forms) are no-op methods on `Pattern.prototype` that return the pattern unchanged, and `slider(v, …)` / `sliderWithID(id, v, …)` return `v`. So code that follows the code standard evaluates to the same events, and `@strudel/draw` is never imported in Node.
 
 ## Output
 
@@ -35,6 +37,22 @@ stack(
 - Pitched: one `note(...)` line per stem. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds: bass `sawtooth`, vocals and other `triangle`.
 - Each bar is one element of `<…>`. A run of identical bars is written `bar!n`, and a fully silent bar is `~`. With more than 4 elements, the string becomes a multi-line backtick string, one element per line.
 - An empty result produces `setcps(...)`, a comment, and `silence`.
+
+## Code standard check
+
+`checkStandard(code, { kind: 'import' | 'create' })` returns `{ ok, failures: [{ code, detail }] }` for the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68). Plan: [task brief E10](../../tasks/code-standard/task-brief.md). It reads text only and never evaluates, so it is browser-safe. Commented-out code is ignored.
+
+| Failure | Rule |
+|---|---|
+| `header` | The leading comments include `@details …` |
+| `tempo` | `setcpm(<bpm>/4)` |
+| `instruments` | At least one instrument group named from `INSTRUMENTS` (`@streusel/shared`): `const drums = …`, a section field `drums: …`, or `play("drums")` |
+| `mix` | At least one mix line with `.color(…)` |
+| `color` | Each mix line's colour is its instrument's `INSTRUMENT_COLORS` entry |
+| `pianoroll` | The code ends with `.pianoroll(…)` |
+| `sliders` | `import` only: every mix line has a `slider(…)` |
+
+`detail` names instruments and colours only, never a copy of the code. Generated output doesn't follow the standard yet; that lands in #68 PR 3.
 
 ## Tempo
 
