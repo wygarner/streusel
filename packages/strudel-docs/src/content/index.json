@@ -11410,6 +11410,16 @@
       ]
     },
     {
+      "id": "learn/colors#colors",
+      "length": 5,
+      "terms": [
+        [
+          "colors",
+          5
+        ]
+      ]
+    },
+    {
       "id": "learn/conditional-modifiers#conditional-modifiers",
       "length": 10,
       "terms": [
@@ -62480,6 +62490,2476 @@
       ]
     },
     {
+      "id": "learn/visual-feedback#visual-feedback",
+      "length": 21,
+      "terms": [
+        [
+          "add",
+          1
+        ],
+        [
+          "are",
+          1
+        ],
+        [
+          "feedback",
+          6
+        ],
+        [
+          "function",
+          1
+        ],
+        [
+          "patterns",
+          1
+        ],
+        [
+          "several",
+          1
+        ],
+        [
+          "that",
+          1
+        ],
+        [
+          "there",
+          1
+        ],
+        [
+          "to",
+          1
+        ],
+        [
+          "visual",
+          6
+        ],
+        [
+          "your",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#mini-notation-highlighting",
+      "length": 92,
+      "terms": [
+        [
+          "0",
+          2
+        ],
+        [
+          "1",
+          2
+        ],
+        [
+          "2",
+          6
+        ],
+        [
+          "3",
+          4
+        ],
+        [
+          "300",
+          2
+        ],
+        [
+          "4",
+          6
+        ],
+        [
+          "8",
+          2
+        ],
+        [
+          "a1",
+          2
+        ],
+        [
+          "active",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "backticks",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "can",
+          1
+        ],
+        [
+          "change",
+          1
+        ],
+        [
+          "color",
+          2
+        ],
+        [
+          "cyan",
+          1
+        ],
+        [
+          "d2",
+          2
+        ],
+        [
+          "double",
+          1
+        ],
+        [
+          "even",
+          1
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "highlighted",
+          1
+        ],
+        [
+          "highlighting",
+          3
+        ],
+        [
+          "it",
+          1
+        ],
+        [
+          "js",
+          2
+        ],
+        [
+          "lpenv",
+          2
+        ],
+        [
+          "lpf",
+          2
+        ],
+        [
+          "magenta",
+          1
+        ],
+        [
+          "mini",
+          5
+        ],
+        [
+          "minor",
+          2
+        ],
+        [
+          "n",
+          2
+        ],
+        [
+          "notation",
+          5
+        ],
+        [
+          "of",
+          1
+        ],
+        [
+          "or",
+          1
+        ],
+        [
+          "parts",
+          1
+        ],
+        [
+          "pattern",
+          1
+        ],
+        [
+          "pentatonic",
+          2
+        ],
+        [
+          "quotes",
+          1
+        ],
+        [
+          "s",
+          2
+        ],
+        [
+          "scale",
+          2
+        ],
+        [
+          "supersaw",
+          2
+        ],
+        [
+          "the",
+          3
+        ],
+        [
+          "visual",
+          2
+        ],
+        [
+          "well",
+          1
+        ],
+        [
+          "when",
+          1
+        ],
+        [
+          "will",
+          1
+        ],
+        [
+          "with",
+          1
+        ],
+        [
+          "write",
+          1
+        ],
+        [
+          "you",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#global-vs-inline-visuals",
+      "length": 94,
+      "terms": [
+        [
+          "_",
+          1
+        ],
+        [
+          "_punchcard",
+          1
+        ],
+        [
+          "2",
+          2
+        ],
+        [
+          "a",
+          2
+        ],
+        [
+          "all",
+          3
+        ],
+        [
+          "allows",
+          1
+        ],
+        [
+          "background",
+          1
+        ],
+        [
+          "below",
+          1
+        ],
+        [
+          "c",
+          2
+        ],
+        [
+          "code",
+          1
+        ],
+        [
+          "color",
+          2
+        ],
+        [
+          "come",
+          1
+        ],
+        [
+          "demos",
+          1
+        ],
+        [
+          "e",
+          2
+        ],
+        [
+          "f",
+          2
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "following",
+          2
+        ],
+        [
+          "for",
+          3
+        ],
+        [
+          "functions",
+          1
+        ],
+        [
+          "global",
+          3
+        ],
+        [
+          "goes",
+          1
+        ],
+        [
+          "here",
+          1
+        ],
+        [
+          "improve",
+          1
+        ],
+        [
+          "in",
+          1
+        ],
+        [
+          "inline",
+          4
+        ],
+        [
+          "inside",
+          1
+        ],
+        [
+          "js",
+          2
+        ],
+        [
+          "multiple",
+          1
+        ],
+        [
+          "note",
+          2
+        ],
+        [
+          "of",
+          1
+        ],
+        [
+          "others",
+          1
+        ],
+        [
+          "page",
+          1
+        ],
+        [
+          "prefix",
+          2
+        ],
+        [
+          "punchcard",
+          2
+        ],
+        [
+          "readability",
+          1
+        ],
+        [
+          "renders",
+          2
+        ],
+        [
+          "same",
+          1
+        ],
+        [
+          "see",
+          1
+        ],
+        [
+          "the",
+          10
+        ],
+        [
+          "to",
+          2
+        ],
+        [
+          "use",
+          1
+        ],
+        [
+          "variant",
+          1
+        ],
+        [
+          "variants",
+          2
+        ],
+        [
+          "visual",
+          4
+        ],
+        [
+          "visuals",
+          4
+        ],
+        [
+          "vs",
+          3
+        ],
+        [
+          "we",
+          1
+        ],
+        [
+          "white",
+          2
+        ],
+        [
+          "will",
+          1
+        ],
+        [
+          "with",
+          2
+        ],
+        [
+          "without",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#punchcard-pianoroll",
+      "length": 607,
+      "terms": [
+        [
+          "_",
+          1
+        ],
+        [
+          "_pianoroll",
+          3
+        ],
+        [
+          "_punchcard",
+          2
+        ],
+        [
+          "0",
+          15
+        ],
+        [
+          "1",
+          4
+        ],
+        [
+          "10",
+          1
+        ],
+        [
+          "2",
+          2
+        ],
+        [
+          "300",
+          1
+        ],
+        [
+          "4",
+          2
+        ],
+        [
+          "5",
+          2
+        ],
+        [
+          "7491",
+          1
+        ],
+        [
+          "7491d2",
+          1
+        ],
+        [
+          "8",
+          1
+        ],
+        [
+          "90",
+          1
+        ],
+        [
+          "a",
+          9
+        ],
+        [
+          "a2",
+          1
+        ],
+        [
+          "account",
+          1
+        ],
+        [
+          "active",
+          11
+        ],
+        [
+          "advance",
+          1
+        ],
+        [
+          "after",
+          1
+        ],
+        [
+          "afterwards",
+          1
+        ],
+        [
+          "all",
+          4
+        ],
+        [
+          "also",
+          1
+        ],
+        [
+          "and",
+          1
+        ],
+        [
+          "api",
+          1
+        ],
+        [
+          "appear",
+          1
+        ],
+        [
+          "applied",
+          1
+        ],
+        [
+          "are",
+          6
+        ],
+        [
+          "as",
+          3
+        ],
+        [
+          "at",
+          1
+        ],
+        [
+          "automatically",
+          1
+        ],
+        [
+          "autorange",
+          2
+        ],
+        [
+          "axis",
+          5
+        ],
+        [
+          "background",
+          4
+        ],
+        [
+          "bd",
+          1
+        ],
+        [
+          "be",
+          2
+        ],
+        [
+          "because",
+          1
+        ],
+        [
+          "before",
+          1
+        ],
+        [
+          "below",
+          1
+        ],
+        [
+          "between",
+          1
+        ],
+        [
+          "boolean",
+          14
+        ],
+        [
+          "borders",
+          2
+        ],
+        [
+          "both",
+          1
+        ],
+        [
+          "by",
+          17
+        ],
+        [
+          "c",
+          2
+        ],
+        [
+          "c2",
+          1
+        ],
+        [
+          "calculate",
+          1
+        ],
+        [
+          "can",
+          2
+        ],
+        [
+          "color",
+          15
+        ],
+        [
+          "colored",
+          2
+        ],
+        [
+          "colorize",
+          2
+        ],
+        [
+          "colorizeinactive",
+          2
+        ],
+        [
+          "containing",
+          1
+        ],
+        [
+          "contrary",
+          1
+        ],
+        [
+          "css",
+          4
+        ],
+        [
+          "customized",
+          1
+        ],
+        [
+          "cyan",
+          2
+        ],
+        [
+          "cycles",
+          5
+        ],
+        [
+          "d2",
+          1
+        ],
+        [
+          "data",
+          1
+        ],
+        [
+          "default",
+          15
+        ],
+        [
+          "defaults",
+          9
+        ],
+        [
+          "define",
+          1
+        ],
+        [
+          "difference",
+          1
+        ],
+        [
+          "direction",
+          1
+        ],
+        [
+          "directly",
+          1
+        ],
+        [
+          "display",
+          3
+        ],
+        [
+          "displayed",
+          3
+        ],
+        [
+          "displays",
+          2
+        ],
+        [
+          "doc",
+          1
+        ],
+        [
+          "e",
+          3
+        ],
+        [
+          "eb2",
+          1
+        ],
+        [
+          "editor",
+          1
+        ],
+        [
+          "euclid",
+          1
+        ],
+        [
+          "even",
+          1
+        ],
+        [
+          "f",
+          2
+        ],
+        [
+          "family",
+          2
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "ffca28",
+          1
+        ],
+        [
+          "fill",
+          4
+        ],
+        [
+          "fillactive",
+          2
+        ],
+        [
+          "filled",
+          2
+        ],
+        [
+          "flip",
+          4
+        ],
+        [
+          "fliptime",
+          2
+        ],
+        [
+          "flipvalues",
+          2
+        ],
+        [
+          "fold",
+          2
+        ],
+        [
+          "following",
+          1
+        ],
+        [
+          "follows",
+          1
+        ],
+        [
+          "font",
+          3
+        ],
+        [
+          "fontfamily",
+          2
+        ],
+        [
+          "for",
+          4
+        ],
+        [
+          "full",
+          1
+        ],
+        [
+          "function",
+          1
+        ],
+        [
+          "functions",
+          2
+        ],
+        [
+          "g",
+          1
+        ],
+        [
+          "have",
+          1
+        ],
+        [
+          "head",
+          1
+        ],
+        [
+          "here",
+          1
+        ],
+        [
+          "hexadecimal",
+          4
+        ],
+        [
+          "hide",
+          5
+        ],
+        [
+          "hideinactive",
+          2
+        ],
+        [
+          "hidenegative",
+          2
+        ],
+        [
+          "highlighting",
+          1
+        ],
+        [
+          "if",
+          1
+        ],
+        [
+          "in",
+          3
+        ],
+        [
+          "inactive",
+          8
+        ],
+        [
+          "individual",
+          1
+        ],
+        [
+          "instead",
+          1
+        ],
+        [
+          "integer",
+          3
+        ],
+        [
+          "intensive",
+          1
+        ],
+        [
+          "into",
+          1
+        ],
+        [
+          "is",
+          7
+        ],
+        [
+          "it",
+          2
+        ],
+        [
+          "js",
+          3
+        ],
+        [
+          "key",
+          1
+        ],
+        [
+          "label",
+          2
+        ],
+        [
+          "labels",
+          5
+        ],
+        [
+          "leave",
+          1
+        ],
+        [
+          "less",
+          1
+        ],
+        [
+          "line",
+          1
+        ],
+        [
+          "location",
+          2
+        ],
+        [
+          "lookup",
+          1
+        ],
+        [
+          "lpenv",
+          1
+        ],
+        [
+          "lpf",
+          1
+        ],
+        [
+          "max",
+          3
+        ],
+        [
+          "maximum",
+          1
+        ],
+        [
+          "maxmidi",
+          3
+        ],
+        [
+          "midi",
+          6
+        ],
+        [
+          "min",
+          3
+        ],
+        [
+          "mini",
+          1
+        ],
+        [
+          "minimum",
+          1
+        ],
+        [
+          "minmidi",
+          3
+        ],
+        [
+          "monospace",
+          1
+        ],
+        [
+          "negative",
+          3
+        ],
+        [
+          "not",
+          1
+        ],
+        [
+          "notation",
+          1
+        ],
+        [
+          "note",
+          6
+        ],
+        [
+          "notes",
+          16
+        ],
+        [
+          "number",
+          3
+        ],
+        [
+          "object",
+          2
+        ],
+        [
+          "occur",
+          1
+        ],
+        [
+          "of",
+          11
+        ],
+        [
+          "on",
+          6
+        ],
+        [
+          "only",
+          3
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          5
+        ],
+        [
+          "or",
+          4
+        ],
+        [
+          "otherwise",
+          1
+        ],
+        [
+          "outside",
+          1
+        ],
+        [
+          "overscan",
+          2
+        ],
+        [
+          "pairs",
+          1
+        ],
+        [
+          "parameters",
+          3
+        ],
+        [
+          "pass",
+          1
+        ],
+        [
+          "passing",
+          1
+        ],
+        [
+          "pattern",
+          4
+        ],
+        [
+          "patterns",
+          1
+        ],
+        [
+          "pianoroll",
+          12
+        ],
+        [
+          "play",
+          1
+        ],
+        [
+          "playhead",
+          4
+        ],
+        [
+          "playheadcolor",
+          2
+        ],
+        [
+          "playing",
+          1
+        ],
+        [
+          "prefix",
+          1
+        ],
+        [
+          "punchcard",
+          6
+        ],
+        [
+          "relative",
+          1
+        ],
+        [
+          "render",
+          2
+        ],
+        [
+          "representing",
+          1
+        ],
+        [
+          "resource",
+          1
+        ],
+        [
+          "reverse",
+          2
+        ],
+        [
+          "roll",
+          2
+        ],
+        [
+          "running",
+          1
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          "same",
+          3
+        ],
+        [
+          "sawtooth",
+          1
+        ],
+        [
+          "scrolling",
+          1
+        ],
+        [
+          "sd",
+          1
+        ],
+        [
+          "see",
+          1
+        ],
+        [
+          "show",
+          1
+        ],
+        [
+          "shown",
+          3
+        ],
+        [
+          "smear",
+          2
+        ],
+        [
+          "solid",
+          1
+        ],
+        [
+          "sound",
+          1
+        ],
+        [
+          "starting",
+          1
+        ],
+        [
+          "still",
+          1
+        ],
+        [
+          "string",
+          5
+        ],
+        [
+          "stroke",
+          4
+        ],
+        [
+          "strokeactive",
+          2
+        ],
+        [
+          "style",
+          1
+        ],
+        [
+          "synonyms",
+          1
+        ],
+        [
+          "take",
+          1
+        ],
+        [
+          "takes",
+          1
+        ],
+        [
+          "that",
+          2
+        ],
+        [
+          "the",
+          39
+        ],
+        [
+          "these",
+          1
+        ],
+        [
+          "those",
+          1
+        ],
+        [
+          "time",
+          5
+        ],
+        [
+          "to",
+          16
+        ],
+        [
+          "trace",
+          1
+        ],
+        [
+          "transformations",
+          1
+        ],
+        [
+          "transparent",
+          1
+        ],
+        [
+          "use",
+          2
+        ],
+        [
+          "used",
+          2
+        ],
+        [
+          "uses",
+          1
+        ],
+        [
+          "using",
+          1
+        ],
+        [
+          "value",
+          7
+        ],
+        [
+          "values",
+          2
+        ],
+        [
+          "vertical",
+          2
+        ],
+        [
+          "vertically",
+          1
+        ],
+        [
+          "visible",
+          2
+        ],
+        [
+          "visual",
+          5
+        ],
+        [
+          "visualises",
+          1
+        ],
+        [
+          "what",
+          1
+        ],
+        [
+          "when",
+          1
+        ],
+        [
+          "while",
+          1
+        ],
+        [
+          "white",
+          3
+        ],
+        [
+          "width",
+          1
+        ],
+        [
+          "will",
+          2
+        ],
+        [
+          "window",
+          1
+        ],
+        [
+          "with",
+          6
+        ],
+        [
+          "x",
+          1
+        ],
+        [
+          "you",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#spiral",
+      "length": 242,
+      "terms": [
+        [
+          "_spiral",
+          1
+        ],
+        [
+          "0",
+          3
+        ],
+        [
+          "02",
+          1
+        ],
+        [
+          "1",
+          4
+        ],
+        [
+          "3",
+          1
+        ],
+        [
+          "300",
+          1
+        ],
+        [
+          "360",
+          1
+        ],
+        [
+          "4",
+          1
+        ],
+        [
+          "5",
+          1
+        ],
+        [
+          "8",
+          1
+        ],
+        [
+          "96",
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          "a2",
+          1
+        ],
+        [
+          "active",
+          3
+        ],
+        [
+          "activecolor",
+          2
+        ],
+        [
+          "all",
+          1
+        ],
+        [
+          "and",
+          1
+        ],
+        [
+          "around",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "before",
+          1
+        ],
+        [
+          "boolean",
+          3
+        ],
+        [
+          "butt",
+          1
+        ],
+        [
+          "c2",
+          1
+        ],
+        [
+          "cap",
+          2
+        ],
+        [
+          "color",
+          9
+        ],
+        [
+          "colorize",
+          3
+        ],
+        [
+          "colorizeinactive",
+          2
+        ],
+        [
+          "containing",
+          1
+        ],
+        [
+          "controls",
+          1
+        ],
+        [
+          "cycle",
+          2
+        ],
+        [
+          "default",
+          2
+        ],
+        [
+          "defaults",
+          8
+        ],
+        [
+          "degrees",
+          1
+        ],
+        [
+          "diameter",
+          1
+        ],
+        [
+          "displays",
+          1
+        ],
+        [
+          "does",
+          1
+        ],
+        [
+          "doesn",
+          1
+        ],
+        [
+          "eb2",
+          1
+        ],
+        [
+          "ends",
+          1
+        ],
+        [
+          "euclid",
+          1
+        ],
+        [
+          "fade",
+          3
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "following",
+          1
+        ],
+        [
+          "foreground",
+          2
+        ],
+        [
+          "future",
+          1
+        ],
+        [
+          "gutter",
+          1
+        ],
+        [
+          "gutterforeground",
+          1
+        ],
+        [
+          "in",
+          1
+        ],
+        [
+          "inactive",
+          6
+        ],
+        [
+          "inactivecolor",
+          2
+        ],
+        [
+          "inset",
+          2
+        ],
+        [
+          "js",
+          1
+        ],
+        [
+          "key",
+          1
+        ],
+        [
+          "length",
+          3
+        ],
+        [
+          "line",
+          2
+        ],
+        [
+          "log",
+          2
+        ],
+        [
+          "logarithmic",
+          1
+        ],
+        [
+          "logspiral",
+          2
+        ],
+        [
+          "lpenv",
+          1
+        ],
+        [
+          "lpf",
+          1
+        ],
+        [
+          "move",
+          1
+        ],
+        [
+          "not",
+          3
+        ],
+        [
+          "note",
+          1
+        ],
+        [
+          "number",
+          10
+        ],
+        [
+          "object",
+          2
+        ],
+        [
+          "of",
+          11
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          2
+        ],
+        [
+          "or",
+          3
+        ],
+        [
+          "out",
+          1
+        ],
+        [
+          "padding",
+          2
+        ],
+        [
+          "pairs",
+          1
+        ],
+        [
+          "parameters",
+          2
+        ],
+        [
+          "past",
+          1
+        ],
+        [
+          "per",
+          1
+        ],
+        [
+          "playhead",
+          10
+        ],
+        [
+          "playheadcolor",
+          2
+        ],
+        [
+          "playheadlength",
+          2
+        ],
+        [
+          "playheadrotations",
+          1
+        ],
+        [
+          "playheadthickness",
+          2
+        ],
+        [
+          "ratio",
+          1
+        ],
+        [
+          "rotations",
+          3
+        ],
+        [
+          "round",
+          1
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          "sawtooth",
+          1
+        ],
+        [
+          "segment",
+          1
+        ],
+        [
+          "segments",
+          2
+        ],
+        [
+          "should",
+          2
+        ],
+        [
+          "size",
+          2
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "spiral",
+          14
+        ],
+        [
+          "square",
+          1
+        ],
+        [
+          "starts",
+          1
+        ],
+        [
+          "steady",
+          3
+        ],
+        [
+          "steadyness",
+          1
+        ],
+        [
+          "stretch",
+          2
+        ],
+        [
+          "string",
+          3
+        ],
+        [
+          "style",
+          1
+        ],
+        [
+          "t",
+          1
+        ],
+        [
+          "the",
+          5
+        ],
+        [
+          "theme",
+          2
+        ],
+        [
+          "thickness",
+          7
+        ],
+        [
+          "to",
+          9
+        ],
+        [
+          "value",
+          1
+        ],
+        [
+          "visual",
+          3
+        ],
+        [
+          "vs",
+          1
+        ],
+        [
+          "wether",
+          3
+        ],
+        [
+          "where",
+          1
+        ],
+        [
+          "white",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#scope",
+      "length": 116,
+      "terms": [
+        [
+          "_scope",
+          1
+        ],
+        [
+          "0",
+          3
+        ],
+        [
+          "1",
+          3
+        ],
+        [
+          "25",
+          1
+        ],
+        [
+          "3",
+          1
+        ],
+        [
+          "align",
+          3
+        ],
+        [
+          "aligned",
+          1
+        ],
+        [
+          "amplitude",
+          1
+        ],
+        [
+          "an",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "audio",
+          1
+        ],
+        [
+          "axis",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "boolean",
+          1
+        ],
+        [
+          "bottom",
+          1
+        ],
+        [
+          "color",
+          4
+        ],
+        [
+          "config",
+          3
+        ],
+        [
+          "crossing",
+          1
+        ],
+        [
+          "defaults",
+          5
+        ],
+        [
+          "domain",
+          1
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "first",
+          1
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "height",
+          1
+        ],
+        [
+          "hex",
+          1
+        ],
+        [
+          "if",
+          1
+        ],
+        [
+          "is",
+          1
+        ],
+        [
+          "js",
+          1
+        ],
+        [
+          "line",
+          2
+        ],
+        [
+          "name",
+          1
+        ],
+        [
+          "number",
+          4
+        ],
+        [
+          "object",
+          1
+        ],
+        [
+          "of",
+          2
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "or",
+          1
+        ],
+        [
+          "oscilloscope",
+          1
+        ],
+        [
+          "parameters",
+          1
+        ],
+        [
+          "pos",
+          2
+        ],
+        [
+          "position",
+          1
+        ],
+        [
+          "relative",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          "sawtooth",
+          1
+        ],
+        [
+          "scale",
+          2
+        ],
+        [
+          "scales",
+          1
+        ],
+        [
+          "scope",
+          7
+        ],
+        [
+          "screen",
+          2
+        ],
+        [
+          "signal",
+          1
+        ],
+        [
+          "string",
+          1
+        ],
+        [
+          "synonyms",
+          1
+        ],
+        [
+          "that",
+          1
+        ],
+        [
+          "the",
+          6
+        ],
+        [
+          "thickness",
+          3
+        ],
+        [
+          "time",
+          1
+        ],
+        [
+          "to",
+          8
+        ],
+        [
+          "top",
+          1
+        ],
+        [
+          "trigger",
+          2
+        ],
+        [
+          "tscope",
+          1
+        ],
+        [
+          "used",
+          1
+        ],
+        [
+          "value",
+          1
+        ],
+        [
+          "visual",
+          2
+        ],
+        [
+          "white",
+          1
+        ],
+        [
+          "will",
+          1
+        ],
+        [
+          "with",
+          1
+        ],
+        [
+          "y",
+          2
+        ],
+        [
+          "yaxis",
+          1
+        ],
+        [
+          "yposition",
+          1
+        ],
+        [
+          "zero",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#pitchwheel",
+      "length": 60,
+      "terms": [
+        [
+          "_pitchwheel",
+          1
+        ],
+        [
+          "0",
+          1
+        ],
+        [
+          "12",
+          1
+        ],
+        [
+          "500",
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          "c",
+          1
+        ],
+        [
+          "chromatic",
+          1
+        ],
+        [
+          "circle",
+          3
+        ],
+        [
+          "edo",
+          2
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "frequencies",
+          1
+        ],
+        [
+          "hap",
+          2
+        ],
+        [
+          "hapcircles",
+          2
+        ],
+        [
+          "hapradius",
+          2
+        ],
+        [
+          "js",
+          1
+        ],
+        [
+          "lpf",
+          1
+        ],
+        [
+          "margin",
+          2
+        ],
+        [
+          "mode",
+          2
+        ],
+        [
+          "n",
+          1
+        ],
+        [
+          "number",
+          6
+        ],
+        [
+          "octave",
+          1
+        ],
+        [
+          "one",
+          1
+        ],
+        [
+          "parameters",
+          1
+        ],
+        [
+          "pitch",
+          1
+        ],
+        [
+          "pitchwheel",
+          5
+        ],
+        [
+          "radius",
+          2
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "root",
+          2
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          "sawtooth",
+          1
+        ],
+        [
+          "scale",
+          1
+        ],
+        [
+          "string",
+          2
+        ],
+        [
+          "thickness",
+          2
+        ],
+        [
+          "to",
+          1
+        ],
+        [
+          "visual",
+          2
+        ],
+        [
+          "visualize",
+          1
+        ],
+        [
+          "within",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#spectrum",
+      "length": 87,
+      "terms": [
+        [
+          "_spectrum",
+          1
+        ],
+        [
+          "0",
+          2
+        ],
+        [
+          "1",
+          4
+        ],
+        [
+          "2",
+          1
+        ],
+        [
+          "3",
+          4
+        ],
+        [
+          "4",
+          1
+        ],
+        [
+          "5",
+          3
+        ],
+        [
+          "7",
+          1
+        ],
+        [
+          "8",
+          1
+        ],
+        [
+          "80",
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          "add",
+          2
+        ],
+        [
+          "analyzer",
+          1
+        ],
+        [
+          "audio",
+          1
+        ],
+        [
+          "config",
+          3
+        ],
+        [
+          "d3",
+          1
+        ],
+        [
+          "db",
+          2
+        ],
+        [
+          "dec",
+          1
+        ],
+        [
+          "default",
+          4
+        ],
+        [
+          "feedback",
+          2
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "in",
+          1
+        ],
+        [
+          "incoming",
+          1
+        ],
+        [
+          "integer",
+          4
+        ],
+        [
+          "js",
+          1
+        ],
+        [
+          "line",
+          1
+        ],
+        [
+          "max",
+          3
+        ],
+        [
+          "min",
+          3
+        ],
+        [
+          "minor",
+          1
+        ],
+        [
+          "n",
+          3
+        ],
+        [
+          "object",
+          1
+        ],
+        [
+          "off",
+          2
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "parameters",
+          1
+        ],
+        [
+          "pentatonic",
+          1
+        ],
+        [
+          "px",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "room",
+          1
+        ],
+        [
+          "s",
+          1
+        ],
+        [
+          "scale",
+          1
+        ],
+        [
+          "scroll",
+          1
+        ],
+        [
+          "signal",
+          1
+        ],
+        [
+          "sine",
+          1
+        ],
+        [
+          "spectrum",
+          6
+        ],
+        [
+          "speed",
+          3
+        ],
+        [
+          "the",
+          1
+        ],
+        [
+          "thickness",
+          3
+        ],
+        [
+          "visual",
+          2
+        ],
+        [
+          "with",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "learn/visual-feedback#markcss",
+      "length": 13,
+      "terms": [
+        [
+          "feedback",
+          2
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "markcss",
+          4
+        ],
+        [
+          "reference",
+          1
+        ],
+        [
+          "see",
+          1
+        ],
+        [
+          "strudel",
+          1
+        ],
+        [
+          "the",
+          1
+        ],
+        [
+          "visual",
+          2
+        ]
+      ]
+    },
+    {
       "id": "functions/intro#pattern-functions",
       "length": 121,
       "terms": [
@@ -89928,6 +92408,187 @@
       ]
     },
     {
+      "id": "fn:fscope",
+      "names": [
+        "fscope"
+      ],
+      "length": 67,
+      "terms": [
+        [
+          "0",
+          3
+        ],
+        [
+          "1",
+          2
+        ],
+        [
+          "25",
+          1
+        ],
+        [
+          "alignment",
+          1
+        ],
+        [
+          "an",
+          1
+        ],
+        [
+          "and",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "audio",
+          1
+        ],
+        [
+          "axis",
+          2
+        ],
+        [
+          "bottom",
+          2
+        ],
+        [
+          "color",
+          3
+        ],
+        [
+          "defaults",
+          2
+        ],
+        [
+          "domain",
+          1
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "frequency",
+          1
+        ],
+        [
+          "fscope",
+          4
+        ],
+        [
+          "height",
+          1
+        ],
+        [
+          "hex",
+          1
+        ],
+        [
+          "lean",
+          1
+        ],
+        [
+          "line",
+          1
+        ],
+        [
+          "max",
+          2
+        ],
+        [
+          "min",
+          2
+        ],
+        [
+          "name",
+          1
+        ],
+        [
+          "of",
+          2
+        ],
+        [
+          "or",
+          1
+        ],
+        [
+          "oscilloscope",
+          1
+        ],
+        [
+          "pos",
+          1
+        ],
+        [
+          "position",
+          1
+        ],
+        [
+          "relative",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "scale",
+          1
+        ],
+        [
+          "scales",
+          1
+        ],
+        [
+          "screen",
+          2
+        ],
+        [
+          "signal",
+          1
+        ],
+        [
+          "the",
+          3
+        ],
+        [
+          "to",
+          3
+        ],
+        [
+          "top",
+          2
+        ],
+        [
+          "value",
+          2
+        ],
+        [
+          "where",
+          1
+        ],
+        [
+          "white",
+          1
+        ],
+        [
+          "y",
+          3
+        ],
+        [
+          "yaxis",
+          2
+        ],
+        [
+          "yposition",
+          1
+        ]
+      ]
+    },
+    {
       "id": "fn:ftype",
       "names": [
         "ftype"
@@ -99144,6 +101805,612 @@
       ]
     },
     {
+      "id": "fn:pianoroll",
+      "names": [
+        "pianoroll",
+        "punchcard"
+      ],
+      "length": 381,
+      "terms": [
+        [
+          "_",
+          1
+        ],
+        [
+          "_pianoroll",
+          1
+        ],
+        [
+          "0",
+          15
+        ],
+        [
+          "1",
+          3
+        ],
+        [
+          "10",
+          1
+        ],
+        [
+          "4",
+          1
+        ],
+        [
+          "5",
+          1
+        ],
+        [
+          "7491",
+          1
+        ],
+        [
+          "7491d2",
+          1
+        ],
+        [
+          "90",
+          1
+        ],
+        [
+          "a",
+          6
+        ],
+        [
+          "active",
+          8
+        ],
+        [
+          "advance",
+          1
+        ],
+        [
+          "all",
+          3
+        ],
+        [
+          "and",
+          1
+        ],
+        [
+          "appear",
+          1
+        ],
+        [
+          "are",
+          5
+        ],
+        [
+          "as",
+          2
+        ],
+        [
+          "at",
+          1
+        ],
+        [
+          "automatically",
+          1
+        ],
+        [
+          "autorange",
+          1
+        ],
+        [
+          "axis",
+          5
+        ],
+        [
+          "background",
+          3
+        ],
+        [
+          "bd",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "before",
+          1
+        ],
+        [
+          "below",
+          1
+        ],
+        [
+          "borders",
+          2
+        ],
+        [
+          "by",
+          16
+        ],
+        [
+          "calculate",
+          1
+        ],
+        [
+          "color",
+          8
+        ],
+        [
+          "colored",
+          2
+        ],
+        [
+          "colorize",
+          1
+        ],
+        [
+          "colorizeinactive",
+          1
+        ],
+        [
+          "containing",
+          1
+        ],
+        [
+          "css",
+          4
+        ],
+        [
+          "cycles",
+          4
+        ],
+        [
+          "d2",
+          1
+        ],
+        [
+          "default",
+          15
+        ],
+        [
+          "defaults",
+          9
+        ],
+        [
+          "define",
+          1
+        ],
+        [
+          "direction",
+          1
+        ],
+        [
+          "display",
+          3
+        ],
+        [
+          "displayed",
+          3
+        ],
+        [
+          "displays",
+          2
+        ],
+        [
+          "e",
+          1
+        ],
+        [
+          "editor",
+          1
+        ],
+        [
+          "family",
+          1
+        ],
+        [
+          "ffca28",
+          1
+        ],
+        [
+          "fill",
+          2
+        ],
+        [
+          "fillactive",
+          1
+        ],
+        [
+          "filled",
+          2
+        ],
+        [
+          "flip",
+          2
+        ],
+        [
+          "fliptime",
+          1
+        ],
+        [
+          "flipvalues",
+          1
+        ],
+        [
+          "fold",
+          1
+        ],
+        [
+          "following",
+          1
+        ],
+        [
+          "font",
+          2
+        ],
+        [
+          "fontfamily",
+          1
+        ],
+        [
+          "for",
+          2
+        ],
+        [
+          "full",
+          1
+        ],
+        [
+          "function",
+          1
+        ],
+        [
+          "g",
+          1
+        ],
+        [
+          "have",
+          1
+        ],
+        [
+          "head",
+          1
+        ],
+        [
+          "hexadecimal",
+          4
+        ],
+        [
+          "hide",
+          3
+        ],
+        [
+          "hideinactive",
+          1
+        ],
+        [
+          "hidenegative",
+          1
+        ],
+        [
+          "in",
+          2
+        ],
+        [
+          "inactive",
+          5
+        ],
+        [
+          "individual",
+          1
+        ],
+        [
+          "instead",
+          1
+        ],
+        [
+          "is",
+          1
+        ],
+        [
+          "key",
+          1
+        ],
+        [
+          "label",
+          2
+        ],
+        [
+          "labels",
+          3
+        ],
+        [
+          "leave",
+          1
+        ],
+        [
+          "line",
+          1
+        ],
+        [
+          "location",
+          2
+        ],
+        [
+          "lookup",
+          1
+        ],
+        [
+          "max",
+          2
+        ],
+        [
+          "maximum",
+          1
+        ],
+        [
+          "maxmidi",
+          2
+        ],
+        [
+          "midi",
+          4
+        ],
+        [
+          "min",
+          2
+        ],
+        [
+          "minimum",
+          1
+        ],
+        [
+          "minmidi",
+          2
+        ],
+        [
+          "monospace",
+          1
+        ],
+        [
+          "negative",
+          2
+        ],
+        [
+          "note",
+          3
+        ],
+        [
+          "notes",
+          16
+        ],
+        [
+          "number",
+          1
+        ],
+        [
+          "object",
+          1
+        ],
+        [
+          "of",
+          10
+        ],
+        [
+          "on",
+          5
+        ],
+        [
+          "only",
+          2
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "or",
+          4
+        ],
+        [
+          "otherwise",
+          1
+        ],
+        [
+          "outside",
+          1
+        ],
+        [
+          "overscan",
+          1
+        ],
+        [
+          "pairs",
+          1
+        ],
+        [
+          "parameters",
+          2
+        ],
+        [
+          "pattern",
+          3
+        ],
+        [
+          "patterns",
+          1
+        ],
+        [
+          "pianoroll",
+          8
+        ],
+        [
+          "play",
+          1
+        ],
+        [
+          "playhead",
+          2
+        ],
+        [
+          "playheadcolor",
+          1
+        ],
+        [
+          "playing",
+          1
+        ],
+        [
+          "prefix",
+          1
+        ],
+        [
+          "punchcard",
+          4
+        ],
+        [
+          "relative",
+          1
+        ],
+        [
+          "representing",
+          1
+        ],
+        [
+          "reverse",
+          2
+        ],
+        [
+          "roll",
+          2
+        ],
+        [
+          "running",
+          1
+        ],
+        [
+          "same",
+          1
+        ],
+        [
+          "scrolling",
+          1
+        ],
+        [
+          "sd",
+          1
+        ],
+        [
+          "see",
+          1
+        ],
+        [
+          "show",
+          1
+        ],
+        [
+          "shown",
+          3
+        ],
+        [
+          "smear",
+          1
+        ],
+        [
+          "solid",
+          1
+        ],
+        [
+          "sound",
+          1
+        ],
+        [
+          "starting",
+          1
+        ],
+        [
+          "stroke",
+          2
+        ],
+        [
+          "strokeactive",
+          1
+        ],
+        [
+          "takes",
+          1
+        ],
+        [
+          "the",
+          25
+        ],
+        [
+          "time",
+          4
+        ],
+        [
+          "to",
+          16
+        ],
+        [
+          "trace",
+          1
+        ],
+        [
+          "transparent",
+          1
+        ],
+        [
+          "use",
+          2
+        ],
+        [
+          "used",
+          1
+        ],
+        [
+          "value",
+          7
+        ],
+        [
+          "values",
+          1
+        ],
+        [
+          "vertical",
+          1
+        ],
+        [
+          "vertically",
+          1
+        ],
+        [
+          "visualises",
+          1
+        ],
+        [
+          "white",
+          1
+        ],
+        [
+          "width",
+          1
+        ],
+        [
+          "window",
+          1
+        ],
+        [
+          "with",
+          6
+        ],
+        [
+          "x",
+          1
+        ]
+      ]
+    },
+    {
       "id": "fn:pick",
       "names": [
         "pick"
@@ -100253,6 +103520,95 @@
         ],
         [
           "xs",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "fn:pitchwheel",
+      "names": [
+        "pitchwheel"
+      ],
+      "length": 24,
+      "terms": [
+        [
+          "a",
+          1
+        ],
+        [
+          "circle",
+          2
+        ],
+        [
+          "edo",
+          1
+        ],
+        [
+          "frequencies",
+          1
+        ],
+        [
+          "hap",
+          1
+        ],
+        [
+          "hapcircles",
+          1
+        ],
+        [
+          "hapradius",
+          1
+        ],
+        [
+          "margin",
+          1
+        ],
+        [
+          "mode",
+          1
+        ],
+        [
+          "octave",
+          1
+        ],
+        [
+          "one",
+          1
+        ],
+        [
+          "pitch",
+          1
+        ],
+        [
+          "pitchwheel",
+          4
+        ],
+        [
+          "radius",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "root",
+          1
+        ],
+        [
+          "thickness",
+          1
+        ],
+        [
+          "to",
+          1
+        ],
+        [
+          "visualize",
+          1
+        ],
+        [
+          "within",
           1
         ]
       ]
@@ -104046,6 +107402,244 @@
       ]
     },
     {
+      "id": "fn:scope",
+      "names": [
+        "scope",
+        "tscope"
+      ],
+      "length": 94,
+      "terms": [
+        [
+          "0",
+          3
+        ],
+        [
+          "1",
+          3
+        ],
+        [
+          "25",
+          1
+        ],
+        [
+          "3",
+          1
+        ],
+        [
+          "align",
+          2
+        ],
+        [
+          "aligned",
+          1
+        ],
+        [
+          "amplitude",
+          1
+        ],
+        [
+          "an",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "audio",
+          1
+        ],
+        [
+          "axis",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "bottom",
+          1
+        ],
+        [
+          "color",
+          3
+        ],
+        [
+          "config",
+          2
+        ],
+        [
+          "crossing",
+          1
+        ],
+        [
+          "defaults",
+          5
+        ],
+        [
+          "domain",
+          1
+        ],
+        [
+          "first",
+          1
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "height",
+          1
+        ],
+        [
+          "hex",
+          1
+        ],
+        [
+          "if",
+          1
+        ],
+        [
+          "is",
+          1
+        ],
+        [
+          "line",
+          2
+        ],
+        [
+          "name",
+          1
+        ],
+        [
+          "of",
+          2
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "or",
+          1
+        ],
+        [
+          "oscilloscope",
+          1
+        ],
+        [
+          "pos",
+          1
+        ],
+        [
+          "position",
+          1
+        ],
+        [
+          "relative",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "scale",
+          1
+        ],
+        [
+          "scales",
+          1
+        ],
+        [
+          "scope",
+          6
+        ],
+        [
+          "screen",
+          2
+        ],
+        [
+          "signal",
+          1
+        ],
+        [
+          "that",
+          1
+        ],
+        [
+          "the",
+          6
+        ],
+        [
+          "thickness",
+          2
+        ],
+        [
+          "time",
+          1
+        ],
+        [
+          "to",
+          8
+        ],
+        [
+          "top",
+          1
+        ],
+        [
+          "trigger",
+          1
+        ],
+        [
+          "tscope",
+          4
+        ],
+        [
+          "used",
+          1
+        ],
+        [
+          "value",
+          1
+        ],
+        [
+          "white",
+          1
+        ],
+        [
+          "will",
+          1
+        ],
+        [
+          "with",
+          1
+        ],
+        [
+          "y",
+          2
+        ],
+        [
+          "yaxis",
+          1
+        ],
+        [
+          "yposition",
+          1
+        ],
+        [
+          "zero",
+          1
+        ]
+      ]
+    },
+    {
       "id": "fn:scramble",
       "names": [
         "scramble"
@@ -106215,6 +109809,123 @@
       ]
     },
     {
+      "id": "fn:spectrum",
+      "names": [
+        "spectrum"
+      ],
+      "length": 40,
+      "terms": [
+        [
+          "0",
+          1
+        ],
+        [
+          "1",
+          1
+        ],
+        [
+          "3",
+          1
+        ],
+        [
+          "80",
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          "analyzer",
+          1
+        ],
+        [
+          "audio",
+          1
+        ],
+        [
+          "config",
+          2
+        ],
+        [
+          "db",
+          2
+        ],
+        [
+          "default",
+          4
+        ],
+        [
+          "for",
+          1
+        ],
+        [
+          "in",
+          1
+        ],
+        [
+          "incoming",
+          1
+        ],
+        [
+          "line",
+          1
+        ],
+        [
+          "max",
+          2
+        ],
+        [
+          "min",
+          2
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "px",
+          1
+        ],
+        [
+          "renders",
+          1
+        ],
+        [
+          "scroll",
+          1
+        ],
+        [
+          "signal",
+          1
+        ],
+        [
+          "spectrum",
+          5
+        ],
+        [
+          "speed",
+          2
+        ],
+        [
+          "the",
+          1
+        ],
+        [
+          "thickness",
+          2
+        ],
+        [
+          "with",
+          1
+        ]
+      ]
+    },
+    {
       "id": "fn:speed",
       "names": [
         "speed"
@@ -106295,6 +110006,379 @@
         ],
         [
           "way",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "fn:spiral",
+      "names": [
+        "spiral"
+      ],
+      "length": 173,
+      "terms": [
+        [
+          "0",
+          3
+        ],
+        [
+          "02",
+          1
+        ],
+        [
+          "1",
+          4
+        ],
+        [
+          "3",
+          1
+        ],
+        [
+          "360",
+          1
+        ],
+        [
+          "a",
+          1
+        ],
+        [
+          "active",
+          2
+        ],
+        [
+          "activecolor",
+          1
+        ],
+        [
+          "all",
+          1
+        ],
+        [
+          "and",
+          1
+        ],
+        [
+          "around",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "be",
+          1
+        ],
+        [
+          "before",
+          1
+        ],
+        [
+          "butt",
+          1
+        ],
+        [
+          "cap",
+          1
+        ],
+        [
+          "color",
+          6
+        ],
+        [
+          "colorize",
+          2
+        ],
+        [
+          "colorizeinactive",
+          1
+        ],
+        [
+          "containing",
+          1
+        ],
+        [
+          "controls",
+          1
+        ],
+        [
+          "cycle",
+          2
+        ],
+        [
+          "default",
+          2
+        ],
+        [
+          "defaults",
+          8
+        ],
+        [
+          "degrees",
+          1
+        ],
+        [
+          "diameter",
+          1
+        ],
+        [
+          "displays",
+          1
+        ],
+        [
+          "does",
+          1
+        ],
+        [
+          "doesn",
+          1
+        ],
+        [
+          "ends",
+          1
+        ],
+        [
+          "fade",
+          2
+        ],
+        [
+          "following",
+          1
+        ],
+        [
+          "foreground",
+          2
+        ],
+        [
+          "future",
+          1
+        ],
+        [
+          "gutter",
+          1
+        ],
+        [
+          "gutterforeground",
+          1
+        ],
+        [
+          "in",
+          1
+        ],
+        [
+          "inactive",
+          4
+        ],
+        [
+          "inactivecolor",
+          1
+        ],
+        [
+          "inset",
+          1
+        ],
+        [
+          "key",
+          1
+        ],
+        [
+          "length",
+          2
+        ],
+        [
+          "line",
+          2
+        ],
+        [
+          "log",
+          1
+        ],
+        [
+          "logarithmic",
+          1
+        ],
+        [
+          "logspiral",
+          1
+        ],
+        [
+          "move",
+          1
+        ],
+        [
+          "not",
+          3
+        ],
+        [
+          "number",
+          1
+        ],
+        [
+          "object",
+          1
+        ],
+        [
+          "of",
+          11
+        ],
+        [
+          "optional",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "or",
+          3
+        ],
+        [
+          "out",
+          1
+        ],
+        [
+          "padding",
+          1
+        ],
+        [
+          "pairs",
+          1
+        ],
+        [
+          "parameters",
+          1
+        ],
+        [
+          "past",
+          1
+        ],
+        [
+          "per",
+          1
+        ],
+        [
+          "playhead",
+          7
+        ],
+        [
+          "playheadcolor",
+          1
+        ],
+        [
+          "playheadlength",
+          1
+        ],
+        [
+          "playheadrotations",
+          1
+        ],
+        [
+          "playheadthickness",
+          1
+        ],
+        [
+          "ratio",
+          1
+        ],
+        [
+          "rotations",
+          3
+        ],
+        [
+          "round",
+          1
+        ],
+        [
+          "segment",
+          1
+        ],
+        [
+          "segments",
+          2
+        ],
+        [
+          "should",
+          2
+        ],
+        [
+          "size",
+          1
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "spiral",
+          12
+        ],
+        [
+          "square",
+          1
+        ],
+        [
+          "starts",
+          1
+        ],
+        [
+          "steady",
+          1
+        ],
+        [
+          "steadyness",
+          1
+        ],
+        [
+          "stretch",
+          1
+        ],
+        [
+          "style",
+          1
+        ],
+        [
+          "t",
+          1
+        ],
+        [
+          "the",
+          5
+        ],
+        [
+          "theme",
+          2
+        ],
+        [
+          "thickness",
+          5
+        ],
+        [
+          "to",
+          9
+        ],
+        [
+          "value",
+          1
+        ],
+        [
+          "visual",
+          1
+        ],
+        [
+          "vs",
+          1
+        ],
+        [
+          "wether",
+          3
+        ],
+        [
+          "where",
+          1
+        ],
+        [
+          "white",
           1
         ]
       ]
@@ -112590,6 +116674,71 @@
       ]
     },
     {
+      "id": "fn:wordfall",
+      "names": [
+        "wordfall"
+      ],
+      "length": 18,
+      "terms": [
+        [
+          "a",
+          1
+        ],
+        [
+          "all",
+          1
+        ],
+        [
+          "as",
+          1
+        ],
+        [
+          "displays",
+          1
+        ],
+        [
+          "event",
+          1
+        ],
+        [
+          "labels",
+          1
+        ],
+        [
+          "options",
+          1
+        ],
+        [
+          "pianoroll",
+          2
+        ],
+        [
+          "same",
+          1
+        ],
+        [
+          "supports",
+          1
+        ],
+        [
+          "the",
+          1
+        ],
+        [
+          "vertical",
+          1
+        ],
+        [
+          "with",
+          1
+        ],
+        [
+          "wordfall",
+          4
+        ]
+      ]
+    },
+    {
       "id": "fn:worklet",
       "names": [
         "worklet"
@@ -113836,7 +117985,7 @@
   "documentFrequencies": [
     [
       "_",
-      7
+      10
     ],
     [
       "_$",
@@ -113943,15 +118092,31 @@
       2
     ],
     [
+      "_pianoroll",
+      2
+    ],
+    [
       "_pitchwheel",
-      1
+      2
+    ],
+    [
+      "_punchcard",
+      2
     ],
     [
       "_scope",
-      7
+      8
     ],
     [
       "_sound",
+      1
+    ],
+    [
+      "_spectrum",
+      1
+    ],
+    [
+      "_spiral",
       1
     ],
     [
@@ -113972,7 +118137,7 @@
     ],
     [
       "0",
-      262
+      273
     ],
     [
       "00",
@@ -114040,7 +118205,7 @@
     ],
     [
       "02",
-      4
+      6
     ],
     [
       "04",
@@ -114064,11 +118229,11 @@
     ],
     [
       "1",
-      239
+      249
     ],
     [
       "10",
-      21
+      23
     ],
     [
       "100",
@@ -114124,7 +118289,7 @@
     ],
     [
       "12",
-      19
+      20
     ],
     [
       "120",
@@ -114224,7 +118389,7 @@
     ],
     [
       "2",
-      156
+      160
     ],
     [
       "20",
@@ -114328,7 +118493,7 @@
     ],
     [
       "25",
-      33
+      36
     ],
     [
       "275",
@@ -114364,7 +118529,7 @@
     ],
     [
       "3",
-      97
+      104
     ],
     [
       "30",
@@ -114372,7 +118537,7 @@
     ],
     [
       "300",
-      8
+      11
     ],
     [
       "31",
@@ -114407,6 +118572,10 @@
       4
     ],
     [
+      "360",
+      2
+    ],
+    [
       "39",
       1
     ],
@@ -114420,7 +118589,7 @@
     ],
     [
       "4",
-      120
+      125
     ],
     [
       "40",
@@ -114492,7 +118661,7 @@
     ],
     [
       "5",
-      127
+      131
     ],
     [
       "50",
@@ -114500,7 +118669,7 @@
     ],
     [
       "500",
-      16
+      17
     ],
     [
       "5000",
@@ -114644,7 +118813,7 @@
     ],
     [
       "7",
-      40
+      41
     ],
     [
       "70",
@@ -114661,6 +118830,14 @@
     [
       "74",
       1
+    ],
+    [
+      "7491",
+      2
+    ],
+    [
+      "7491d2",
+      2
     ],
     [
       "75",
@@ -114716,11 +118893,11 @@
     ],
     [
       "8",
-      85
+      89
     ],
     [
       "80",
-      1
+      3
     ],
     [
       "800",
@@ -114756,7 +118933,7 @@
     ],
     [
       "90",
-      2
+      4
     ],
     [
       "90bpm",
@@ -114775,6 +118952,10 @@
       1
     ],
     [
+      "96",
+      1
+    ],
+    [
       "9b5",
       1
     ],
@@ -114784,7 +118965,7 @@
     ],
     [
       "a",
-      393
+      403
     ],
     [
       "a0",
@@ -114792,11 +118973,11 @@
     ],
     [
       "a1",
-      3
+      4
     ],
     [
       "a2",
-      4
+      6
     ],
     [
       "a3",
@@ -114919,6 +119100,10 @@
       1
     ],
     [
+      "account",
+      1
+    ],
+    [
       "accounted",
       1
     ],
@@ -114963,6 +119148,14 @@
       1
     ],
     [
+      "active",
+      5
+    ],
+    [
+      "activecolor",
+      2
+    ],
+    [
       "activities",
       1
     ],
@@ -115000,7 +119193,7 @@
     ],
     [
       "add",
-      50
+      52
     ],
     [
       "add9",
@@ -115067,6 +119260,10 @@
       2
     ],
     [
+      "advance",
+      2
+    ],
+    [
       "advantage",
       1
     ],
@@ -115108,11 +119305,11 @@
     ],
     [
       "after",
-      30
+      31
     ],
     [
       "afterwards",
-      9
+      10
     ],
     [
       "ag",
@@ -115208,11 +119405,15 @@
     ],
     [
       "align",
-      6
+      8
     ],
     [
       "aligned",
-      2
+      4
+    ],
+    [
+      "alignment",
+      1
     ],
     [
       "aligns",
@@ -115220,7 +119421,7 @@
     ],
     [
       "all",
-      46
+      52
     ],
     [
       "allowing",
@@ -115228,7 +119429,7 @@
     ],
     [
       "allows",
-      19
+      20
     ],
     [
       "alltheoperators",
@@ -115256,7 +119457,7 @@
     ],
     [
       "also",
-      105
+      106
     ],
     [
       "alter",
@@ -115324,11 +119525,11 @@
     ],
     [
       "amplitude",
-      24
+      26
     ],
     [
       "an",
-      82
+      85
     ],
     [
       "analysis",
@@ -115337,6 +119538,10 @@
     [
       "analyze",
       1
+    ],
+    [
+      "analyzer",
+      2
     ],
     [
       "analyzers",
@@ -115360,7 +119565,7 @@
     ],
     [
       "and",
-      233
+      238
     ],
     [
       "angel",
@@ -115420,7 +119625,7 @@
     ],
     [
       "api",
-      8
+      9
     ],
     [
       "apixel",
@@ -115428,7 +119633,7 @@
     ],
     [
       "appear",
-      1
+      3
     ],
     [
       "append",
@@ -115444,7 +119649,7 @@
     ],
     [
       "applied",
-      15
+      16
     ],
     [
       "applies",
@@ -115492,7 +119697,7 @@
     ],
     [
       "are",
-      122
+      125
     ],
     [
       "area",
@@ -115516,7 +119721,7 @@
     ],
     [
       "around",
-      19
+      21
     ],
     [
       "arp",
@@ -115576,7 +119781,7 @@
     ],
     [
       "as",
-      118
+      127
     ],
     [
       "ask",
@@ -115640,7 +119845,7 @@
     ],
     [
       "at",
-      81
+      83
     ],
     [
       "att",
@@ -115676,7 +119881,7 @@
     ],
     [
       "audio",
-      81
+      86
     ],
     [
       "audiocheck",
@@ -115720,7 +119925,11 @@
     ],
     [
       "automatically",
-      4
+      6
+    ],
+    [
+      "autorange",
+      2
     ],
     [
       "available",
@@ -115749,6 +119958,10 @@
     [
       "awesomelivecoding",
       1
+    ],
+    [
+      "axis",
+      5
     ],
     [
       "b",
@@ -115788,7 +120001,7 @@
     ],
     [
       "background",
-      1
+      4
     ],
     [
       "backing",
@@ -115796,7 +120009,7 @@
     ],
     [
       "backticks",
-      2
+      3
     ],
     [
       "backwards",
@@ -115916,7 +120129,7 @@
     ],
     [
       "bd",
-      81
+      83
     ],
     [
       "bd16",
@@ -115936,7 +120149,7 @@
     ],
     [
       "be",
-      150
+      157
     ],
     [
       "beat",
@@ -115952,7 +120165,7 @@
     ],
     [
       "because",
-      23
+      24
     ],
     [
       "becomes",
@@ -115964,7 +120177,7 @@
     ],
     [
       "before",
-      9
+      13
     ],
     [
       "before_",
@@ -116008,7 +120221,7 @@
     ],
     [
       "below",
-      22
+      25
     ],
     [
       "bend",
@@ -116044,7 +120257,7 @@
     ],
     [
       "between",
-      109
+      110
     ],
     [
       "beyond",
@@ -116155,8 +120368,16 @@
       1
     ],
     [
+      "boolean",
+      3
+    ],
+    [
+      "borders",
+      2
+    ],
+    [
       "both",
-      11
+      12
     ],
     [
       "bottle",
@@ -116164,7 +120385,7 @@
     ],
     [
       "bottom",
-      3
+      6
     ],
     [
       "box",
@@ -116443,6 +120664,10 @@
       100
     ],
     [
+      "butt",
+      2
+    ],
+    [
       "button",
       2
     ],
@@ -116452,7 +120677,7 @@
     ],
     [
       "by",
-      162
+      164
     ],
     [
       "byte",
@@ -116472,7 +120697,7 @@
     ],
     [
       "c",
-      99
+      102
     ],
     [
       "c11",
@@ -116496,7 +120721,7 @@
     ],
     [
       "c2",
-      29
+      31
     ],
     [
       "c28",
@@ -116603,6 +120828,10 @@
       1
     ],
     [
+      "calculate",
+      2
+    ],
+    [
       "calculated",
       2
     ],
@@ -116636,7 +120865,7 @@
     ],
     [
       "can",
-      177
+      179
     ],
     [
       "canadian",
@@ -116653,6 +120882,10 @@
     [
       "canon",
       1
+    ],
+    [
+      "cap",
+      2
     ],
     [
       "capabilities",
@@ -116820,7 +121053,7 @@
     ],
     [
       "change",
-      43
+      44
     ],
     [
       "changed",
@@ -116991,6 +121224,10 @@
       4
     ],
     [
+      "chromatic",
+      1
+    ],
+    [
       "chromium",
       2
     ],
@@ -117016,7 +121253,7 @@
     ],
     [
       "circle",
-      2
+      4
     ],
     [
       "clap",
@@ -117156,7 +121393,7 @@
     ],
     [
       "code",
-      22
+      23
     ],
     [
       "codeberg",
@@ -117196,11 +121433,23 @@
     ],
     [
       "color",
-      6
+      15
+    ],
+    [
+      "colored",
+      2
+    ],
+    [
+      "colorize",
+      4
+    ],
+    [
+      "colorizeinactive",
+      4
     ],
     [
       "colors",
-      1
+      2
     ],
     [
       "colour",
@@ -117244,7 +121493,7 @@
     ],
     [
       "come",
-      3
+      4
     ],
     [
       "comes",
@@ -117440,7 +121689,7 @@
     ],
     [
       "config",
-      3
+      7
     ],
     [
       "configurable",
@@ -117524,7 +121773,7 @@
     ],
     [
       "containing",
-      4
+      8
     ],
     [
       "contains",
@@ -117572,7 +121821,7 @@
     ],
     [
       "contrary",
-      1
+      2
     ],
     [
       "contrast",
@@ -117608,7 +121857,7 @@
     ],
     [
       "controls",
-      29
+      31
     ],
     [
       "convention",
@@ -117803,6 +122052,10 @@
       2
     ],
     [
+      "crossing",
+      2
+    ],
+    [
       "crossings",
       1
     ],
@@ -117824,7 +122077,7 @@
     ],
     [
       "css",
-      1
+      3
     ],
     [
       "csus",
@@ -117880,7 +122133,7 @@
     ],
     [
       "customized",
-      1
+      2
     ],
     [
       "cut",
@@ -117904,15 +122157,15 @@
     ],
     [
       "cyan",
-      1
+      3
     ],
     [
       "cycle",
-      98
+      100
     ],
     [
       "cycles",
-      79
+      81
     ],
     [
       "cyclesper",
@@ -117940,11 +122193,11 @@
     ],
     [
       "d2",
-      8
+      11
     ],
     [
       "d3",
-      13
+      14
     ],
     [
       "d4",
@@ -117964,7 +122217,7 @@
     ],
     [
       "data",
-      6
+      7
     ],
     [
       "date",
@@ -117984,7 +122237,7 @@
     ],
     [
       "db",
-      3
+      5
     ],
     [
       "db5",
@@ -118020,7 +122273,7 @@
     ],
     [
       "dec",
-      6
+      7
     ],
     [
       "decades",
@@ -118084,15 +122337,15 @@
     ],
     [
       "default",
-      34
+      40
     ],
     [
       "defaults",
-      16
+      23
     ],
     [
       "define",
-      6
+      8
     ],
     [
       "defined",
@@ -118128,6 +122381,10 @@
     ],
     [
       "degree",
+      2
+    ],
+    [
+      "degrees",
       2
     ],
     [
@@ -118184,7 +122441,7 @@
     ],
     [
       "demos",
-      1
+      2
     ],
     [
       "dense",
@@ -118327,6 +122584,10 @@
       1
     ],
     [
+      "diameter",
+      2
+    ],
+    [
       "dict",
       4
     ],
@@ -118356,7 +122617,7 @@
     ],
     [
       "difference",
-      9
+      10
     ],
     [
       "differences",
@@ -118400,7 +122661,7 @@
     ],
     [
       "direction",
-      1
+      3
     ],
     [
       "directional",
@@ -118408,7 +122669,7 @@
     ],
     [
       "directly",
-      5
+      6
     ],
     [
       "dirt",
@@ -118440,15 +122701,15 @@
     ],
     [
       "display",
-      1
+      3
     ],
     [
       "displayed",
-      1
+      3
     ],
     [
       "displays",
-      1
+      6
     ],
     [
       "dist",
@@ -118567,6 +122828,10 @@
       31
     ],
     [
+      "doc",
+      1
+    ],
+    [
       "docs",
       8
     ],
@@ -118584,11 +122849,11 @@
     ],
     [
       "does",
-      18
+      20
     ],
     [
       "doesn",
-      12
+      14
     ],
     [
       "doing",
@@ -118596,7 +122861,7 @@
     ],
     [
       "domain",
-      1
+      4
     ],
     [
       "don",
@@ -118628,7 +122893,7 @@
     ],
     [
       "double",
-      4
+      5
     ],
     [
       "doubled",
@@ -118808,7 +123073,7 @@
     ],
     [
       "e",
-      83
+      86
     ],
     [
       "e2",
@@ -118880,7 +123145,7 @@
     ],
     [
       "eb2",
-      10
+      12
     ],
     [
       "eb3",
@@ -118912,11 +123177,11 @@
     ],
     [
       "editor",
-      1
+      3
     ],
     [
       "edo",
-      1
+      3
     ],
     [
       "effect",
@@ -119043,6 +123308,10 @@
       26
     ],
     [
+      "ends",
+      2
+    ],
+    [
       "engb",
       1
     ],
@@ -119156,7 +123425,7 @@
     ],
     [
       "euclid",
-      8
+      10
     ],
     [
       "euclidean",
@@ -119192,7 +123461,7 @@
     ],
     [
       "even",
-      9
+      11
     ],
     [
       "evenly",
@@ -119200,7 +123469,7 @@
     ],
     [
       "event",
-      34
+      35
     ],
     [
       "events",
@@ -119432,7 +123701,7 @@
     ],
     [
       "f",
-      53
+      55
     ],
     [
       "f1",
@@ -119472,7 +123741,7 @@
     ],
     [
       "fade",
-      5
+      7
     ],
     [
       "fades",
@@ -119497,6 +123766,10 @@
     [
       "familiar",
       4
+    ],
+    [
+      "family",
+      2
     ],
     [
       "famous",
@@ -119572,7 +123845,7 @@
     ],
     [
       "feedback",
-      9
+      18
     ],
     [
       "feel",
@@ -119599,6 +123872,10 @@
       1
     ],
     [
+      "ffca28",
+      2
+    ],
+    [
       "field",
       2
     ],
@@ -119620,11 +123897,15 @@
     ],
     [
       "fill",
-      10
+      12
+    ],
+    [
+      "fillactive",
+      2
     ],
     [
       "filled",
-      1
+      3
     ],
     [
       "filling",
@@ -119668,7 +123949,7 @@
     ],
     [
       "first",
-      54
+      56
     ],
     [
       "firsteffects",
@@ -119736,11 +124017,19 @@
     ],
     [
       "flip",
-      4
+      6
     ],
     [
       "flipped",
       4
+    ],
+    [
+      "fliptime",
+      2
+    ],
+    [
+      "flipvalues",
+      2
     ],
     [
       "float",
@@ -119892,7 +124181,7 @@
     ],
     [
       "fold",
-      2
+      4
     ],
     [
       "folder",
@@ -119916,11 +124205,19 @@
     ],
     [
       "following",
-      20
+      25
     ],
     [
       "follows",
-      1
+      2
+    ],
+    [
+      "font",
+      2
+    ],
+    [
+      "fontfamily",
+      2
     ],
     [
       "foo",
@@ -119932,7 +124229,7 @@
     ],
     [
       "for",
-      255
+      264
     ],
     [
       "force",
@@ -119941,6 +124238,10 @@
     [
       "forcing",
       1
+    ],
+    [
+      "foreground",
+      2
     ],
     [
       "forever",
@@ -120032,11 +124333,11 @@
     ],
     [
       "frequencies",
-      3
+      5
     ],
     [
       "frequency",
-      28
+      29
     ],
     [
       "frequencyrelated",
@@ -120083,6 +124384,10 @@
       1
     ],
     [
+      "fscope",
+      1
+    ],
+    [
       "ftabla",
       1
     ],
@@ -120096,7 +124401,7 @@
     ],
     [
       "full",
-      11
+      13
     ],
     [
       "fully",
@@ -120116,7 +124421,7 @@
     ],
     [
       "function",
-      79
+      82
     ],
     [
       "function_",
@@ -120132,7 +124437,7 @@
     ],
     [
       "functions",
-      32
+      34
     ],
     [
       "fund",
@@ -120156,7 +124461,7 @@
     ],
     [
       "future",
-      6
+      8
     ],
     [
       "fx",
@@ -120176,7 +124481,7 @@
     ],
     [
       "g",
-      72
+      74
     ],
     [
       "g1",
@@ -120328,7 +124633,7 @@
     ],
     [
       "global",
-      7
+      8
     ],
     [
       "gm",
@@ -120408,7 +124713,7 @@
     ],
     [
       "goes",
-      1
+      2
     ],
     [
       "going",
@@ -120507,6 +124812,14 @@
       1
     ],
     [
+      "gutter",
+      2
+    ],
+    [
+      "gutterforeground",
+      2
+    ],
+    [
       "h",
       1
     ],
@@ -120548,7 +124861,11 @@
     ],
     [
       "hap",
-      5
+      7
+    ],
+    [
+      "hapcircles",
+      2
     ],
     [
       "happen",
@@ -120557,6 +124874,10 @@
     [
       "happens",
       7
+    ],
+    [
+      "hapradius",
+      2
     ],
     [
       "haps",
@@ -120608,7 +124929,7 @@
     ],
     [
       "have",
-      42
+      44
     ],
     [
       "having",
@@ -120624,7 +124945,7 @@
     ],
     [
       "head",
-      1
+      3
     ],
     [
       "hear",
@@ -120641,6 +124962,10 @@
     [
       "heavy",
       1
+    ],
+    [
+      "height",
+      3
     ],
     [
       "held",
@@ -120660,15 +124985,19 @@
     ],
     [
       "here",
-      47
+      49
     ],
     [
       "hertz",
       10
     ],
     [
+      "hex",
+      3
+    ],
+    [
       "hexadecimal",
-      1
+      3
     ],
     [
       "hh",
@@ -120727,6 +125056,18 @@
       1
     ],
     [
+      "hide",
+      2
+    ],
+    [
+      "hideinactive",
+      2
+    ],
+    [
+      "hidenegative",
+      2
+    ],
+    [
       "high",
       10
     ],
@@ -120740,11 +125081,11 @@
     ],
     [
       "highlighted",
-      1
+      2
     ],
     [
       "highlighting",
-      2
+      4
     ],
     [
       "highpass",
@@ -121000,7 +125341,7 @@
     ],
     [
       "if",
-      88
+      91
     ],
     [
       "ignored",
@@ -121047,6 +125388,10 @@
       1
     ],
     [
+      "improve",
+      1
+    ],
+    [
       "improvising",
       2
     ],
@@ -121060,7 +125405,15 @@
     ],
     [
       "in",
-      261
+      268
+    ],
+    [
+      "inactive",
+      4
+    ],
+    [
+      "inactivecolor",
+      2
     ],
     [
       "inbetween",
@@ -121080,7 +125433,7 @@
     ],
     [
       "incoming",
-      1
+      3
     ],
     [
       "incompatible",
@@ -121140,7 +125493,7 @@
     ],
     [
       "individual",
-      21
+      23
     ],
     [
       "induce",
@@ -121195,6 +125548,10 @@
       1
     ],
     [
+      "inline",
+      1
+    ],
+    [
       "innacurate",
       1
     ],
@@ -121231,8 +125588,12 @@
       2
     ],
     [
+      "inset",
+      2
+    ],
+    [
       "inside",
-      24
+      25
     ],
     [
       "inspect",
@@ -121268,7 +125629,7 @@
     ],
     [
       "instead",
-      23
+      25
     ],
     [
       "instructions",
@@ -121284,7 +125645,7 @@
     ],
     [
       "integer",
-      4
+      6
     ],
     [
       "integers",
@@ -121301,6 +125662,10 @@
     [
       "intended",
       2
+    ],
+    [
+      "intensive",
+      1
     ],
     [
       "interact",
@@ -121356,7 +125721,7 @@
     ],
     [
       "into",
-      59
+      60
     ],
     [
       "intonation",
@@ -121440,7 +125805,7 @@
     ],
     [
       "is",
-      212
+      216
     ],
     [
       "isaw",
@@ -121460,7 +125825,7 @@
     ],
     [
       "it",
-      119
+      121
     ],
     [
       "item",
@@ -121560,7 +125925,7 @@
     ],
     [
       "js",
-      245
+      252
     ],
     [
       "json",
@@ -121620,7 +125985,7 @@
     ],
     [
       "key",
-      8
+      12
     ],
     [
       "keyboard",
@@ -121692,7 +126057,7 @@
     ],
     [
       "label",
-      3
+      5
     ],
     [
       "labeled",
@@ -121704,7 +126069,7 @@
     ],
     [
       "labels",
-      4
+      7
     ],
     [
       "lacks",
@@ -121780,7 +126145,7 @@
     ],
     [
       "lean",
-      1
+      2
     ],
     [
       "learn",
@@ -121800,7 +126165,7 @@
     ],
     [
       "leave",
-      2
+      4
     ],
     [
       "leaves",
@@ -121836,7 +126201,7 @@
     ],
     [
       "length",
-      28
+      30
     ],
     [
       "lengths",
@@ -121848,7 +126213,7 @@
     ],
     [
       "less",
-      6
+      7
     ],
     [
       "lessduck",
@@ -121928,7 +126293,7 @@
     ],
     [
       "line",
-      10
+      19
     ],
     [
       "linear",
@@ -122051,16 +126416,20 @@
       2
     ],
     [
+      "location",
+      2
+    ],
+    [
       "lock",
       1
     ],
     [
       "log",
-      7
+      9
     ],
     [
       "logarithmic",
-      1
+      3
     ],
     [
       "logarithmically",
@@ -122069,6 +126438,10 @@
     [
       "logistic",
       1
+    ],
+    [
+      "logspiral",
+      2
     ],
     [
       "logvalues",
@@ -122096,7 +126469,7 @@
     ],
     [
       "lookup",
-      8
+      10
     ],
     [
       "loop",
@@ -122224,11 +126597,11 @@
     ],
     [
       "lpenv",
-      11
+      14
     ],
     [
       "lpf",
-      26
+      30
     ],
     [
       "lpq",
@@ -122336,7 +126709,7 @@
     ],
     [
       "magenta",
-      1
+      2
     ],
     [
       "magic",
@@ -122419,8 +126792,16 @@
       1
     ],
     [
+      "margin",
+      2
+    ],
+    [
       "mark",
       2
+    ],
+    [
+      "markcss",
+      1
     ],
     [
       "marketplace",
@@ -122480,11 +126861,15 @@
     ],
     [
       "max",
-      9
+      14
     ],
     [
       "maximum",
-      14
+      16
+    ],
+    [
+      "maxmidi",
+      2
     ],
     [
       "may",
@@ -122668,7 +127053,7 @@
     ],
     [
       "midi",
-      27
+      29
     ],
     [
       "midi_note_numbers_and_center_frequencies",
@@ -122712,7 +127097,7 @@
     ],
     [
       "min",
-      5
+      10
     ],
     [
       "minded",
@@ -122720,7 +127105,7 @@
     ],
     [
       "mini",
-      37
+      39
     ],
     [
       "minilecture",
@@ -122736,7 +127121,7 @@
     ],
     [
       "minimum",
-      1
+      3
     ],
     [
       "mininotation",
@@ -122751,8 +127136,12 @@
       1
     ],
     [
+      "minmidi",
+      2
+    ],
+    [
       "minor",
-      30
+      32
     ],
     [
       "minute",
@@ -122828,7 +127217,7 @@
     ],
     [
       "mode",
-      9
+      11
     ],
     [
       "model",
@@ -122915,6 +127304,10 @@
       2
     ],
     [
+      "monospace",
+      2
+    ],
+    [
       "monster",
       1
     ],
@@ -122972,7 +127365,7 @@
     ],
     [
       "move",
-      3
+      5
     ],
     [
       "moved",
@@ -123028,7 +127421,7 @@
     ],
     [
       "multiple",
-      45
+      46
     ],
     [
       "multiples",
@@ -123120,7 +127513,7 @@
     ],
     [
       "n",
-      72
+      75
     ],
     [
       "n$",
@@ -123140,7 +127533,7 @@
     ],
     [
       "name",
-      40
+      43
     ],
     [
       "named",
@@ -123204,7 +127597,7 @@
     ],
     [
       "negative",
-      14
+      16
     ],
     [
       "nest",
@@ -123316,7 +127709,7 @@
     ],
     [
       "not",
-      46
+      49
     ],
     [
       "notate",
@@ -123328,15 +127721,15 @@
     ],
     [
       "notation",
-      47
+      49
     ],
     [
       "note",
-      172
+      176
     ],
     [
       "notes",
-      40
+      42
     ],
     [
       "nothing",
@@ -123388,7 +127781,7 @@
     ],
     [
       "number",
-      192
+      198
     ],
     [
       "numbered",
@@ -123424,7 +127817,7 @@
     ],
     [
       "object",
-      1
+      7
     ],
     [
       "objects",
@@ -123460,7 +127853,7 @@
     ],
     [
       "occur",
-      2
+      3
     ],
     [
       "occurrences",
@@ -123480,7 +127873,7 @@
     ],
     [
       "octave",
-      12
+      14
     ],
     [
       "octaved",
@@ -123496,11 +127889,11 @@
     ],
     [
       "of",
-      452
+      461
     ],
     [
       "off",
-      17
+      18
     ],
     [
       "offer",
@@ -123556,7 +127949,7 @@
     ],
     [
       "on",
-      69
+      71
     ],
     [
       "once",
@@ -123564,7 +127957,7 @@
     ],
     [
       "one",
-      59
+      61
     ],
     [
       "onecycle",
@@ -123584,7 +127977,7 @@
     ],
     [
       "only",
-      44
+      46
     ],
     [
       "onset",
@@ -123648,7 +128041,7 @@
     ],
     [
       "optional",
-      12
+      20
     ],
     [
       "optionally",
@@ -123656,11 +128049,11 @@
     ],
     [
       "options",
-      1
+      10
     ],
     [
       "or",
-      97
+      105
     ],
     [
       "or7",
@@ -123751,6 +128144,10 @@
       3
     ],
     [
+      "oscilloscope",
+      3
+    ],
+    [
       "oscport",
       1
     ],
@@ -123768,11 +128165,11 @@
     ],
     [
       "others",
-      1
+      2
     ],
     [
       "otherwise",
-      4
+      6
     ],
     [
       "ou",
@@ -123784,7 +128181,7 @@
     ],
     [
       "out",
-      26
+      28
     ],
     [
       "outcome",
@@ -123812,7 +128209,7 @@
     ],
     [
       "outside",
-      5
+      7
     ],
     [
       "over",
@@ -123840,6 +128237,10 @@
     ],
     [
       "override",
+      2
+    ],
+    [
+      "overscan",
       2
     ],
     [
@@ -123919,8 +128320,12 @@
       3
     ],
     [
+      "padding",
+      2
+    ],
+    [
       "page",
-      13
+      14
     ],
     [
       "pages",
@@ -123936,7 +128341,7 @@
     ],
     [
       "pairs",
-      2
+      6
     ],
     [
       "palindrome",
@@ -123976,7 +128381,7 @@
     ],
     [
       "parameters",
-      103
+      110
     ],
     [
       "params",
@@ -124028,15 +128433,19 @@
     ],
     [
       "parts",
-      13
+      14
     ],
     [
       "pass",
-      20
+      21
     ],
     [
       "passing",
-      3
+      4
+    ],
+    [
+      "past",
+      2
     ],
     [
       "paste",
@@ -124060,7 +128469,7 @@
     ],
     [
       "pattern",
-      241
+      244
     ],
     [
       "pattern_structure",
@@ -124088,7 +128497,7 @@
     ],
     [
       "patterns",
-      69
+      72
     ],
     [
       "pause",
@@ -124120,7 +128529,7 @@
     ],
     [
       "pentatonic",
-      8
+      10
     ],
     [
       "penv",
@@ -124132,7 +128541,7 @@
     ],
     [
       "per",
-      38
+      40
     ],
     [
       "perc",
@@ -124264,7 +128673,7 @@
     ],
     [
       "pianoroll",
-      4
+      7
     ],
     [
       "pianos",
@@ -124344,7 +128753,7 @@
     ],
     [
       "pitch",
-      35
+      37
     ],
     [
       "pitch_",
@@ -124375,6 +128784,10 @@
       1
     ],
     [
+      "pitchwheel",
+      2
+    ],
+    [
       "place",
       8
     ],
@@ -124388,7 +128801,7 @@
     ],
     [
       "play",
-      44
+      46
     ],
     [
       "playback",
@@ -124403,8 +128816,28 @@
       2
     ],
     [
+      "playhead",
+      4
+    ],
+    [
+      "playheadcolor",
+      4
+    ],
+    [
+      "playheadlength",
+      2
+    ],
+    [
+      "playheadrotations",
+      2
+    ],
+    [
+      "playheadthickness",
+      2
+    ],
+    [
       "playing",
-      15
+      17
     ],
     [
       "plays",
@@ -124523,8 +128956,12 @@
       2
     ],
     [
+      "pos",
+      3
+    ],
+    [
       "position",
-      24
+      27
     ],
     [
       "positive",
@@ -124596,7 +129033,7 @@
     ],
     [
       "prefix",
-      1
+      4
     ],
     [
       "prefixed",
@@ -124856,7 +129293,7 @@
     ],
     [
       "punchcard",
-      1
+      4
     ],
     [
       "pure",
@@ -124897,6 +129334,10 @@
     [
       "pwsweep",
       1
+    ],
+    [
+      "px",
+      2
     ],
     [
       "pxadsr",
@@ -124964,7 +129405,7 @@
     ],
     [
       "quotes",
-      4
+      5
     ],
     [
       "qvalue",
@@ -124973,6 +129414,10 @@
     [
       "r",
       3
+    ],
+    [
+      "radius",
+      2
     ],
     [
       "raising",
@@ -125060,7 +129505,7 @@
     ],
     [
       "ratio",
-      6
+      8
     ],
     [
       "ratios",
@@ -125105,6 +129550,10 @@
     [
       "read",
       7
+    ],
+    [
+      "readability",
+      1
     ],
     [
       "readable",
@@ -125216,7 +129665,7 @@
     ],
     [
       "reference",
-      11
+      12
     ],
     [
       "referred",
@@ -125284,7 +129733,7 @@
     ],
     [
       "relative",
-      13
+      18
     ],
     [
       "relaxed",
@@ -125352,11 +129801,11 @@
     ],
     [
       "render",
-      1
+      2
     ],
     [
       "renders",
-      1
+      9
     ],
     [
       "reordering",
@@ -125451,6 +129900,10 @@
       1
     ],
     [
+      "representing",
+      2
+    ],
+    [
       "represents",
       5
     ],
@@ -125493,6 +129946,10 @@
     [
       "resonance",
       7
+    ],
+    [
+      "resource",
+      1
     ],
     [
       "resources",
@@ -125584,7 +130041,7 @@
     ],
     [
       "reverse",
-      11
+      13
     ],
     [
       "reversed",
@@ -125764,7 +130221,7 @@
     ],
     [
       "roll",
-      1
+      3
     ],
     [
       "rolls",
@@ -125772,7 +130229,7 @@
     ],
     [
       "room",
-      32
+      33
     ],
     [
       "roomdim",
@@ -125796,7 +130253,7 @@
     ],
     [
       "root",
-      10
+      12
     ],
     [
       "rootnotes",
@@ -125823,8 +130280,12 @@
       5
     ],
     [
+      "rotations",
+      2
+    ],
+    [
       "round",
-      6
+      8
     ],
     [
       "rounded",
@@ -125856,7 +130317,7 @@
     ],
     [
       "running",
-      6
+      8
     ],
     [
       "runs",
@@ -125876,7 +130337,7 @@
     ],
     [
       "s",
-      226
+      232
     ],
     [
       "s_",
@@ -125900,7 +130361,7 @@
     ],
     [
       "same",
-      66
+      70
     ],
     [
       "sample",
@@ -125948,7 +130409,7 @@
     ],
     [
       "sawtooth",
-      37
+      41
     ],
     [
       "sax",
@@ -125976,7 +130437,7 @@
     ],
     [
       "scale",
-      41
+      47
     ],
     [
       "scaled",
@@ -125984,7 +130445,7 @@
     ],
     [
       "scales",
-      3
+      6
     ],
     [
       "scaletrans",
@@ -126032,7 +130493,7 @@
     ],
     [
       "scope",
-      4
+      6
     ],
     [
       "score",
@@ -126041,6 +130502,10 @@
     [
       "scramble",
       1
+    ],
+    [
+      "screen",
+      3
     ],
     [
       "screens",
@@ -126055,12 +130520,20 @@
       1
     ],
     [
+      "scroll",
+      2
+    ],
+    [
+      "scrolling",
+      2
+    ],
+    [
       "scrub",
       2
     ],
     [
       "sd",
-      57
+      59
     ],
     [
       "sd2",
@@ -126096,7 +130569,7 @@
     ],
     [
       "see",
-      56
+      60
     ],
     [
       "seed",
@@ -126120,11 +130593,11 @@
     ],
     [
       "segment",
-      13
+      15
     ],
     [
       "segments",
-      3
+      5
     ],
     [
       "select",
@@ -126272,7 +130745,7 @@
     ],
     [
       "several",
-      4
+      5
     ],
     [
       "sfreq",
@@ -126400,11 +130873,11 @@
     ],
     [
       "should",
-      11
+      13
     ],
     [
       "show",
-      2
+      4
     ],
     [
       "showcase",
@@ -126412,7 +130885,7 @@
     ],
     [
       "shown",
-      1
+      3
     ],
     [
       "shows",
@@ -126452,7 +130925,7 @@
     ],
     [
       "signal",
-      28
+      33
     ],
     [
       "signals",
@@ -126524,7 +130997,7 @@
     ],
     [
       "sine",
-      23
+      24
     ],
     [
       "sine2",
@@ -126552,7 +131025,7 @@
     ],
     [
       "size",
-      24
+      26
     ],
     [
       "sk",
@@ -126663,6 +131136,10 @@
       1
     ],
     [
+      "smear",
+      2
+    ],
+    [
       "smooth",
       1
     ],
@@ -126728,7 +131205,7 @@
     ],
     [
       "solid",
-      1
+      3
     ],
     [
       "solution",
@@ -126792,7 +131269,7 @@
     ],
     [
       "sound",
-      82
+      84
     ],
     [
       "soundalias",
@@ -126832,7 +131309,7 @@
     ],
     [
       "space",
-      10
+      12
     ],
     [
       "spaces",
@@ -126908,7 +131385,7 @@
     ],
     [
       "spectrum",
-      1
+      3
     ],
     [
       "sped",
@@ -126920,7 +131397,7 @@
     ],
     [
       "speed",
-      46
+      48
     ],
     [
       "speeding",
@@ -126937,6 +131414,10 @@
     [
       "spin",
       1
+    ],
+    [
+      "spiral",
+      2
     ],
     [
       "splice",
@@ -126956,7 +131437,7 @@
     ],
     [
       "square",
-      12
+      14
     ],
     [
       "square2",
@@ -127044,11 +131525,11 @@
     ],
     [
       "starting",
-      17
+      19
     ],
     [
       "starts",
-      5
+      7
     ],
     [
       "state",
@@ -127073,6 +131554,14 @@
     [
       "stays",
       1
+    ],
+    [
+      "steady",
+      2
+    ],
+    [
+      "steadyness",
+      2
     ],
     [
       "steel",
@@ -127120,7 +131609,7 @@
     ],
     [
       "still",
-      9
+      10
     ],
     [
       "stop",
@@ -127160,7 +131649,7 @@
     ],
     [
       "stretch",
-      2
+      4
     ],
     [
       "stretched",
@@ -127172,7 +131661,7 @@
     ],
     [
       "string",
-      10
+      14
     ],
     [
       "string_",
@@ -127181,6 +131670,14 @@
     [
       "strings",
       8
+    ],
+    [
+      "stroke",
+      2
+    ],
+    [
+      "strokeactive",
+      2
     ],
     [
       "struct",
@@ -127196,7 +131693,7 @@
     ],
     [
       "strudel",
-      85
+      86
     ],
     [
       "strudel_icon",
@@ -127228,7 +131725,7 @@
     ],
     [
       "style",
-      6
+      9
     ],
     [
       "sub",
@@ -127368,7 +131865,7 @@
     ],
     [
       "supersaw",
-      2
+      3
     ],
     [
       "supply",
@@ -127384,7 +131881,7 @@
     ],
     [
       "supports",
-      3
+      4
     ],
     [
       "sure",
@@ -127504,7 +132001,7 @@
     ],
     [
       "synonyms",
-      56
+      58
     ],
     [
       "syntactically",
@@ -127568,7 +132065,7 @@
     ],
     [
       "t",
-      39
+      41
     ],
     [
       "tab",
@@ -127596,11 +132093,11 @@
     ],
     [
       "take",
-      12
+      13
     ],
     [
       "takes",
-      20
+      22
     ],
     [
       "taking",
@@ -127756,7 +132253,7 @@
     ],
     [
       "that",
-      127
+      131
     ],
     [
       "thats",
@@ -127764,7 +132261,7 @@
     ],
     [
       "the",
-      569
+      582
     ],
     [
       "the_drum",
@@ -127784,7 +132281,7 @@
     ],
     [
       "theme",
-      1
+      3
     ],
     [
       "themselves",
@@ -127804,7 +132301,7 @@
     ],
     [
       "there",
-      45
+      46
     ],
     [
       "therefore",
@@ -127812,11 +132309,15 @@
     ],
     [
       "these",
-      37
+      38
     ],
     [
       "they",
       34
+    ],
+    [
+      "thickness",
+      8
     ],
     [
       "thing",
@@ -127848,7 +132349,7 @@
     ],
     [
       "those",
-      21
+      22
     ],
     [
       "though",
@@ -127920,7 +132421,7 @@
     ],
     [
       "time",
-      130
+      134
     ],
     [
       "timecat",
@@ -127972,7 +132473,7 @@
     ],
     [
       "to",
-      381
+      392
     ],
     [
       "todo",
@@ -128024,7 +132525,7 @@
     ],
     [
       "top",
-      14
+      17
     ],
     [
       "topic",
@@ -128073,6 +132574,10 @@
     [
       "tr909",
       13
+    ],
+    [
+      "trace",
+      2
     ],
     [
       "track",
@@ -128124,7 +132629,7 @@
     ],
     [
       "transformations",
-      2
+      3
     ],
     [
       "transforming",
@@ -128157,6 +132662,10 @@
     [
       "transparency",
       1
+    ],
+    [
+      "transparent",
+      2
     ],
     [
       "transpose",
@@ -128260,7 +132769,7 @@
     ],
     [
       "trigger",
-      3
+      5
     ],
     [
       "triggered",
@@ -128300,6 +132809,10 @@
     ],
     [
       "ts",
+      2
+    ],
+    [
+      "tscope",
       2
     ],
     [
@@ -128552,11 +133065,11 @@
     ],
     [
       "use",
-      90
+      93
     ],
     [
       "used",
-      50
+      54
     ],
     [
       "useful",
@@ -128576,11 +133089,11 @@
     ],
     [
       "uses",
-      11
+      12
     ],
     [
       "using",
-      82
+      83
     ],
     [
       "usingstrudeloffline",
@@ -128608,7 +133121,7 @@
     ],
     [
       "value",
-      60
+      67
     ],
     [
       "valuemodifiers",
@@ -128616,7 +133129,7 @@
     ],
     [
       "values",
-      53
+      55
     ],
     [
       "variable",
@@ -128624,7 +133137,11 @@
     ],
     [
       "variant",
-      2
+      3
+    ],
+    [
+      "variants",
+      1
     ],
     [
       "variation",
@@ -128677,6 +133194,14 @@
     [
       "versus",
       1
+    ],
+    [
+      "vertical",
+      3
+    ],
+    [
+      "vertically",
+      2
     ],
     [
       "very",
@@ -128760,7 +133285,7 @@
     ],
     [
       "visible",
-      2
+      3
     ],
     [
       "visit",
@@ -128769,6 +133294,14 @@
     [
       "visiting",
       1
+    ],
+    [
+      "visual",
+      10
+    ],
+    [
+      "visualises",
+      2
     ],
     [
       "visualization",
@@ -128780,7 +133313,7 @@
     ],
     [
       "visualize",
-      1
+      3
     ],
     [
       "visualized",
@@ -128788,7 +133321,7 @@
     ],
     [
       "visuals",
-      1
+      2
     ],
     [
       "visualstudio",
@@ -128844,7 +133377,7 @@
     ],
     [
       "vs",
-      12
+      15
     ],
     [
       "vscode",
@@ -129036,7 +133569,7 @@
     ],
     [
       "we",
-      75
+      76
     ],
     [
       "weaving",
@@ -129076,7 +133609,7 @@
     ],
     [
       "well",
-      10
+      11
     ],
     [
       "were",
@@ -129091,12 +133624,16 @@
       3
     ],
     [
+      "wether",
+      2
+    ],
+    [
       "what",
-      35
+      36
     ],
     [
       "when",
-      51
+      53
     ],
     [
       "whenever",
@@ -129108,7 +133645,7 @@
     ],
     [
       "where",
-      25
+      28
     ],
     [
       "whereas",
@@ -129124,11 +133661,11 @@
     ],
     [
       "while",
-      20
+      21
     ],
     [
       "white",
-      5
+      13
     ],
     [
       "who",
@@ -129152,7 +133689,7 @@
     ],
     [
       "width",
-      2
+      4
     ],
     [
       "wiki",
@@ -129168,11 +133705,15 @@
     ],
     [
       "will",
-      102
+      107
     ],
     [
       "wind",
       4
+    ],
+    [
+      "window",
+      2
     ],
     [
       "wins",
@@ -129180,15 +133721,15 @@
     ],
     [
       "with",
-      172
+      181
     ],
     [
       "within",
-      7
+      9
     ],
     [
       "without",
-      16
+      17
     ],
     [
       "withseed",
@@ -129208,6 +133749,10 @@
     ],
     [
       "word",
+      1
+    ],
+    [
+      "wordfall",
       1
     ],
     [
@@ -129272,7 +133817,7 @@
     ],
     [
       "write",
-      20
+      21
     ],
     [
       "writes",
@@ -129380,7 +133925,7 @@
     ],
     [
       "x",
-      48
+      50
     ],
     [
       "x2",
@@ -129412,7 +133957,11 @@
     ],
     [
       "y",
-      9
+      12
+    ],
+    [
+      "yaxis",
+      3
     ],
     [
       "yaxu",
@@ -129436,14 +133985,18 @@
     ],
     [
       "you",
-      155
+      157
     ],
     [
       "your",
-      35
+      36
     ],
     [
       "youtube",
+      3
+    ],
+    [
+      "yposition",
       3
     ],
     [
@@ -129484,7 +134037,7 @@
     ],
     [
       "zero",
-      7
+      9
     ],
     [
       "zerobased",
@@ -129547,5 +134100,5 @@
       1
     ]
   ],
-  "averageLength": 68.87280108254397
+  "averageLength": 70.14682539682539
 }

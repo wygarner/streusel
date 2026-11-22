@@ -26,6 +26,13 @@ export interface ChatFixture extends FixtureBase {
   currentCode: string;
   /** Check 6: whether the reply must change the file (a <file> block) or only answer. */
   expectFile: boolean;
+  /**
+   * Checks 15–18 (v4 only, #68): `new` means the reply writes a new file that must follow the Streusel
+   * code standard; `edit` means it changes the user's file and must keep its style.
+   */
+  standard?: 'new' | 'edit';
+  /** Checks 17–18: the user asked for controls, so sliders are expected (new) or allowed (edit). */
+  controls?: boolean;
 }
 
 /** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */

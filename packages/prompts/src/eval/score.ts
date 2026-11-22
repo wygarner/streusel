@@ -19,6 +19,8 @@ export interface Score {
 }
 
 export interface ScoreContext {
+  /** The prompt version scored. Checks 15–18 (the code standard, #68) apply to v4 only. */
+  version?: string;
   /** The tools the turn called (live v3 runs). Omitted for the dry run and for v1/v2. */
   toolsCalled?: readonly AiToolName[];
   /** The fixture catalogue, for check 12 on agent fixtures. */
@@ -31,6 +33,21 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
     ...(f.expectCredit ? { credit: new RegExp(f.expectCredit) } : {}),
     forbid: (f.forbid ?? DEFAULT_FORBID).map((p) => new RegExp(p)),
     ...(ctx.catalog ? { catalog: ctx.catalog } : {}),
+  };
+}
+
+/** The prompt versions that are asked to follow the Streusel code standard (#68). */
+export const STANDARD_VERSIONS: readonly string[] = ['v4'];
+
+function standardOption(f: Fixture, ctx: ScoreContext): CheckOptions {
+  if (!isConversation(f) || !f.standard || !STANDARD_VERSIONS.includes(ctx.version ?? ''))
+    return {};
+  return {
+    standard: {
+      mode: f.standard,
+      ...(f.controls ? { controls: true } : {}),
+      original: f.currentCode,
+    },
   };
 }
 
@@ -55,7 +72,10 @@ export async function scoreOutput(
   const hasFile = reply.file?.complete === true;
   const file = hasFile === f.expectFile;
   if (!hasFile) return { check: null, file, tools, missingTools };
-  const check = await checkOutput(reply.file!.code, f.constraints, agentOptions(f, ctx));
+  const check = await checkOutput(reply.file!.code, f.constraints, {
+    ...agentOptions(f, ctx),
+    ...standardOption(f, ctx),
+  });
   return { check, file, tools, missingTools };
 }
 

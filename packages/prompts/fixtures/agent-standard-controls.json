@@ -1,0 +1,14 @@
+{
+  "id": "agent-standard-controls",
+  "mode": "agent",
+  "message": "Make a techno loop at 130 BPM with a kick, hats and an acid bassline, and give me controls for the filter and the bass volume.",
+  "currentCode": "",
+  "expectFile": true,
+  "standard": "new",
+  "controls": true,
+  "constraints": {
+    "bpm": 130,
+    "instruments": ["bd", "hh", "sawtooth"]
+  },
+  "reference": "A driving techno loop with a four-on-the-floor kick, offbeat hats and an acid line. The two sliders control the acid filter and the bass volume, so you can sweep them while it plays.\n<file>\n// @details Written with Streusel Create.\nsetcpm(130/4)\n\n// Drums\nconst drums = {\n  kick: s(\"bd*4\"),\n  hats: s(\"[~ hh]*4\"),\n}\n\n// Bass: an acid line\nconst bass = note(\"a1 a1 a2 a1 c2 a1 g1 a1\").s(\"sawtooth\").lpf(slider(900, 200, 4000)).resonance(15)\n\n// Mix: one line per instrument. Comment a line out to mute it.\nstack(\n  stack(...Object.values(drums)).color(\"orange\"),\n  bass.color(\"dodgerblue\").gain(slider(0.8, 0, 1)),\n).pianoroll()\n</file>"
+}

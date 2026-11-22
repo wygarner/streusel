@@ -2,7 +2,7 @@
 // brief A19), so a version's score is never mixed with another's. Printed to stdout and appended to
 // $GITHUB_STEP_SUMMARY by run.ts. Contains fixture ids, check results and safe notes only.
 import {
-  AGENT_PROMPT_VERSION,
+  AGENT_PROMPT_VERSIONS,
   CHAT_PROMPT_VERSION,
   EFFORT,
   MODEL,
@@ -29,14 +29,14 @@ export interface Row {
 const mark = (v: boolean | null) => (v === null ? '–' : v ? '✅' : '❌');
 
 /**
- * The prompt versions a fixture is scored against: v1 for new/edit; v2 and v3 for chat fixtures
- * (so v3 is compared with v2 on the same fixtures); v3 alone for agent fixtures.
+ * The prompt versions a fixture is scored against: v1 for new/edit; v2 and every agent version (v3,
+ * v4) for chat fixtures; the agent versions for agent fixtures, so v4 is compared with v3 (#68).
  */
 export const versionsOf = (f: Fixture): string[] =>
   isAgent(f)
-    ? [AGENT_PROMPT_VERSION]
+    ? [...AGENT_PROMPT_VERSIONS]
     : isChat(f)
-      ? [CHAT_PROMPT_VERSION, AGENT_PROMPT_VERSION]
+      ? [CHAT_PROMPT_VERSION, ...AGENT_PROMPT_VERSIONS]
       : [PROMPT_VERSION];
 
 /**
@@ -76,6 +76,10 @@ function versionTable(version: string, rows: Row[]): string[] {
   }
   const head = ['Fixture', 'File', 'Parses', 'Evaluates', 'Events', 'Tempo', 'Instruments', 'Kept'];
   if (agentCols) head.push('Tools', 'Credit', 'Clean', 'Catalogue', 'Key', 'Groove');
+  const standardCols = rows.some(
+    (r) => r.score?.check && (r.score.check.standard !== null || r.score.check.keptStyle !== null),
+  );
+  if (standardCols) head.push('Standard', 'Colours', 'Sliders', 'Style kept');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -97,6 +101,8 @@ function versionTable(version: string, rows: Row[]): string[] {
         ? `${Math.round(c.outOfKey * 100)}% out of key, ${c.pitches} pitches`
         : '',
       c?.missingHits.length ? `missing hits ${c.missingHits.join(', ')}` : '',
+      c?.standardFailures.length ? `standard: ${c.standardFailures.join(', ')}` : '',
+      c?.sliderCount ? `${c.sliderCount} sliders` : '',
       r.score?.file === false
         ? isConversation(r.fixture) && r.fixture.expectFile
           ? 'no file block'
@@ -129,6 +135,8 @@ function versionTable(version: string, rows: Row[]): string[] {
         opt(c?.inKey),
         opt(c?.groove),
       );
+    if (standardCols)
+      cells.push(opt(c?.standard), opt(c?.colors), opt(c?.sliders), opt(c?.keptStyle));
     cells.push(notes);
     lines.push(`| ${cells.join(' | ')} |`);
   }

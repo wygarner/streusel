@@ -1,7 +1,7 @@
 # Streusel code standard
 
 **Issue:** [#68](https://github.com/wygarner/streusel/issues/68)  
-**Status:** Ready for engineering planning  
+**Status:** Implemented for imports, Create's visuals and sliders, and the Create agent's prompt v4 (#68 PRs 1–4). The Create chat in the web app adopts v4 when #54's web agent lands.  
 **Applies to:** [Structured imports](../structured-imports/README.md) (#66), [Pattern generation](../pattern-gen/README.md) (#6), [Create agent](../create-agent/README.md) (#54), [Create workspace](../create-workspace/README.md) panel inserts (#46)
 
 ## User problem and outcome

@@ -7,7 +7,9 @@
   },
   "packages": [
     "@strudel/core",
-    "@strudel/tonal"
+    "@strudel/tonal",
+    "@strudel/draw",
+    "@strudel/webaudio"
   ],
   "functions": [
     {
@@ -2557,6 +2559,48 @@
       "file": "packages/core/controls.mjs"
     },
     {
+      "name": "fscope",
+      "synonyms": [],
+      "description": "Renders an oscilloscope for the frequency domain of the audio signal.",
+      "params": [
+        {
+          "name": "color",
+          "type": "string",
+          "description": "line color as hex or color name. defaults to white."
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "description": "scales the y-axis. Defaults to 0.25"
+        },
+        {
+          "name": "pos",
+          "type": "number",
+          "description": "y-position relative to screen height. 0 = top, 1 = bottom of screen"
+        },
+        {
+          "name": "lean",
+          "type": "number",
+          "description": "y-axis alignment where 0 = top and 1 = bottom"
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "description": "min value"
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "description": "max value"
+        }
+      ],
+      "examples": [
+        "s(\"sawtooth\").fscope()"
+      ],
+      "package": "@strudel/webaudio",
+      "file": "packages/webaudio/scope.mjs"
+    },
+    {
       "name": "ftype",
       "synonyms": [],
       "description": "Sets the filter type. The ladder filter is more aggressive. More types might be added in the future.",
@@ -4482,6 +4526,146 @@
       "file": "packages/core/pattern.mjs"
     },
     {
+      "name": "pianoroll",
+      "synonyms": [
+        "punchcard"
+      ],
+      "description": "Visualises a pattern as a scrolling 'pianoroll', displayed in the background of the editor. To show a pianoroll for all running patterns, use `all(pianoroll)`. To have a pianoroll appear below\na pattern instead, prefix with `_`, e.g.: `sound(\"bd sd\")._pianoroll()`.",
+      "params": [
+        {
+          "name": "options",
+          "type": "Object",
+          "description": "Object containing all the optional following parameters as key value pairs:"
+        },
+        {
+          "name": "cycles",
+          "type": "integer",
+          "description": "number of cycles to be displayed at the same time - defaults to 4"
+        },
+        {
+          "name": "playhead",
+          "type": "number",
+          "description": "location of the active notes on the time axis - 0 to 1, defaults to 0.5"
+        },
+        {
+          "name": "vertical",
+          "type": "boolean",
+          "description": "displays the roll vertically - 0 by default"
+        },
+        {
+          "name": "labels",
+          "type": "boolean",
+          "description": "displays labels on individual notes (see the label function) - 0 by default"
+        },
+        {
+          "name": "flipTime",
+          "type": "boolean",
+          "description": "reverse the direction of the roll - 0 by default"
+        },
+        {
+          "name": "flipValues",
+          "type": "boolean",
+          "description": "reverse the relative location of notes on the value axis - 0 by default"
+        },
+        {
+          "name": "overscan",
+          "type": "number",
+          "description": "lookup X cycles outside of the cycles window to display notes in advance - 1 by default"
+        },
+        {
+          "name": "hideNegative",
+          "type": "boolean",
+          "description": "hide notes with negative time (before starting playing the pattern) - 0 by default"
+        },
+        {
+          "name": "smear",
+          "type": "boolean",
+          "description": "notes leave a solid trace - 0 by default"
+        },
+        {
+          "name": "fold",
+          "type": "boolean",
+          "description": "notes takes the full value axis width - 0 by default"
+        },
+        {
+          "name": "active",
+          "type": "string",
+          "description": "hexadecimal or CSS color of the active notes - defaults to #FFCA28"
+        },
+        {
+          "name": "inactive",
+          "type": "string",
+          "description": "hexadecimal or CSS color of the inactive notes - defaults to #7491D2"
+        },
+        {
+          "name": "background",
+          "type": "string",
+          "description": "hexadecimal or CSS color of the background - defaults to transparent"
+        },
+        {
+          "name": "playheadColor",
+          "type": "string",
+          "description": "hexadecimal or CSS color of the line representing the play head - defaults to white"
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "description": "notes are filled with color (otherwise only the label is displayed) - 0 by default"
+        },
+        {
+          "name": "fillActive",
+          "type": "boolean",
+          "description": "active notes are filled with color - 0 by default"
+        },
+        {
+          "name": "stroke",
+          "type": "boolean",
+          "description": "notes are shown with colored borders - 0 by default"
+        },
+        {
+          "name": "strokeActive",
+          "type": "boolean",
+          "description": "active notes are shown with colored borders - 0 by default"
+        },
+        {
+          "name": "hideInactive",
+          "type": "boolean",
+          "description": "only active notes are shown - 0 by default"
+        },
+        {
+          "name": "colorizeInactive",
+          "type": "boolean",
+          "description": "use note color for inactive notes - 1 by default"
+        },
+        {
+          "name": "fontFamily",
+          "type": "string",
+          "description": "define the font used by notes labels - defaults to 'monospace'"
+        },
+        {
+          "name": "minMidi",
+          "type": "integer",
+          "description": "minimum note value to display on the value axis - defaults to 10"
+        },
+        {
+          "name": "maxMidi",
+          "type": "integer",
+          "description": "maximum note value to display on the value axis - defaults to 90"
+        },
+        {
+          "name": "autorange",
+          "type": "boolean",
+          "description": "automatically calculate the minMidi and maxMidi parameters - 0 by default"
+        }
+      ],
+      "examples": [
+        "note(\"c2 a2 eb2\")\n.euclid(5,8)\n.s('sawtooth')\n.lpenv(4).lpf(300)\n.pianoroll({ labels: 1 })"
+      ],
+      "package": "@strudel/draw",
+      "file": "packages/draw/pianoroll.mjs",
+      "page": "learn/visual-feedback"
+    },
+    {
       "name": "pick",
       "synonyms": [],
       "description": "Picks patterns (or plain values) either from a list (by index) or a lookup table (by name).\nSimilar to `inhabit`, but maintains the structure of the original patterns.",
@@ -4708,6 +4892,59 @@
       "package": "@strudel/core",
       "file": "packages/core/pick.mjs",
       "page": "learn/conditional-modifiers"
+    },
+    {
+      "name": "pitchwheel",
+      "synonyms": [],
+      "description": "Renders a pitch circle to visualize frequencies within one octave",
+      "params": [
+        {
+          "name": "hapcircles",
+          "type": "number",
+          "description": ""
+        },
+        {
+          "name": "circle",
+          "type": "number",
+          "description": ""
+        },
+        {
+          "name": "edo",
+          "type": "number",
+          "description": ""
+        },
+        {
+          "name": "root",
+          "type": "string",
+          "description": ""
+        },
+        {
+          "name": "thickness",
+          "type": "number",
+          "description": ""
+        },
+        {
+          "name": "hapRadius",
+          "type": "number",
+          "description": ""
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "description": ""
+        },
+        {
+          "name": "margin",
+          "type": "number",
+          "description": ""
+        }
+      ],
+      "examples": [
+        "n(\"0 .. 12\").scale(\"C:chromatic\")\n.s(\"sawtooth\")\n.lpf(500)\n._pitchwheel()"
+      ],
+      "package": "@strudel/draw",
+      "file": "packages/draw/pitchwheel.mjs",
+      "page": "learn/visual-feedback"
     },
     {
       "name": "ply",
@@ -5372,6 +5609,56 @@
       "file": "packages/tonal/tonal.mjs"
     },
     {
+      "name": "scope",
+      "synonyms": [
+        "tscope"
+      ],
+      "description": "Renders an oscilloscope for the time domain of the audio signal.",
+      "params": [
+        {
+          "name": "config",
+          "type": "object",
+          "description": "optional config with options:"
+        },
+        {
+          "name": "align",
+          "type": "boolean",
+          "description": "if 1, the scope will be aligned to the first zero crossing. defaults to 1"
+        },
+        {
+          "name": "color",
+          "type": "string",
+          "description": "line color as hex or color name. defaults to white."
+        },
+        {
+          "name": "thickness",
+          "type": "number",
+          "description": "line thickness. defaults to 3"
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "description": "scales the y-axis. Defaults to 0.25"
+        },
+        {
+          "name": "pos",
+          "type": "number",
+          "description": "y-position relative to screen height. 0 = top, 1 = bottom of screen"
+        },
+        {
+          "name": "trigger",
+          "type": "number",
+          "description": "amplitude value that is used to align the scope. defaults to 0."
+        }
+      ],
+      "examples": [
+        "s(\"sawtooth\")._scope()"
+      ],
+      "package": "@strudel/webaudio",
+      "file": "packages/webaudio/scope.mjs",
+      "page": "learn/visual-feedback"
+    },
+    {
       "name": "scramble",
       "synonyms": [],
       "description": "Slices a pattern into the given number of parts, then plays those parts at random. Similar to `shuffle`,\nbut parts might be played more than once, or not at all, per cycle.",
@@ -5740,6 +6027,44 @@
       "file": "packages/core/controls.mjs"
     },
     {
+      "name": "spectrum",
+      "synonyms": [],
+      "description": "Renders a spectrum analyzer for the incoming audio signal.",
+      "params": [
+        {
+          "name": "config",
+          "type": "object",
+          "description": "optional config with options:"
+        },
+        {
+          "name": "thickness",
+          "type": "integer",
+          "description": "line thickness in px (default 3)"
+        },
+        {
+          "name": "speed",
+          "type": "integer",
+          "description": "scroll speed (default 1)"
+        },
+        {
+          "name": "min",
+          "type": "integer",
+          "description": "min db (default -80)"
+        },
+        {
+          "name": "max",
+          "type": "integer",
+          "description": "max db (default 0)"
+        }
+      ],
+      "examples": [
+        "n(\"<0 4 <2 3> 1>*3\")\n.off(1/8, add(n(5)))\n.off(1/5, add(n(7)))\n.scale(\"d3:minor:pentatonic\")\n.s('sine')\n.dec(.3).room(.5)\n._spectrum()"
+      ],
+      "package": "@strudel/webaudio",
+      "file": "packages/webaudio/spectrum.mjs",
+      "page": "learn/visual-feedback"
+    },
+    {
       "name": "speed",
       "synonyms": [],
       "description": "Changes the speed of sample playback, i.e. a cheap way of changing pitch.",
@@ -5757,6 +6082,99 @@
       "package": "@strudel/core",
       "file": "packages/core/controls.mjs",
       "page": "learn/samples"
+    },
+    {
+      "name": "spiral",
+      "synonyms": [],
+      "description": "Displays a spiral visual.",
+      "params": [
+        {
+          "name": "options",
+          "type": "Object",
+          "description": "Object containing all the optional following parameters as key value pairs:"
+        },
+        {
+          "name": "stretch",
+          "type": "number",
+          "description": "controls the rotations per cycle ratio, where 1 = 1 cycle / 360 degrees"
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "description": "the diameter of the spiral"
+        },
+        {
+          "name": "thickness",
+          "type": "number",
+          "description": "line thickness"
+        },
+        {
+          "name": "cap",
+          "type": "string",
+          "description": "style of line ends: butt (default), round, square"
+        },
+        {
+          "name": "inset",
+          "type": "string",
+          "description": "number of rotations before spiral starts (default 3)"
+        },
+        {
+          "name": "playheadColor",
+          "type": "string",
+          "description": "color of playhead, defaults to white"
+        },
+        {
+          "name": "playheadLength",
+          "type": "number",
+          "description": "length of playhead in rotations, defaults to 0.02"
+        },
+        {
+          "name": "playheadThickness",
+          "type": "number",
+          "description": "thickness of playheadrotations, defaults to thickness"
+        },
+        {
+          "name": "padding",
+          "type": "number",
+          "description": "space around spiral"
+        },
+        {
+          "name": "steady",
+          "type": "number",
+          "description": "steadyness of spiral vs playhead. 1 = spiral doesn't move, playhead does."
+        },
+        {
+          "name": "activeColor",
+          "type": "number",
+          "description": "color of active segment. defaults to foreground of theme"
+        },
+        {
+          "name": "inactiveColor",
+          "type": "number",
+          "description": "color of inactive segments. defaults to gutterForeground of theme"
+        },
+        {
+          "name": "colorizeInactive",
+          "type": "boolean",
+          "description": "wether or not to colorize inactive segments, defaults to 0"
+        },
+        {
+          "name": "fade",
+          "type": "boolean",
+          "description": "wether or not past and future should fade out. defaults to 1"
+        },
+        {
+          "name": "logSpiral",
+          "type": "boolean",
+          "description": "wether or not the spiral should be logarithmic. defaults to 0"
+        }
+      ],
+      "examples": [
+        "note(\"c2 a2 eb2\")\n.euclid(5,8)\n.s('sawtooth')\n.lpenv(4).lpf(300)\n._spiral({ steady: .96 })"
+      ],
+      "package": "@strudel/draw",
+      "file": "packages/draw/spiral.mjs",
+      "page": "learn/visual-feedback"
     },
     {
       "name": "splice",
@@ -6838,6 +7256,15 @@
       "examples": [],
       "package": "@strudel/core",
       "file": "packages/core/signal.mjs"
+    },
+    {
+      "name": "wordfall",
+      "synonyms": [],
+      "description": "Displays a vertical pianoroll with event labels.\nSupports all the same options as pianoroll.",
+      "params": [],
+      "examples": [],
+      "package": "@strudel/draw",
+      "file": "packages/draw/pianoroll.mjs"
     },
     {
       "name": "worklet",

@@ -7,10 +7,6 @@
   },
   "excluded": [
     {
-      "id": "learn/colors",
-      "reason": "colours for visual feedback: the player has no visual output"
-    },
-    {
       "id": "learn/csound",
       "reason": "Csound: not loaded by the player"
     },
@@ -39,20 +35,18 @@
       "reason": "installing strudel.cc offline: about strudel.cc, not Streusel"
     },
     {
-      "id": "learn/visual-feedback",
-      "reason": "pianoroll and other visuals: the player has no visual output"
-    },
-    {
       "id": "learn/xen",
       "reason": "@strudel/xen: not loaded by the player"
     }
   ],
   "skippedComponents": {
     "MiniRepl": 1,
+    "Colors": 1,
     "JsDoc:am": 1,
     "JsDoc:delaytime": 1,
     "JsDoc:polymeterSteps": 1,
     "JsDoc:cpm": 1,
+    "JsDoc:markcss": 1,
     "PitchSlider": 6
   },
   "pages": [
@@ -312,6 +306,19 @@
           "heading": "Strings",
           "anchor": "strings",
           "text": "Ok, so what about the content inside the quotes (e.g. `\"c a f e\"`)?\nIn JavaScript, as in most programming languages, this content is referred to as being a [_string_](<https://en.wikipedia.org/wiki/String_(computer_science)>).\nA string is simply a sequence of individual characters.\nIn TidalCycles, double quoted strings are used to write _patterns_ using the mini-notation, and you may hear the phrase _pattern string_ from time to time.\nIf you want to create a regular string and not a pattern, you can use single quotes, e.g. `'C minor'` will not be parsed as Mini Notation.\n\nThe good news is, that this covers most of the JavaScript syntax needed for Strudel!"
+        }
+      ]
+    },
+    {
+      "id": "learn/colors",
+      "title": "Colors",
+      "kind": "guide",
+      "url": "https://strudel.cc/learn/colors/",
+      "sections": [
+        {
+          "heading": "Colors",
+          "anchor": "colors",
+          "text": ""
         }
       ]
     },
@@ -1643,6 +1650,59 @@
           "heading": "Tonal Functions",
           "anchor": "tonal-functions",
           "text": "These functions use [tonaljs](https://github.com/tonaljs/tonal) to provide helpers for musical operations.\n\n### voicing()\n\n#### voicing\n\n`voicing()`\n\nTurns chord symbols into voicings. You can use the following control params:\n\n- `chord`: Note, followed by chord symbol, e.g. C Am G7 Bb^7\n- `dict`: voicing dictionary to use, falls back to default dictionary\n- `anchor`: the note that is used to align the chord\n- `mode`: how the voicing is aligned to the anchor\n  - `below`: top note <= anchor\n  - `duck`: top note <= anchor, anchor excluded\n  - `above`: bottom note >= anchor\n- `offset`: whole number that shifts the voicing up or down to the next voicing\n- `n`: if set, the voicing is played like a scale. Overshooting numbers will be octaved\n\nAll of the above controls are optional, except `chord`.\nIf you pass a pattern of strings to voicing, they will be interpreted as chords.\n\n```js\nn(\"0 1 2 3\").chord(\"<C Am F G>\").voicing()\n```\n\nHere's an example of how you can play chords and a bassline:\n\n```js\nchord(\"<C^7 A7b13 Dm7 G7>*2\")\n  .dict('ireal').layer(\n  x=>x.struct(\"[~ x]*2\").voicing()\n  ,\n  x=>n(\"0*4\").set(x).mode(\"root:g2\").voicing()\n  .s('sawtooth').cutoff(\"800:4:2\")\n)\n```\n\n### scale(name)\n\n#### scale\n\n`scale(scale)`\n\nTurns numbers into notes in the scale (zero indexed) or quantizes notes to a scale.\n\nWhen describing notes via numbers, note that negative numbers can be used to wrap backwards\nin the scale as well as sharps or flats to produce notes outside of the scale.\n\nAlso sets scale for other scale operations, like {@link Pattern#scaleTranspose}.\n\nA scale consists of a root note (e.g. `c4`, `c`, `f#`, `bb4`) followed by semicolon (':') and then a [scale type](https://github.com/tonaljs/tonal/blob/main/packages/scale-type/data.ts).\n\nThe scale name must be written without spaces (because it would be interpreted as a multi-step pattern otherwise).\nIf your scale name includes spaces, replace them with colons.\n\nThe root note defaults to octave 3, if no octave number is given.\n\nParameters:\n- `scale` (string): Name of scale\n\n```js\nn(\"0 2 4 6 4 2\").scale(\"C:major\")\n```\n\n```js\nn(\"[0,7] 4 [2,7] 4\")\n.scale(\"C:<major minor>/2\")\n.s(\"piano\")\n```\n\n```js\nn(rand.range(0,12).segment(8))\n.scale(\"C:ritusen\")\n.s(\"piano\")\n```\n\n```js\nn(\"<[0,7b] [-4# -4] [-2,7##] 4 [0,7] [-4# -4b] [-2,7###] 4b>*4\")\n.scale(\"C:<major minor>/2\")\n.s(\"piano\")\n```\n\n```js\nnote(\"C1*16\").transpose(irand(36)).scale('Cb2 major').scaleTranspose(3)\n```\n\n```js\nn(\"[0 0] [1 2] [3 4] [5 6]\").scale(\"C:major:blues\")\n```\n\n### transpose(semitones)\n\nTransposes all notes to the given number of semitones:\n\n```js\n\"[c2 c3]*4\".transpose(\"<0 -2 5 3>\").note()\n```\n\nThis method gets really exciting when we use it with a pattern as above.\n\nInstead of numbers, scientific interval notation can be used as well:\n\n```js\n\"[c2 c3]*4\".transpose(\"<1P -2M 4P 3m>\").note()\n```\n\n### scaleTranspose(steps)\n\nTransposes notes inside the scale by the number of steps:\n\n```js\n\"[-8 [2,4,6]]*2\"\n.scale('C4 bebop major')\n.scaleTranspose(\"<0 -1 -2 -3 -4 -5 -6 -4>*2\")\n.note()\n```\n\n### rootNotes(octave = 2)\n\nTurns chord symbols into root notes of chords in given octave.\n\n```js\n\"<C^7 A7b13 Dm7 G7>*2\".rootNotes(3).note()\n```\n\nTogether with layer, struct and voicings, this can be used to create a basic backing track:\n\n```js\n\"<C^7 A7b13 Dm7 G7>*2\".layer(\n  x => x.voicings('lefthand').struct(\"[~ x]*2\").note(),\n  x => x.rootNotes(2).note().s('sawtooth').cutoff(800)\n)\n```"
+        }
+      ]
+    },
+    {
+      "id": "learn/visual-feedback",
+      "title": "Visual Feedback",
+      "kind": "guide",
+      "url": "https://strudel.cc/learn/visual-feedback/",
+      "sections": [
+        {
+          "heading": "Visual Feedback",
+          "anchor": "visual-feedback",
+          "text": "There are several function that add visual feedback to your patterns."
+        },
+        {
+          "heading": "Mini Notation Highlighting",
+          "anchor": "mini-notation-highlighting",
+          "text": "When you write mini notation with \"double quotes\" or \\`backticks\\`, the active parts of the mini notation will be highlighted:\n\n```js\nn(\"<0 2 1 3 2>*8\")\n.scale(\"<A1 D2>/4:minor:pentatonic\")\n.s(\"supersaw\").lpf(300).lpenv(\"<4 3 2>\\*4\")\n```\n\nYou can change the color as well, even pattern it:\n\n```js\nn(\"<0 2 1 3 2>*8\")\n.scale(\"<A1 D2>/4:minor:pentatonic\")\n.s(\"supersaw\").lpf(300).lpenv(\"<4 3 2>*4\")\n.color(\"cyan magenta\")\n```"
+        },
+        {
+          "heading": "Global vs Inline Visuals",
+          "anchor": "global-vs-inline-visuals",
+          "text": "The following functions all come with in 2 variants.\n\n**Without prefix**: renders the visual to the background of the page:\n\n```js\nnote(\"c a f e\").color(\"white\").punchcard()\n```\n\n**With `_` prefix**: renders the visual inside the code. Allows for multiple visuals\n\n```js\nnote(\"c a f e\").color(\"white\")._punchcard()\n```\n\nHere we see the 2 variants for `punchcard`. The same goes for all others below.\nTo improve readability the following demos will all use the inline variant."
+        },
+        {
+          "heading": "Punchcard / Pianoroll",
+          "anchor": "punchcard-pianoroll",
+          "text": "These 2 functions render a pianoroll style visual.\nThe only difference between the 2 is that `pianoroll` will render the pattern directly,\nwhile `punchcard` will also take the transformations into account that occur afterwards:\n\n```js\nnote(\"c a f e\").color(\"white\")\n._punchcard()\n.color(\"cyan\")\n```\n\nHere, the `color` is still visible in the visual, even if it is applied after `_punchcard`.\nOn the contrary, the color is not visible when using `_pianoroll`:\n\n```js\nnote(\"c a f e\").color(\"white\")\n._pianoroll()\n.color(\"cyan\")\n```\n\n`punchcard` is less resource intensive because it uses the same data as used for the mini notation highlighting.\n\nThe visual can be customized by passing options. Those options are the same for both functions.\n\nWhat follows is the API doc of all the options you can pass:\n\n#### pianoroll\n\n`pianoroll(options, cycles, playhead, vertical, labels, flipTime, flipValues, overscan, hideNegative, smear, fold, active, inactive, background, playheadColor, fill, fillActive, stroke, strokeActive, hideInactive, colorizeInactive, fontFamily, minMidi, maxMidi, autorange)`\nSynonyms: `punchcard`\n\nVisualises a pattern as a scrolling 'pianoroll', displayed in the background of the editor. To show a pianoroll for all running patterns, use `all(pianoroll)`. To have a pianoroll appear below\na pattern instead, prefix with `_`, e.g.: `sound(\"bd sd\")._pianoroll()`.\n\nParameters:\n- `options` (Object): Object containing all the optional following parameters as key value pairs:\n- `cycles` (integer): number of cycles to be displayed at the same time - defaults to 4\n- `playhead` (number): location of the active notes on the time axis - 0 to 1, defaults to 0.5\n- `vertical` (boolean): displays the roll vertically - 0 by default\n- `labels` (boolean): displays labels on individual notes (see the label function) - 0 by default\n- `flipTime` (boolean): reverse the direction of the roll - 0 by default\n- `flipValues` (boolean): reverse the relative location of notes on the value axis - 0 by default\n- `overscan` (number): lookup X cycles outside of the cycles window to display notes in advance - 1 by default\n- `hideNegative` (boolean): hide notes with negative time (before starting playing the pattern) - 0 by default\n- `smear` (boolean): notes leave a solid trace - 0 by default\n- `fold` (boolean): notes takes the full value axis width - 0 by default\n- `active` (string): hexadecimal or CSS color of the active notes - defaults to #FFCA28\n- `inactive` (string): hexadecimal or CSS color of the inactive notes - defaults to #7491D2\n- `background` (string): hexadecimal or CSS color of the background - defaults to transparent\n- `playheadColor` (string): hexadecimal or CSS color of the line representing the play head - defaults to white\n- `fill` (boolean): notes are filled with color (otherwise only the label is displayed) - 0 by default\n- `fillActive` (boolean): active notes are filled with color - 0 by default\n- `stroke` (boolean): notes are shown with colored borders - 0 by default\n- `strokeActive` (boolean): active notes are shown with colored borders - 0 by default\n- `hideInactive` (boolean): only active notes are shown - 0 by default\n- `colorizeInactive` (boolean): use note color for inactive notes - 1 by default\n- `fontFamily` (string): define the font used by notes labels - defaults to 'monospace'\n- `minMidi` (integer): minimum note value to display on the value axis - defaults to 10\n- `maxMidi` (integer): maximum note value to display on the value axis - defaults to 90\n- `autorange` (boolean): automatically calculate the minMidi and maxMidi parameters - 0 by default\n\n```js\nnote(\"c2 a2 eb2\")\n.euclid(5,8)\n.s('sawtooth')\n.lpenv(4).lpf(300)\n.pianoroll({ labels: 1 })\n```"
+        },
+        {
+          "heading": "Spiral",
+          "anchor": "spiral",
+          "text": "#### spiral\n\n`spiral(options, stretch, size, thickness, cap, inset, playheadColor, playheadLength, playheadThickness, padding, steady, activeColor, inactiveColor, colorizeInactive, fade, logSpiral)`\n\nDisplays a spiral visual.\n\nParameters:\n- `options` (Object): Object containing all the optional following parameters as key value pairs:\n- `stretch` (number): controls the rotations per cycle ratio, where 1 = 1 cycle / 360 degrees\n- `size` (number): the diameter of the spiral\n- `thickness` (number): line thickness\n- `cap` (string): style of line ends: butt (default), round, square\n- `inset` (string): number of rotations before spiral starts (default 3)\n- `playheadColor` (string): color of playhead, defaults to white\n- `playheadLength` (number): length of playhead in rotations, defaults to 0.02\n- `playheadThickness` (number): thickness of playheadrotations, defaults to thickness\n- `padding` (number): space around spiral\n- `steady` (number): steadyness of spiral vs playhead. 1 = spiral doesn't move, playhead does.\n- `activeColor` (number): color of active segment. defaults to foreground of theme\n- `inactiveColor` (number): color of inactive segments. defaults to gutterForeground of theme\n- `colorizeInactive` (boolean): wether or not to colorize inactive segments, defaults to 0\n- `fade` (boolean): wether or not past and future should fade out. defaults to 1\n- `logSpiral` (boolean): wether or not the spiral should be logarithmic. defaults to 0\n\n```js\nnote(\"c2 a2 eb2\")\n.euclid(5,8)\n.s('sawtooth')\n.lpenv(4).lpf(300)\n._spiral({ steady: .96 })\n```"
+        },
+        {
+          "heading": "Scope",
+          "anchor": "scope",
+          "text": "#### scope\n\n`scope(config, align, color, thickness, scale, pos, trigger)`\nSynonyms: `tscope`\n\nRenders an oscilloscope for the time domain of the audio signal.\n\nParameters:\n- `config` (object): optional config with options:\n- `align` (boolean): if 1, the scope will be aligned to the first zero crossing. defaults to 1\n- `color` (string): line color as hex or color name. defaults to white.\n- `thickness` (number): line thickness. defaults to 3\n- `scale` (number): scales the y-axis. Defaults to 0.25\n- `pos` (number): y-position relative to screen height. 0 = top, 1 = bottom of screen\n- `trigger` (number): amplitude value that is used to align the scope. defaults to 0.\n\n```js\ns(\"sawtooth\")._scope()\n```"
+        },
+        {
+          "heading": "Pitchwheel",
+          "anchor": "pitchwheel",
+          "text": "#### pitchwheel\n\n`pitchwheel(hapcircles, circle, edo, root, thickness, hapRadius, mode, margin)`\n\nRenders a pitch circle to visualize frequencies within one octave\n\nParameters:\n- `hapcircles` (number)\n- `circle` (number)\n- `edo` (number)\n- `root` (string)\n- `thickness` (number)\n- `hapRadius` (number)\n- `mode` (string)\n- `margin` (number)\n\n```js\nn(\"0 .. 12\").scale(\"C:chromatic\")\n.s(\"sawtooth\")\n.lpf(500)\n._pitchwheel()\n```"
+        },
+        {
+          "heading": "Spectrum",
+          "anchor": "spectrum",
+          "text": "#### spectrum\n\n`spectrum(config, thickness, speed, min, max)`\n\nRenders a spectrum analyzer for the incoming audio signal.\n\nParameters:\n- `config` (object): optional config with options:\n- `thickness` (integer): line thickness in px (default 3)\n- `speed` (integer): scroll speed (default 1)\n- `min` (integer): min db (default -80)\n- `max` (integer): max db (default 0)\n\n```js\nn(\"<0 4 <2 3> 1>*3\")\n.off(1/8, add(n(5)))\n.off(1/5, add(n(7)))\n.scale(\"d3:minor:pentatonic\")\n.s('sine')\n.dec(.3).room(.5)\n._spectrum()\n```"
+        },
+        {
+          "heading": "markcss",
+          "anchor": "markcss",
+          "text": "See the Strudel reference for `markcss`."
         }
       ]
     },

@@ -66,4 +66,18 @@ describe('soundInsertion', () => {
       expect(out).toContain('"brk"');
     }
   });
+
+  it('starter code follows the code standard’s form: double-quoted mini-notation, no stray text (#68)', () => {
+    // A starter `s("…")` (optionally with a bank), or a bank chained onto the call before the cursor.
+    const FORM = /^(?:s\("[^"`']*"\))?(?:\.bank\("[A-Za-z0-9_.-]+"\))?$/;
+    for (const sound of [BRK, TR808, { name: 'gm_piano' }])
+      for (const doc of ['', STARTER, 'stack(\n  \n)']) {
+        const at = doc === STARTER ? doc.length : doc.indexOf('\n  ') + 3;
+        const state = EditorState.create({ doc, extensions: [javascript()] });
+        const pos = doc === '' ? 0 : at;
+        const { insert: text } = soundInsertion(state, pos, pos, sound);
+        expect(text.trim(), `${sound.name} in ${JSON.stringify(doc)}`).toMatch(FORM);
+        expect(text.trim()).not.toBe('');
+      }
+  });
 });
