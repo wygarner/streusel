@@ -9,6 +9,7 @@
 A finished import today is one `stack(...)` with a block per Demucs stem (`drums`, `bass`, `vocals`, `other`). Each pitched block is a long `note(...)` string covering the whole song, bar by bar. It plays, but it is hard to work with as music:
 
 - Harmony appears as individual pitches like `[c4,e4,g4]`, not as chords like `C`, so the user has to work out the progression themselves.
+- The sung melody appears as a `vocals` note part, which most users don't want in an instrumental remix.
 - The song has no shape. Intro, verse, chorus and bridge all sit in one long list of bars, so the user can't find "the chorus" or loop or rework one part.
 - The instruments are named after the separation model, not after what a musician plays. Guitar, keys and pads all land in `other`, and there is no split between a rhythm part and a lead line.
 
@@ -30,19 +31,19 @@ A person converting audio they have the rights to on Imports, then opening the i
 
 ### Instrument parts within a section
 
-- Each section holds one labelled part per instrument that plays in it. Instruments are listed in a fixed order: `drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `vocals melody`, `other`.
+- Each section holds one labelled part per instrument that plays in it. Instruments are listed in a fixed order: `drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `other`.
 - An instrument that is silent in a section is left out of that section. An instrument that is silent in the whole song is left out entirely.
 - Each instrument part can be muted by commenting out its line or block, as stem blocks can today, and the code stays valid.
 - Drums keep one line per hit type (kick, snare, hi-hat…), using today's sample mapping.
 - `rhythm guitar` is the chordal guitar part and `lead guitar` is the single-note guitar line or solo. When the audio has guitar but Streusel can't tell the two roles apart, it produces one `guitar` part. When it can't identify an instrument at all, the part is called `other`, as today.
-- *(Assumption)* `vocals melody` is the sung melody as notes. It is kept because it's often the most recognizable part of a song. It contains no lyrics.
+- **No vocals.** Imports contain no vocal part. The vocals are not transcribed at all, and the sung melody must not reappear in another part (for example, as a `lead guitar` or `other` line). This replaces today's `vocals` block. A song that is only vocals produces silent, valid code.
 - Each part keeps a sensible default sound (as today: for example `sawtooth` for bass), and the user can change sounds freely.
 
 ### Chords instead of notes
 
 - Chordal parts (`rhythm guitar`, `keys`, and any other part that mainly plays chords) are written as a **chord progression using chord names** (for example `C`, `Am7`, `F`, `G/B`), and they play as voiced chords. A chord progression is far shorter and easier to edit than the individual notes.
 - *(Assumption)* Chord timing follows the song's harmonic rhythm on the bar grid (for example, one or two chords per bar). It does not copy every strum. The user hears the right chord in the right place, but not the original strumming pattern.
-- Single-line parts (`bass`, `lead guitar`, `vocals melody`) stay as **notes**, since they are melodies, not chords.
+- Single-line parts (`bass`, `lead guitar`) stay as **notes**, since they are melodies, not chords.
 - Chord names use the most common symbols: major, minor, 7, maj7, m7, sus2, sus4, dim, aug and slash bass. Anything more complex is simplified to the nearest of these.
 - If a stretch of a chordal part can't be named as a chord with reasonable confidence, that stretch stays as notes, so the sound is never lost.
 
@@ -55,7 +56,7 @@ A person converting audio they have the rights to on Imports, then opening the i
 
 ## Non-goals
 
-- Lyrics or vocal transcription to words.
+- Any vocal transcription: no sung melody, lyrics or vocal harmonies in imports.
 - Strumming, picking or fingering patterns, guitar tabs, or fret positions.
 - Exact voicings, inversions beyond slash chords, or extended jazz harmony (9, 11, 13, alterations).
 - Separating more than one instance of the same instrument (for example, two lead guitars) beyond the rhythm and lead split.
@@ -72,12 +73,13 @@ A person converting audio they have the rights to on Imports, then opening the i
 3. **Instruments.** Each section lists only the instruments that play in it, in the fixed order, each with a clear label. Commenting out any single instrument line or block, in any section, leaves code that still evaluates.
 4. **Rhythm and lead guitar.** In a fixture with a chordal guitar and a single-line guitar, the import has separate `rhythm guitar` and `lead guitar` parts. In a fixture with only one guitar role, it has a single correctly named part.
 5. **Chords.** In fixtures with known progressions, chordal parts are written as chord names. At least 90% of bars have the correct root and quality (major or minor) at the generated tempo, and every chord name comes from the supported symbol list.
-6. **Notes stay notes.** Bass, lead and vocal melody round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
+6. **Notes stay notes.** Bass and lead round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
 7. **Equivalence.** Playing the arrangement produces the song's sections in order with the stated bar lengths. Headless evaluation of the full import matches the expected sequence of sections.
-8. **Fallbacks.** A clip with no repeated structure yields one valid section. A stretch of a chordal part that can't be named keeps its notes. An empty result is valid and silent.
-9. **Readability.** A typical 3–4 minute import is noticeably shorter than today's output for the same input, and reviewable snapshots guard the layout.
-10. **Unchanged flows.** Existing imports are untouched. Upload limits, progress, auto-save, naming and audio deletion behave exactly as today, and the existing upload-deletion tests still pass.
-11. **Real recordings.** Before release, a manual check on a few real recordings (the operator's own audio, never committed) confirms that sections, instruments and chords are useful. The results are recorded as pass or fail notes in the task folder, without filenames, titles or audio.
+8. **No vocals.** For a fixture with a distinct sung melody over instruments, the import has no vocal part and no part reproduces the vocal melody's notes. The current `vocals` block is gone from new imports.
+9. **Fallbacks.** A clip with no repeated structure yields one valid section. A stretch of a chordal part that can't be named keeps its notes. An empty result is valid and silent.
+10. **Readability.** A typical 3–4 minute import is noticeably shorter than today's output for the same input, and reviewable snapshots guard the layout.
+11. **Unchanged flows.** Existing imports are untouched. Upload limits, progress, auto-save, naming and audio deletion behave exactly as today, and the existing upload-deletion tests still pass.
+12. **Real recordings.** Before release, a manual check on a few real recordings (the operator's own audio, never committed) confirms that sections, instruments and chords are useful. The results are recorded as pass or fail notes in the task folder, without filenames, titles or audio.
 
 ## Privacy and security
 
@@ -90,18 +92,17 @@ A person converting audio they have the rights to on Imports, then opening the i
 ## Decisions and assumptions
 
 - **Decision:** this is an **enhancement** to the existing import (conversion + pattern-gen + auto-save), not a new feature.
-- **Decision:** chords apply to chordal parts only. Bass, lead and melody stay as notes.
+- **Decision:** chords apply to chordal parts only. Bass and lead stay as notes.
 - **Decision:** section and instrument names come from fixed lists, with neutral fallbacks instead of low-confidence guesses.
 - **Decision:** new conversions only. Existing imports are not migrated.
 - **Assumption:** the user prefers the shorter, editable chord progression over a note-for-note copy of the strumming.
-- **Assumption:** the vocal melody is kept as a part.
+- **Decision (operator, 2026-11-22):** remove all vocal transcription. Imports have no vocal part. The vocals are separated out only so they don't bleed into instrument parts.
 - **For engineering:** how instruments beyond Demucs's four stems are identified (for example, a six-stem separation model, or role detection within `other`), how sections and chords are detected, where structuring runs (worker or pattern-gen), the shape of the `ConversionResult` contract and any version bump, the exact Strudel constructs for sections, arrangement and chords, the effect on conversion time and image size, and whether the separation model change keeps the licences permissive. Each of these needs an entry in [stack.md](../../../system-docs/engineering/stack.md) if it changes a stack decision.
 
 ## Open product questions
 
-1. Should `vocals melody` be kept, or left out by default because most people remix the instruments?
-2. Is a simplified chord progression (one or two chords per bar) acceptable, or should rhythm guitar keep its rhythm, with chords played in the original strum timing?
-3. Is per-section muting enough, or does the user also need one switch to mute an instrument across the whole song?
+1. Is a simplified chord progression (one or two chords per bar) acceptable, or should rhythm guitar keep its rhythm, with chords played in the original strum timing?
+2. Is per-section muting enough, or does the user also need one switch to mute an instrument across the whole song?
 
 ## Risks
 
