@@ -42,9 +42,9 @@ stack(
 ```
 
 - One cycle = one 4/4 bar = 16 sixteenth-note cells. The fixed `@details` header comes first, then `setcpm(bpm/4)`.
-- One named group per instrument, in the order `drums`, `bass`, `other`. Instruments with no notes are left out.
+- One named group per instrument, in the order `drums`, `bass`, `guitar`, `keys`, `other`. Stems map to instruments: `guitar` → `guitar` (until #66 splits rhythm from lead), `piano` → `keys`. Instruments with no notes are left out.
   - Drums are an object with one `hit: s(...)` field per non-empty hit type. Commenting out a field mutes that part; an empty object is silence. Map: kick `bd`, snare `sd`, hihat `hh`, openhat `oh`, clap `cp`, tom `lt`, crash `cr`, ride `rd`.
-  - A pitched instrument is one `note(...)` value. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds: bass `sawtooth`, other `triangle`.
+  - A pitched instrument is one `note(...)` value. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds (built-in synths, always available): bass `sawtooth`, guitar `square`, keys and other `triangle`.
 - **Vocals are never rendered**: Streusel doesn't transcribe them (#66). Vocal notes in older results are dropped.
 - The mix `stack(...)` has one line per instrument with its fixed colour (`INSTRUMENT_COLORS`) and a volume `slider(0.8, 0, 1)`. Each line ends with a comma, so commenting one out mutes that instrument and leaves valid code. The mix ends with `.pianoroll()`.
 - Each bar is one element of `<…>`. A run of identical bars is written `bar!n`, and a fully silent bar is `~`. With more than 4 elements, the string becomes a multi-line backtick string, one element per line.

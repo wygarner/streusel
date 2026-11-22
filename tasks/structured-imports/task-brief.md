@@ -147,7 +147,7 @@ No new containment switch. Alerting: none (stack.md).
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
 | Product + plan | `enhancement/66-structured-imports-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#67](https://github.com/wygarner/streusel/pull/67), `Refs #66` | awaiting human approval |
-| 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests | `Refs #66`; independent of #68 | not started |
+| 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests (and the matching section checks in `contract.py`) | PR [#75](https://github.com/wygarner/streusel/pull/75), `Refs #66`; independent of #68 | in review |
 | 2 | `enhancement/66-worker-structure` | `develop` | 6-stem model, no vocal transcription, structure analysis, worker tests, stack.md and benchmark | `Refs #66`; after PR 1 | not started |
 | 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | `Closes #66`; after PRs 1–2 and #68 PR 3 | not started |
 

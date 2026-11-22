@@ -33,7 +33,9 @@
                 "enum": [
                   "bass",
                   "vocals",
-                  "other"
+                  "other",
+                  "guitar",
+                  "piano"
                 ]
               },
               "startSec": {
@@ -109,6 +111,45 @@
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "downbeatSec": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sections": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "startSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "endSec": {
+            "type": "number",
+            "minimum": 0
+          },
+          "group": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25
+          }
+        },
+        "required": [
+          "startSec",
+          "endSec",
+          "group"
+        ],
+        "additionalProperties": false
       }
     }
   },

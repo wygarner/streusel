@@ -1,0 +1,246 @@
+{
+  "durationSec": 4.0,
+  "tempoBpm": 120,
+  "notes": [
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.0,
+      "hit": "kick",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 0.0,
+      "endSec": 0.9,
+      "midi": 52,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 0.0,
+      "endSec": 0.9,
+      "midi": 55,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 0.0,
+      "endSec": 0.9,
+      "midi": 59,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 0.0,
+      "endSec": 1.9,
+      "midi": 60,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 0.0,
+      "endSec": 1.9,
+      "midi": 64,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 0.0,
+      "endSec": 1.9,
+      "midi": 67,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 0.0,
+      "endSec": 0.9,
+      "midi": 40,
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.4914,
+      "hit": "snare",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 0.5012,
+      "endSec": 0.9,
+      "midi": 71,
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 0.9951,
+      "endSec": 1.9,
+      "midi": 55,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 0.9987,
+      "hit": "kick",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 0.9989,
+      "endSec": 1.9,
+      "midi": 52,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 1.0072,
+      "endSec": 1.9,
+      "midi": 59,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 1.4949,
+      "hit": "snare",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 1.9914,
+      "endSec": 2.9,
+      "midi": 59,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 1.9926,
+      "endSec": 2.9,
+      "midi": 52,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 1.9992,
+      "endSec": 3.9,
+      "midi": 60,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 2.0001,
+      "endSec": 3.9,
+      "midi": 64,
+      "velocity": 0.6
+    },
+    {
+      "kind": "pitched",
+      "stem": "piano",
+      "startSec": 2.0006,
+      "endSec": 3.9,
+      "midi": 67,
+      "velocity": 0.6
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.0049,
+      "hit": "kick",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 2.0057,
+      "endSec": 2.9,
+      "midi": 55,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "bass",
+      "startSec": 2.0069,
+      "endSec": 2.9,
+      "midi": 40,
+      "velocity": 0.8
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.5085,
+      "hit": "snare",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "vocals",
+      "startSec": 2.5096,
+      "endSec": 2.9,
+      "midi": 71,
+      "velocity": 0.8
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 2.9933,
+      "endSec": 3.9,
+      "midi": 55,
+      "velocity": 0.7
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 2.9973,
+      "endSec": 3.9,
+      "midi": 52,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 2.9999,
+      "hit": "kick",
+      "velocity": 0.9
+    },
+    {
+      "kind": "pitched",
+      "stem": "guitar",
+      "startSec": 3.0046,
+      "endSec": 3.9,
+      "midi": 59,
+      "velocity": 0.7
+    },
+    {
+      "kind": "drum",
+      "stem": "drums",
+      "startSec": 3.4994,
+      "hit": "snare",
+      "velocity": 0.9
+    }
+  ],
+  "downbeatSec": 0,
+  "sections": [
+    {
+      "startSec": 0,
+      "endSec": 4.0,
+      "group": 0
+    }
+  ]
+}
