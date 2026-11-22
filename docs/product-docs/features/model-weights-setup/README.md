@@ -108,7 +108,7 @@ The operator: the person who installs and runs Streusel on their own machine, an
 ## Open product questions
 
 1. **The notice's exact wording.** Should it be reviewed by someone with licensing knowledge before the public release? The brief proposes plain wording plus links.
-2. **Developer and CI use of the weights.** Downloading them for automated tests is arguably research or testing use, but it's still use. Is that acceptable to the operator as owner of the repository, or should CI skip model tests?
+2. ~~**Developer and CI use of the weights.**~~ **Decided (operator, 2026-11-22):** test-only downloads are allowed. The test image and CI run the same consented fetch step into caches that are never published, so the end-to-end ML tests keep running. Published images and release artifacts still contain no weights.
 
 ## Risks
 

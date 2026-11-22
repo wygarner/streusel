@@ -104,7 +104,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 ## Open questions
 
 1. Should someone with licensing knowledge review the notice wording before the public release?
-2. Is downloading the weights for CI and developer tests acceptable, or should CI skip model tests?
+2. ~~Is downloading the weights for CI and developer tests acceptable?~~ **Decided (operator, 2026-11-22): yes, test-only.** Test images and CI may download them, using the same consented fetch step, into caches that are never published.
 
 ## Risks
 
