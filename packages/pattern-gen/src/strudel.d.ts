@@ -12,6 +12,8 @@ declare module '@strudel/core' {
   export interface Pattern {
     queryArc(begin: number, end: number): Hap[];
   }
+  /** The Pattern class itself; the headless evaluator adds no-op visual methods to its prototype. */
+  export const Pattern: { prototype: Pattern };
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
   export function evaluate(
     code: string,

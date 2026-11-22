@@ -11,6 +11,7 @@ import * as core from '@strudel/core';
 import * as mini from '@strudel/mini';
 import * as tonal from '@strudel/tonal';
 import { transpiler } from '@strudel/transpiler';
+import { STRUDEL_VISUALS } from '@streusel/shared';
 
 export interface HeadlessEvent {
   /** Onset, in cycles. One cycle is one bar for pattern-gen output. */
@@ -33,9 +34,35 @@ let capturedCps: number | null = null;
 let scope: Promise<unknown> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
+/**
+ * Strudel's visuals (`.pianoroll()`, `._scope()`, …) come from `@strudel/draw` and `@strudel/webaudio`,
+ * which need a DOM. Here they are no-ops that return the pattern unchanged, so code that follows the
+ * Streusel code standard evaluates to the same events. `@strudel/draw` is never imported in Node.
+ */
+function registerVisualStubs(): void {
+  const proto = core.Pattern.prototype as unknown as Record<string, unknown>;
+  for (const name of STRUDEL_VISUALS) {
+    for (const method of [name, `_${name}`]) {
+      if (typeof proto[method] === 'function') continue;
+      Object.defineProperty(proto, method, {
+        configurable: true,
+        writable: true,
+        value: function (this: core.Pattern) {
+          return this;
+        },
+      });
+    }
+  }
+}
+
 function ensureScope(): Promise<unknown> {
+  if (!scope) registerVisualStubs();
   // Same function scope as the browser player (core, mini, tonal), minus audio output.
   scope ??= core.evalScope(core, mini, tonal, {
+    // A slider is its starting value: there is no editor to drag it. The transpiler rewrites
+    // `slider(v, min, max)` to `sliderWithID(id, v, min, max)`.
+    slider: (value: unknown) => value,
+    sliderWithID: (_id: unknown, value: unknown) => value,
     // Record the tempo instead of driving a scheduler.
     setcps: (cps: number) => {
       capturedCps = Number(cps);
