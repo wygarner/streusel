@@ -151,8 +151,10 @@ No code, slider values, track names or prompts are logged. Alerting: none (stack
 | Product + plan | `enhancement/68-code-standard-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#69](https://github.com/wygarner/streusel/pull/69), `Refs #68` | merged by human 2026-11-22 (`2aa9a76`); plan approved |
 | 1 | `enhancement/68-standard-core` | `develop` | Shared constants, headless stubs, `checkStandard` | PR [#70](https://github.com/wygarner/streusel/pull/70), `Refs #68` | merged by human 2026-11-22 (`597eac3`) |
 | 2 | `enhancement/68-player-visuals-sliders` | `develop` | Player draw and sliders, protocol, visual area, editor widgets, e2e, player-sandbox.md | PR [#71](https://github.com/wygarner/streusel/pull/71), `Refs #68`; after PR 1 | merged by human 2026-11-22 (`954b052`) |
-| 3 | `enhancement/68-pattern-gen-standard` | `develop` | Import output in the standard form | PR [#72](https://github.com/wygarner/streusel/pull/72), `Refs #68`; after PR 2 | in review |
-| 4 | `enhancement/68-prompt-v4` | `develop` | Docs snapshot, prompt v4, eval checks 15–18, web v4, insert test | `Closes #68`; after PR 3 | not started |
+| 3 | `enhancement/68-pattern-gen-standard` | `develop` | Import output in the standard form | PR [#72](https://github.com/wygarner/streusel/pull/72), `Refs #68`; after PR 2 | merged by human 2026-11-22 (`dc8ec5f`) |
+| 4 | `enhancement/68-prompt-v4` | `develop` | Docs snapshot, prompt v4, eval checks 15–18, web v4, insert test | `Refs #68` (see the E11 note); after PR 3 | in review |
+
+**E11 implementation note (PR 4, for `/engineering`).** E11 assumed the web app already used the v3 agent. It doesn't: `apps/web/src/features/ai/generate.ts` still sends the v2 chat (`CHAT_PROMPT_VERSION`), because #54 PR 4 (`enhancement/54-create-agent-web`, the web agent) hasn't started. PR 4 therefore ships v4 as the agent version (`AGENT_PROMPT_VERSION = 'v4'`), so #54's web agent picks it up when it lands, and does **not** change the web app. It uses `Refs #68`, not `Closes`. Decision needed: either (a) close #68 with this PR and let #54 PR 4 bring v4 to users, or (b) add the standard to the v2 chat path as its own prompt version so users get it before #54. (b) is a new contract.
 
 Use `Refs #68` in PRs 1–3. Per repository memory, any "closes/fixes #68" wording, even negated, closes the Issue.
 

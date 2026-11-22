@@ -34,8 +34,11 @@ export const AI_MAX_BLOCKS_PER_MESSAGE = 100;
 /** Opaque provider-issued strings that must round-trip unchanged (thinking signatures, redacted data). */
 const AI_MAX_OPAQUE_CHARS = 256 * 1024;
 
-/** Prompt versions the API can serve: `v2` (the Create chat) and `v3` (the Create agent with tools, #54). */
-export const AI_PROMPT_VERSIONS = ['v2', 'v3'] as const;
+/**
+ * Prompt versions the API can serve: `v2` (the Create chat), `v3` (the Create agent with tools, #54) and
+ * `v4` (the agent following the Streusel code standard, #68).
+ */
+export const AI_PROMPT_VERSIONS = ['v2', 'v3', 'v4'] as const;
 export const AiPromptVersion = z.enum(AI_PROMPT_VERSIONS);
 export type AiPromptVersion = z.infer<typeof AiPromptVersion>;
 
@@ -120,6 +123,7 @@ export type AiMessage = z.infer<typeof AiMessage>;
 const ALLOWED_BLOCKS: Record<AiPromptVersion, ReadonlySet<string>> = {
   v2: new Set(['text']),
   v3: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
+  v4: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
 };
 
 /** `POST /ai/messages` body: one provider turn. */

@@ -23,9 +23,9 @@ Product rules: [Create Agent § Content sources](../../docs/product-docs/feature
 ## Content rules
 
 - **Docs.** English pages from the strudel.cc sidebar sections `workshop`, `learn`, `functions`, `recipes` and `understand`.
-  - Pages for features the player doesn't have (MIDI/OSC, input devices, Csound, Hydra, visuals, Mondo, Xen, offline install) are left out. `docs.json` lists each one with the reason, under `excluded`.
+  - Pages for features the player doesn't have (MIDI/OSC, input devices, Csound, Hydra, Mondo, Xen, offline install) are left out. `docs.json` lists each one with the reason, under `excluded`.
   - MDX components are converted: `<MiniRepl tune>` becomes a code block, `<JsDoc name>` becomes that function's reference, and others are dropped and counted under `skippedComponents`.
-- **API reference.** JSDoc comments from `@strudel/core` and `@strudel/tonal`, the packages in the player's scope.
+- **API reference.** JSDoc comments from `@strudel/core`, `@strudel/tonal`, `@strudel/draw` and `@strudel/webaudio`, the packages in the player's scope. Since #68 the player draws Strudel's visuals, so the visual-feedback and colours pages and the drawing functions (`pianoroll`, `spiral`, `pitchwheel`, `scope`, `spectrum`) are included.
   - A block without `@name` documents the declaration after it, as in Strudel's own jsdoc build.
   - A function's URL is the strudel.cc page that embeds it, or else its source file at the pinned commit. strudel.cc has no single function-reference page with anchors.
 - **Songs.** Index fields are limited to `path`, `kind` (`song` or `technique`, for the `functions/` folder), `title`, `credits`, `functions` and `bytes`. Titles and credits come from a file's leading `//` comments, are capped at 200 characters, and tests reject anything code-like.

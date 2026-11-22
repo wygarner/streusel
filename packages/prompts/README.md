@@ -14,10 +14,11 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `src/v1/system.ts` | Exports `SYSTEM_V1`, `CODE_RULES` and `STRUDEL_REFERENCE` from the generated module, plus the `DRUM_SOUNDS`/`SYNTH_SOUNDS`/`EXTRA_SAMPLES` arrays (also written literally in the Markdown; a test keeps them in step) |
 | `src/v2/system.ts` | Exports `SYSTEM_V2` and the `<file>` tags (`FILE_OPEN`, `FILE_CLOSE`; a test checks the Markdown uses the same tags) |
 | `prompts/v3/*.md`, `src/v3/system.ts` | **v3, the Create agent (#54).** `system.md` includes `reply-rules.md`, `code-rules.md`, `tools.md`, `harmony.md`, `melody.md`, `drums.md`, `arrangement.md`, `strudel.md` and `docs-guide.md`. Exports `SYSTEM_V3` |
+| `prompts/v4/*.md`, `src/v4/system.ts` | **v4, the Create agent with the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68).** `system.md` reuses v3's sections through `../v3/…` includes, but has its own `code-rules.md` (new files follow the standard; edits keep the user's layout and style) and a new `code-standard.md` (layout, instrument names, the fixed colour table, sliders, an example). Exports `SYSTEM_V4`. A test keeps the colour table equal to `INSTRUMENT_COLORS` in `@streusel/shared` and checks that the example passes `checkStandard` |
 | `src/tools.ts` | The seven read-only tool definitions, input validation, limits (`MAX_LOOKUPS_PER_TURN`, `TOOL_RESULT_CHARS`, `TOOL_LIST_LIMIT`), failure categories (`ToolError`), `<tool_data>` wrapping, and the result formatters the app's and the eval's executors share |
 | `src/agent.ts` | `runAgentTurn`: the tool-use loop. Network-free: the caller injects `stream` and the executors |
 | `src/index.ts` | v1: `buildRequest(input)` (one-shot new/edit) and `extractCode(text)`. v2: `buildChatMessages({ turns, message, currentCode })` (the bounded messages a client sends to the local API), `buildProviderRequest(envelope)` (the fixed provider request for a validated `AiMessagesRequest`), `buildChatRequest(input)` (both together, for the eval) and `parseChatReply(text)`. Shared: `MODEL`, `EFFORT`, `MAX_TOKENS`, `PROMPT_VERSION` (v1), `CHAT_PROMPT_VERSION` (v2), `CHAT_CONTEXT_BUDGET` (re-exported from `@streusel/shared`'s `AI_CONTEXT_BUDGET`) |
-| `src/eval/` | The eval harness (Node only; it uses the headless evaluator and `@streusel/strudel-docs`). `checks.ts` (checks 1–14), `score.ts`, `report.ts` (the per-version report), `executors.ts` (fixture executors for the agent loop), `catalog.ts` |
+| `src/eval/` | The eval harness (Node only; it uses the headless evaluator and `@streusel/strudel-docs`). `checks.ts` (checks 1–18), `score.ts`, `report.ts` (the per-version report), `executors.ts` (fixture executors for the agent loop), `catalog.ts` |
 | `fixtures/*.json` | Eval fixtures: a prompt (and current code, for edit mode), constraints, and a known-good `reference` output |
 | `fixtures/catalog.json`, `fixtures/library/<section>/*.js` | The agent fixtures' data: a fixed subset of the sound catalogue and synthetic saved files. Repository data, never a user's files or songs from the collection |
 
@@ -34,7 +35,11 @@ The approved direction ([server-managed Create AI](../../docs/product-docs/featu
 
 The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` output to the local API; `buildChatRequest` (below) is kept for the eval.
 
-## Create agent (v3, #54)
+## Create agent (v3, #54; v4, #68)
+
+`AGENT_PROMPT_VERSION` is **v4**: v3's tools, loop and limits with the code standard in the prompt. `buildAgentRequest(input, version?)` defaults to v4 and accepts `'v3'`, which the eval uses to score both versions on the same fixtures (`AGENT_PROMPT_VERSIONS`). The web app still uses the v2 chat until #54's web agent lands.
+
+**Code standard checks (eval, v4 only).** A chat or agent fixture with `standard: 'new' | 'edit'` (and optionally `controls: true`) gets these checks on v4 replies. Check 15: a new file passes `checkStandard(kind: 'create')` from `@streusel/pattern-gen`. Check 16: the mix lines carry the fixed colours. Check 17: at most `MAX_UNASKED_SLIDERS` (2) sliders, or at least one when the user asked for controls. Check 18: an edit doesn't add a header, piano roll or (unasked) sliders the file didn't have. The report adds Standard, Colours, Sliders and Style kept columns when any row has them. Fixtures: `agent-standard-new`, `agent-standard-controls`, `agent-standard-edit`.
 
 Task brief: [tasks/create-agent-tools/task-brief.md](../../tasks/create-agent-tools/task-brief.md). Product: [Create Agent](../../docs/product-docs/features/create-agent/README.md).
 

@@ -77,9 +77,19 @@ describe('snapshot provenance', () => {
 
   it('documents only functions from the packages the player runs', () => {
     expect(new Set(functionsJson.functions.map((f) => f.package))).toEqual(
-      new Set(['@strudel/core', '@strudel/tonal']),
+      new Set(['@strudel/core', '@strudel/tonal', '@strudel/draw', '@strudel/webaudio']),
     );
     expect(functionsJson.functions.length).toBeGreaterThan(300);
+  });
+
+  it('includes Strudel visuals now that the player draws them (#68)', () => {
+    const names = new Set(functionsJson.functions.map((f) => f.name));
+    for (const name of ['pianoroll', 'scope', 'spectrum', 'spiral', 'pitchwheel', 'color'])
+      expect(names.has(name), name).toBe(true);
+    const excluded = docsJson.excluded.map((e) => e.id);
+    expect(excluded).not.toContain('learn/visual-feedback');
+    expect(excluded).not.toContain('learn/colors');
+    expect(searchDocs('pianoroll')[0]?.id).toBe('fn:pianoroll');
   });
 });
 

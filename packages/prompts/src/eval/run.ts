@@ -1,8 +1,9 @@
 // Prompt eval: `pnpm --filter @streusel/prompts eval [-- --dry-run] [-- --only <id>] [-- --repeat 3]`.
 // Live runs call Anthropic with ANTHROPIC_API_KEY using the same requests the app sends: `buildRequest`
 // (v1) for new/edit fixtures, `buildChatRequest` (v2) for chat fixtures, and the agent loop
-// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v3) for chat and agent fixtures,
-// with fixture executors behind the tools (task brief A19).
+// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v3 and v4) for chat and agent
+// fixtures, with checks 15–18 (the code standard, #68) on v4 replies to fixtures that set `standard`,
+// and fixture executors behind the tools (task brief A19).
 // Non-blocking in CI: the exit code is 0 unless the harness itself breaks. Prints fixture ids and
 // scores only (fixtures are repo data, never user data); never prints the key or song code.
 import { appendFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { AiAssistantBlock, type AiStopReason } from '@streusel/shared';
 import {
-  AGENT_PROMPT_VERSION,
+  AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
   buildChatRequest,
   buildProviderRequest,
@@ -86,13 +87,17 @@ async function generate(
   version: string,
   catalog: EvalCatalog,
 ): Promise<Output> {
-  if (version === AGENT_PROMPT_VERSION && (isChat(f) || isAgent(f))) {
+  const agentVersion = AGENT_PROMPT_VERSIONS.find((v) => v === version);
+  if (agentVersion && (isChat(f) || isAgent(f))) {
     const conversation = f as ChatFixture | AgentFixture;
-    const { request } = buildAgentRequest({
-      turns: conversation.turns ?? [],
-      message: conversation.message,
-      currentCode: conversation.currentCode,
-    });
+    const { request } = buildAgentRequest(
+      {
+        turns: conversation.turns ?? [],
+        message: conversation.message,
+        currentCode: conversation.currentCode,
+      },
+      agentVersion,
+    );
     const turn = await runAgentTurn({
       request,
       stream: providerStream(client),
@@ -148,6 +153,7 @@ async function main() {
           row.score = await scoreOutput(fixture, out.output, {
             ...(out.toolsCalled ? { toolsCalled: out.toolsCalled } : {}),
             catalog,
+            version,
           });
         } catch (e) {
           // Provider errors: record the type and status only, never a response body.

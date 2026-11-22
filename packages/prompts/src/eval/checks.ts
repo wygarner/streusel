@@ -1,3 +1,4 @@
+import { checkStandard, stripComments } from '@streusel/pattern-gen';
 import { evaluateHeadless, type HeadlessEvent } from '@streusel/pattern-gen/headless';
 import { transpiler } from '@strudel/transpiler';
 import { catalogHas, type EvalCatalog } from './catalog.js';
@@ -45,7 +46,19 @@ export interface Constraints {
   hits?: Record<string, number[]>;
 }
 
-/** Fixture-level options for checks 10–12 (agent fixtures). */
+/** Checks 15–18: the Streusel code standard (#68), for v4 replies to fixtures that set `standard`. */
+export interface StandardCheck {
+  mode: 'new' | 'edit';
+  /** The user asked for controls. */
+  controls?: boolean;
+  /** Check 18: the file before the edit. */
+  original?: string;
+}
+
+/** Most sliders the agent may add when the user didn't ask for controls. */
+export const MAX_UNASKED_SLIDERS = 2;
+
+/** Fixture-level options for checks 10–12 (agent fixtures) and 15–18 (the code standard). */
 export interface CheckOptions {
   /** Check 10: the file must match it (a song credit comment). */
   credit?: RegExp;
@@ -53,6 +66,8 @@ export interface CheckOptions {
   forbid?: RegExp[];
   /** Check 12: every event's sound (and bank) must exist in it. */
   catalog?: EvalCatalog;
+  /** Checks 15–18. */
+  standard?: StandardCheck;
 }
 
 export interface CheckResult {
@@ -74,6 +89,18 @@ export interface CheckResult {
   inKey: boolean | null;
   /** Check 14; null without hits. */
   groove: boolean | null;
+  /** Check 15: a new file follows the code standard. null unless checked. */
+  standard: boolean | null;
+  /** Check 16: every mix line has its instrument's fixed colour. null unless checked. */
+  colors: boolean | null;
+  /** Check 17: sliders only when asked (at most 2 otherwise; at least 1 when asked). null unless checked. */
+  sliders: boolean | null;
+  /** Check 18: an edit didn't impose the standard (header, piano roll, sliders) on the user's file. */
+  keptStyle: boolean | null;
+  /** Check 15: `checkStandard` failure codes. */
+  standardFailures: string[];
+  /** Check 17: sliders in the code (comments ignored). */
+  sliderCount: number | null;
   events: number;
   bpm: number | null;
   missingInstruments: string[];
@@ -101,7 +128,11 @@ export const passed = (r: CheckResult) =>
   r.clean !== false &&
   r.catalog !== false &&
   r.inKey !== false &&
-  r.groove !== false;
+  r.groove !== false &&
+  r.standard !== false &&
+  r.colors !== false &&
+  r.sliders !== false &&
+  r.keptStyle !== false;
 
 /**
  * The eval's checks: parses, evaluates headlessly, events over 8 cycles, tempo and instruments, and
@@ -134,6 +165,7 @@ export async function checkOutput(
     outOfKey: null,
     pitches: null,
     missingHits: [],
+    ...standardChecks(code, opts.standard),
   };
   try {
     transpiler(code);
@@ -189,6 +221,54 @@ export async function checkOutput(
     result.groove = result.missingHits.length === 0;
   }
   return result;
+}
+
+const SLIDER = /\bslider\(/g;
+
+/** Checks 15–18: static text checks with pattern-gen's `checkStandard` (comments ignored). */
+export function standardChecks(
+  code: string,
+  s: StandardCheck | undefined,
+): Pick<
+  CheckResult,
+  'standard' | 'colors' | 'sliders' | 'keptStyle' | 'standardFailures' | 'sliderCount'
+> {
+  if (!s)
+    return {
+      standard: null,
+      colors: null,
+      sliders: null,
+      keptStyle: null,
+      standardFailures: [],
+      sliderCount: null,
+    };
+  const body = stripComments(code);
+  const sliderCount = body.match(SLIDER)?.length ?? 0;
+  if (s.mode === 'new') {
+    const failures = checkStandard(code, { kind: 'create' }).failures.map((f) => f.code);
+    return {
+      standard: failures.length === 0,
+      colors: !failures.includes('color') && !failures.includes('mix'),
+      sliders: s.controls ? sliderCount >= 1 : sliderCount <= MAX_UNASKED_SLIDERS,
+      keptStyle: null,
+      standardFailures: [...new Set(failures)],
+      sliderCount,
+    };
+  }
+  // An edit keeps the user's style: nothing from the standard the file didn't already have.
+  const before = stripComments(s.original ?? '');
+  const added = (re: RegExp) => !re.test(before) && re.test(body);
+  // The header is a comment, so it is looked for in the raw code.
+  const addedHeader = !/@details/.test(s.original ?? '') && /@details/.test(code);
+  const imposed = addedHeader || added(/\.pianoroll\(/) || (!s.controls && added(/\bslider\(/));
+  return {
+    standard: null,
+    colors: null,
+    sliders: null,
+    keptStyle: !imposed,
+    standardFailures: [],
+    sliderCount,
+  };
 }
 
 /** The sound name without a `:variant` suffix. */

@@ -1,0 +1,15 @@
+{
+  "id": "agent-standard-new",
+  "mode": "agent",
+  "message": "Make a chill lo-fi track at 84 BPM in A minor with drums, a bassline and some keys.",
+  "currentCode": "",
+  "expectFile": true,
+  "standard": "new",
+  "constraints": {
+    "bpm": 84,
+    "instruments": ["bd", "sd", "sawtooth", "triangle"],
+    "scale": "A:minor",
+    "parts": ["sawtooth"]
+  },
+  "reference": "A mellow lo-fi loop: a lazy kick and snare with swung hats, a round bassline on the roots, and soft triangle keys on Am7, Fmaj7, C and G.\n<file>\n// @details Written with Streusel Create.\nsetcpm(84/4)\n\nconst chords = \"<Am7 Fmaj7 C G>\"\n\n// Drums\nconst drums = {\n  kick: s(\"bd ~ ~ bd ~ ~ bd ~\"),\n  snare: s(\"~ ~ sd ~ ~ ~ sd ~\"),\n  hats: s(\"hh*8\").gain(0.4),\n}\n\n// Bass\nconst bass = note(\"<a1 f1 c2 g1>\").s(\"sawtooth\").lpf(600)\n\n// Keys\nconst keys = chord(chords).voicing().s(\"triangle\").gain(0.5)\n\n// Mix: one line per instrument. Comment a line out to mute it.\nstack(\n  stack(...Object.values(drums)).color(\"orange\"),\n  bass.color(\"dodgerblue\"),\n  keys.color(\"violet\"),\n).pianoroll()\n</file>"
+}

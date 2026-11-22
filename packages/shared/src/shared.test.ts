@@ -222,6 +222,14 @@ describe('AI contracts (#57)', () => {
       expect(AiMessagesRequest.parse(body)).toEqual(body);
     });
 
+    it('accepts the same tool turns for v4, the agent with the code standard (#68)', () => {
+      const body = { promptVersion: 'v4', messages: toolTurn };
+      expect(AiMessagesRequest.parse(body)).toEqual(body);
+      expect(AiMessagesRequest.safeParse({ promptVersion: 'v5', messages: toolTurn }).success).toBe(
+        false,
+      );
+    });
+
     it('accepts both tool choices', () => {
       for (const toolChoice of ['auto', 'none'])
         expect(

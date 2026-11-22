@@ -1,0 +1,14 @@
+{
+  "id": "agent-standard-edit",
+  "mode": "agent",
+  "message": "Add an open hi-hat on the offbeats.",
+  "currentCode": "setcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n)\n",
+  "expectFile": true,
+  "standard": "edit",
+  "constraints": {
+    "bpm": 120,
+    "instruments": ["oh"],
+    "keepInstruments": ["bd", "sd", "sawtooth"]
+  },
+  "reference": "Added open hats on every offbeat and kept the rest as it was.\n<file>\nsetcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  s(\"[~ oh]*4\").gain(0.5),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n)\n</file>"
+}

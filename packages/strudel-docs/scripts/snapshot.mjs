@@ -21,15 +21,13 @@ const EXCLUDED_PAGES = {
   'learn/devicemotion': 'device motion input: not available in the player',
   'learn/csound': 'Csound: not loaded by the player',
   'learn/hydra': 'Hydra visuals: not loaded by the player',
-  'learn/visual-feedback': 'pianoroll and other visuals: the player has no visual output',
-  'learn/colors': 'colours for visual feedback: the player has no visual output',
   'learn/mondo-notation': '@strudel/mondo: not loaded by the player',
   'learn/xen': '@strudel/xen: not loaded by the player',
   'learn/pwa': 'installing strudel.cc offline: about strudel.cc, not Streusel',
 };
 const SECTIONS = ['workshop', 'learn', 'functions', 'recipes', 'understand'];
 /** Packages whose functions the player's scope includes (player-sandbox.md § function scope). */
-const FUNCTION_PACKAGES = ['core', 'tonal'];
+const FUNCTION_PACKAGES = ['core', 'tonal', 'draw', 'webaudio'];
 
 // Keep in sync with src/search.ts. A drift test rebuilds the committed index with the runtime
 // implementation, so changing tokenization in one place cannot silently stale index.json.
