@@ -10,8 +10,11 @@ export const JOB_STAGES = ['separating', 'transcribing'] as const;
 export const JobStage = z.enum(JOB_STAGES);
 export type JobStage = z.infer<typeof JobStage>;
 
-/** Stems produced by Demucs htdemucs. */
-export const STEMS = ['drums', 'bass', 'vocals', 'other'] as const;
+/**
+ * Stems the worker can report. `guitar` and `piano` come from Demucs htdemucs_6s (#66). `vocals` is
+ * separated but never transcribed since #66; results from older workers may still carry vocal notes.
+ */
+export const STEMS = ['drums', 'bass', 'vocals', 'other', 'guitar', 'piano'] as const;
 export const Stem = z.enum(STEMS);
 export type Stem = z.infer<typeof Stem>;
 

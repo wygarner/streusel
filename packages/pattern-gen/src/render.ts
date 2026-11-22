@@ -26,6 +26,10 @@ const PITCHED: {
   sound: string;
 }[] = [
   { stem: 'bass', instrument: 'bass', sound: 'sawtooth' },
+  // Until #66 splits rhythm from lead, a guitar stem is one `guitar` part. Built-in synths only, so
+  // the sound always loads (the original timbre is a non-goal).
+  { stem: 'guitar', instrument: 'guitar', sound: 'square' },
+  { stem: 'piano', instrument: 'keys', sound: 'triangle' },
   { stem: 'other', instrument: 'other', sound: 'triangle' },
 ];
 

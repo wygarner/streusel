@@ -60,7 +60,7 @@ RETURNING *;
 - **Stage:** set `stage` when each stage starts.
 - **Finish:** set `status`, `stage = NULL`, `finished_at = now()`, plus `result` or `error`.
 - **Errors:** a pipeline exception fails the job right away with `worker_failed`. It isn't retried, because the upload is deleted in `finally`. Retries happen only when a worker dies mid-job (its lease expires) and the upload is still there. Unreadable audio fails with `unsupported_format`, and audio over `MAX_AUDIO_SECONDS` with `too_long` (its probed duration is recorded).
-- **Contract:** before `complete`, the result is validated against `packages/shared/schema/conversion-result.schema.json`, which is generated from the TS types (`pnpm --filter @streusel/shared schema`, checked for drift in CI). A result that fails validation fails the job with `worker_failed`.
+- **Contract:** before `complete`, the result is validated against `packages/shared/schema/conversion-result.schema.json`, which is generated from the TS types (`pnpm --filter @streusel/shared schema`, checked for drift in CI). `contract.py` also checks what JSON Schema can't express, as the shared zod refinements do: pitched notes end after they start, and `sections` (#66, optional) each end after they start, in order, without overlapping. A result that fails validation fails the job with `worker_failed`.
 
 ## Upload deletion (worker)
 

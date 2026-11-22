@@ -362,3 +362,64 @@ describe('AI contracts (#57)', () => {
     expect(AI_BODY_LIMIT_BYTES).toBe(512 * 1024);
   });
 });
+
+describe('ConversionResult (#66 structure fields)', () => {
+  const note = (stem: string) => ({
+    kind: 'pitched',
+    stem,
+    startSec: 0,
+    endSec: 0.5,
+    midi: 52,
+    velocity: 0.8,
+  });
+  const base = { durationSec: 16, tempoBpm: 120, notes: [note('bass')] };
+
+  it('still accepts results from older workers (no sections, no downbeat, vocal notes)', () => {
+    expect(ConversionResult.safeParse({ ...base, notes: [note('vocals')] }).success).toBe(true);
+  });
+
+  it('accepts guitar and piano notes, a downbeat and ordered sections', () => {
+    const result = {
+      ...base,
+      notes: [note('guitar'), note('piano')],
+      downbeatSec: 0.25,
+      sections: [
+        { startSec: 0.25, endSec: 8.25, group: 0 },
+        { startSec: 8.25, endSec: 16, group: 1 },
+      ],
+    };
+    expect(ConversionResult.parse(result)).toEqual(result);
+    expect(ConversionResult.safeParse({ ...base, downbeatSec: null }).success).toBe(true);
+  });
+
+  it.each([
+    ['a section that ends before it starts', [{ startSec: 4, endSec: 2, group: 0 }]],
+    [
+      'overlapping sections',
+      [
+        { startSec: 0, endSec: 8, group: 0 },
+        { startSec: 6, endSec: 12, group: 1 },
+      ],
+    ],
+    [
+      'sections out of order',
+      [
+        { startSec: 8, endSec: 16, group: 1 },
+        { startSec: 0, endSec: 8, group: 0 },
+      ],
+    ],
+    ['a group past Z', [{ startSec: 0, endSec: 8, group: 26 }]],
+    ['a fractional group', [{ startSec: 0, endSec: 8, group: 0.5 }]],
+    [
+      'more than 64 sections',
+      Array.from({ length: 65 }, (_, i) => ({ startSec: i, endSec: i + 1, group: 0 })),
+    ],
+  ])('rejects %s', (_name, sections) => {
+    expect(ConversionResult.safeParse({ ...base, sections }).success).toBe(false);
+  });
+
+  it('rejects a negative downbeat and unknown stems', () => {
+    expect(ConversionResult.safeParse({ ...base, downbeatSec: -1 }).success).toBe(false);
+    expect(ConversionResult.safeParse({ ...base, notes: [note('strings')] }).success).toBe(false);
+  });
+});
