@@ -2,6 +2,7 @@
 
 **Issue:** [#66](https://github.com/wygarner/streusel/issues/66)  
 **Status:** Ready for engineering planning  
+**Follows:** the [Streusel code standard](../code-standard/README.md) (#68). Where the two differ, the standard wins.  
 **Builds on:** [Pattern generation](../pattern-gen/README.md) (#6), [Saved tracks](../saved-tracks/README.md) (#40), the conversion worker (#5)
 
 ## User problem and outcome
@@ -104,7 +105,6 @@ A person converting audio they have the rights to on Imports, then opening the i
 ## Open product questions
 
 1. Is a simplified chord progression (one or two chords per bar) acceptable, or should rhythm guitar keep its rhythm, with chords played in the original strum timing?
-2. Is per-section muting enough, or does the user also need one switch to mute an instrument across the whole song?
 
 ## Risks
 

@@ -7,7 +7,7 @@ status: ready-for-engineering-planning
 
 # Product brief: Structured imports
 
-Durable product doc: [docs/product-docs/features/structured-imports/README.md](../../docs/product-docs/features/structured-imports/README.md). The doc is the source of truth; this brief summarizes it for planning.
+Durable product doc: [docs/product-docs/features/structured-imports/README.md](../../docs/product-docs/features/structured-imports/README.md). The doc is the source of truth; this brief summarizes it for planning. Code layout follows the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68), which settles naming, grouping, muting, visuals and sliders.
 
 ## Problem and intended outcome
 
@@ -98,7 +98,6 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 ## Open questions
 
 1. Is a simplified progression acceptable, or should chords keep the original strum rhythm?
-2. Is per-section muting enough, or is a song-wide mute per instrument needed?
 
 ## Risks
 
