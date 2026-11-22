@@ -30,7 +30,10 @@ interface Stored {
   savedAt: string;
 }
 
-export async function mockApi(page: Page) {
+export async function mockApi(
+  page: Page,
+  { conversionState = 'ready' }: { conversionState?: 'ready' | 'disabled' | 'not_set_up' } = {},
+) {
   const sections: Record<string, Stored[]> = { library: [], imports: [], patterns: [] };
   let clock = Date.parse('2026-11-18T12:00:00Z');
   const now = () => new Date((clock += 60_000)).toISOString();
@@ -46,6 +49,7 @@ export async function mockApi(page: Page) {
       route.fulfill({ status, json: body ?? undefined });
     // Create's Chat checks this when Create shows (#57). Chat turns are faked in ai.spec.ts.
     if (url.pathname === '/api/ai/status') return reply(200, { configured: true });
+    if (url.pathname === '/api/jobs/status') return reply(200, { state: conversionState });
     if (url.pathname === '/api/jobs' && method === 'POST') return reply(201, { jobId: JOB_ID });
     if (url.pathname === `/api/jobs/${JOB_ID}`) {
       return reply(200, {

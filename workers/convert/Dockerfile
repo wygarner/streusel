@@ -22,6 +22,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     HF_HOME=/app/models/hf \
     TORCH_HOME=/app/models/torch \
     CONVERSION_RESULT_SCHEMA=/app/contract/conversion-result.schema.json \
+    SEPARATION_MODEL_SCHEMA=/app/contract/separation-model.json \
+    MODELS_DIR=/models \
     STORAGE_DIR=/data \
     WORKER_DEVICE=cpu
 WORKDIR /app
@@ -29,9 +31,10 @@ COPY workers/convert/pyproject.toml workers/convert/uv.lock ./
 RUN uv sync --locked --extra ml --no-dev --no-install-project
 COPY workers/convert/src ./src
 COPY packages/shared/schema/conversion-result.schema.json /app/contract/
+COPY packages/shared/schema/separation-model.json /app/contract/
 RUN uv sync --locked --extra ml --no-dev \
- && mkdir -p /app/models /data \
- && chown -R worker /app/models /data
+ && mkdir -p /app/models /data /models \
+ && chown -R worker /app/models /data /models
 USER worker
 # Bake the model weights into the image so a fresh deploy needs no downloads.
 RUN python -m streusel_convert warmup

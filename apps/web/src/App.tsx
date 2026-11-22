@@ -33,9 +33,13 @@ export interface AppProps {
  * conversion is still saved to Imports when it finishes while the user is elsewhere.
  */
 export function App({ sourceUrl, timings }: AppProps) {
-  const tracks = useTracks({ starterCode: STARTER_CODE });
-  const conversion = useConversion({ onSaved: tracks.importSaved, timings });
   const { route, known } = useRoute();
+  const tracks = useTracks({ starterCode: STARTER_CODE });
+  const conversion = useConversion({
+    onSaved: tracks.importSaved,
+    timings,
+    enabled: route === 'imports',
+  });
   // A browser-held AI key from before #57 is no longer used: don't leave it behind.
   useEffect(removeRetired, []);
   // Sounds loads its own player, so it mounts on the first visit only (Create's player isn't slowed

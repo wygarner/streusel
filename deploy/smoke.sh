@@ -48,6 +48,14 @@ ai_status=$(curl -fsS "$BASE/api/ai/status") || fail "/api/ai/status unreachable
 [[ "$ai_status" =~ ^\{\"configured\":(true|false)\}$ ]] || fail "/api/ai/status returned an unexpected body"
 echo "smoke: AI configured=${BASH_REMATCH[1]}"
 
+conversion_status=$(curl -fsS "$BASE/api/jobs/status") || fail "/api/jobs/status unreachable"
+conversion_state=$(echo "$conversion_status" | field state)
+if [[ "$conversion_state" == not_set_up ]]; then
+  fail "conversion is not set up; run: docker compose run --rm worker fetch-models"
+fi
+[[ "$conversion_state" == ready ]] || fail "conversion state=${conversion_state:-<none>}"
+echo "smoke: conversion ready"
+
 WORK=$(mktemp -d)
 TRACK_NAME="smoke-$(date +%s)"
 RENAMED_TRACK="$TRACK_NAME-renamed"

@@ -24,6 +24,16 @@ async function convertOnImports(page: Page) {
   await expect(page.getByText(/Saved to Imports as/)).toBeVisible();
 }
 
+test('before model setup, Imports explains the command and accepts no audio', async ({ page }) => {
+  await mockApi(page, { conversionState: 'not_set_up' });
+  await page.goto('/imports');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('one-time model setup');
+  await expect(alert).toContainText('docker compose run --rm worker fetch-models');
+  await expect(page.getByLabel('Audio file')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Convert' })).toBeDisabled();
+});
+
 test('convert on Imports → listed → open in Create → plays; the list survives a reload', async ({
   page,
 }) => {

@@ -15,19 +15,22 @@ All configuration is environment variables. A restart picks up a change. Nothing
 | `DATABASE_URL` | `postgres://streusel:streusel@localhost:54320/streusel` (dev compose) | **Yes** in any shared environment | Postgres connection |
 | `STORAGE_DIR` | `./data` | | Directory shared with the worker. Uploads live under `uploads/` for at most an hour |
 | `TRACKS_DIR` | `./tracks` | | Library, Imports and Patterns `.js` files (`library/`, `imports/`, `patterns/`). Track and pattern names, previews and paths are user content and must never be logged |
+| `MODELS_DIR` | `./models` | | Operator-fetched conversion models and their verified manifest (#76). The API reads only `manifest.json`; before it matches the required model, `GET /jobs/status` reports `not_set_up` and uploads are refused before their body is read |
 | `TRUST_PROXY` | `false` | | Set `true` behind the reverse proxy so rate limits use the real client IP |
 | `ANTHROPIC_API_KEY` | unset | **Yes** | Server-only key for Create AI (#57). Unset or empty means AI isn't configured: `GET /ai/status` reports `{ configured: false }`, `POST /ai/messages` returns 503 `ai_not_configured`, and `/health` stays `ok`. Read only by `apps/api/src/ai/provider.ts`; never logged, returned, or passed to the web or worker. Compose passes it from `.env` to the API only. The web has no key of its own: Chat shows setup guidance when this is unset |
 
 ## Worker
 
-Shared with the API: `DATABASE_URL`, `STORAGE_DIR`, `RELEASE`, `LOG_LEVEL`, `MAX_AUDIO_SECONDS`, `WORKER_DEVICE`.
+Shared with the API: `DATABASE_URL`, `STORAGE_DIR`, `MODELS_DIR`, `RELEASE`, `LOG_LEVEL`, `MAX_AUDIO_SECONDS`, `WORKER_DEVICE`.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `LEASE_SECONDS` | `120` | Job lease. The worker heartbeats every third of it |
 | `POLL_SECONDS` | `2` | Sleep between claims when the queue is empty |
 | `CONVERSION_RESULT_SCHEMA` | repo path; `/app/contract/…` in the image | JSON Schema for results |
-| `HF_HUB_OFFLINE` | `1` in the image | Models come from the image only. A running worker makes no network calls for models |
+| `SEPARATION_MODEL_SCHEMA` | repo path; `/app/contract/…` in the image | Required model name, official URL, size and SHA-256 |
+| `MODELS_DIR` | `./models`; `/models` in Compose | Verified operator-fetched Demucs weights. The worker hashes them before claiming jobs and never writes here while running |
+| `HF_HUB_OFFLINE` | `1` in the image | A running worker makes no network calls for models. Demucs loads only verified files from `MODELS_DIR`; Basic Pitch ships in its package |
 
 ## Operator settings (config switches)
 
@@ -57,7 +60,7 @@ Compose passes the operator settings below through to the API and worker, and bu
 | `TRACKS_HOST_DIR` | `./tracks` | | Host folder bind-mounted read/write into the API at `/tracks` |
 | `ANTHROPIC_API_KEY` | empty | **Yes** | Passed to the API only (see [API](#api)). Empty means Create AI isn't configured. `docker compose config` prints it, so don't share that output |
 
-Images: API and worker run as uid 10001 and share the `uploads` volume at `/data`. The API image sets `STORAGE_DIR=/data`, `TRACKS_DIR=/tracks` and `TRUST_PROXY=true` (it always sits behind Caddy); Compose sets its `HOST=0.0.0.0`. Only the API mounts the tracks folder.
+Images: API and worker run as uid 10001 and share the `uploads` volume at `/data`. The API image sets `STORAGE_DIR=/data`, `TRACKS_DIR=/tracks` and `TRUST_PROXY=true` (it always sits behind Caddy); Compose sets its `HOST=0.0.0.0`. Only the API mounts the tracks folder. The API and worker also share the persistent `models` volume at `/models`: read-only in the API and read-write in the worker only for the explicit `fetch-models` command. A normal worker process only reads it.
 
 ## Web (bundled into the client, so public values only)
 

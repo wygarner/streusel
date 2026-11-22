@@ -1,6 +1,7 @@
 import {
   ApiErrorResponse,
   CreateJobResponse,
+  ConversionStatusResponse,
   JobStatusResponse,
   type ApiErrorCode,
   type JobId,
@@ -79,4 +80,8 @@ export async function createJob(file: Blob): Promise<JobId> {
 
 export function getJob(jobId: JobId): Promise<JobStatusResponse> {
   return request(`/jobs/${encodeURIComponent(jobId)}`, { method: 'GET' }, JobStatusResponse);
+}
+
+export function getConversionStatus() {
+  return request('/jobs/status', { method: 'GET' }, ConversionStatusResponse);
 }

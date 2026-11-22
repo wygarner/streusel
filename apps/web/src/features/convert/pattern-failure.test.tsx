@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App, STARTER_CODE } from '../../App';
@@ -24,6 +24,7 @@ it('shows a recoverable plain error when pattern generation fails, without resub
   window.history.replaceState(null, '', '/imports');
   const user = userEvent.setup();
   render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+  await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
   await user.upload(
     screen.getByLabelText('Audio file'),
     new File([new Uint8Array([1])], 'a.wav', { type: 'audio/wav' }),

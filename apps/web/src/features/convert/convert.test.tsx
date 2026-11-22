@@ -15,6 +15,7 @@ async function submit(file = audio()) {
   window.history.replaceState(null, '', '/imports');
   const user = userEvent.setup();
   render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+  await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
   await user.upload(screen.getByLabelText('Audio file'), file);
   await user.click(screen.getByRole('button', { name: 'Convert' }));
   return user;
@@ -29,6 +30,33 @@ afterEach(() => {
 });
 
 describe('conversion flow', () => {
+  it.each([
+    ['not_set_up', 'Conversion needs a one-time model setup'],
+    ['disabled', 'Conversion is turned off'],
+  ] as const)('disables uploads while conversion is %s', async (state, message) => {
+    window.history.replaceState(null, '', '/imports');
+    const { requests } = fakeApi({ conversionStatus: json({ state }) });
+    render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByLabelText('Audio file')).toBeDisabled();
+    expect(
+      requests.some((request) => request.method === 'POST' && request.url === '/api/jobs'),
+    ).toBe(false);
+  });
+
+  it('checks model setup again without uploading audio', async () => {
+    window.history.replaceState(null, '', '/imports');
+    const replies = [json({ state: 'not_set_up' }), json({ state: 'ready' })];
+    const { requests } = fakeApi({
+      conversionStatus: () => replies.shift() ?? json({ state: 'ready' }),
+    });
+    const user = userEvent.setup();
+    render(<App sourceUrl="https://example.org/src" timings={FAST} />);
+    await user.click(await screen.findByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
+    expect(requests.filter((request) => request.url === '/api/jobs/status')).toHaveLength(2);
+  });
+
   it('shows each stage, then saves the generated source to Imports without touching the editor', async () => {
     const stagesSeen = new Set<string>();
     const { requests, tracks } = fakeApi({
@@ -87,7 +115,6 @@ describe('conversion flow', () => {
     [415, 'unsupported_format'],
     [413, 'too_large'],
     [429, 'rate_limited'],
-    [503, 'conversion_disabled'],
     [400, 'bad_request'],
   ] as const)('shows a plain message when the upload is refused (%i %s)', async (status, code) => {
     fakeApi({ post: json({ error: code }, status) });

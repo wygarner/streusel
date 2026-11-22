@@ -45,6 +45,7 @@ export const API_ERROR_CODES = [
   'already_imported',
   'tracks_full',
   'tracks_unavailable',
+  'conversion_not_set_up',
   ...AI_FAILURE_CODES,
 ] as const;
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

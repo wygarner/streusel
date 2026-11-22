@@ -30,7 +30,7 @@ RESULT = {
 def fake_convert(result=RESULT, raises=None, sleep=0.0, stages=("separating", "transcribing")):
     seen = []
 
-    def convert(path, *, max_seconds, device, on_stage):
+    def convert(path, *, max_seconds, device, models_dir, on_stage):
         seen.append(path.read_bytes())
         for s in stages:
             on_stage(s)
@@ -118,7 +118,7 @@ def test_heartbeat_extends_the_lease(conn, cfg, log):
     job_id = insert_job(conn, cfg.storage_dir)
     leases = []
 
-    def convert(path, *, max_seconds, device, on_stage):
+    def convert(path, *, max_seconds, device, models_dir, on_stage):
         for _ in range(3):
             time.sleep(0.6)
             leases.append(job_row(conn, job_id)["locked_until"])
@@ -142,7 +142,14 @@ def test_run_loop_processes_queued_jobs_and_sweeps(conn, cfg, log, monkeypatch):
     job_ids = [insert_job(conn, cfg.storage_dir) for _ in range(2)]
 
     stop = threading.Event()
-    thread = threading.Thread(target=run, args=(cfg, fake_convert(), log, stop))
+
+    class Ready:
+        required = type("Required", (), {"name": "htdemucs"})()
+
+        def state(self):
+            return "ready"
+
+    thread = threading.Thread(target=run, args=(cfg, fake_convert(), log, stop, Ready()))
     thread.start()
     deadline = time.time() + 10
     while time.time() < deadline:
@@ -154,3 +161,22 @@ def test_run_loop_processes_queued_jobs_and_sweeps(conn, cfg, log, monkeypatch):
 
     assert [job_row(conn, j)["status"] for j in job_ids] == ["succeeded", "succeeded"]
     assert list((cfg.storage_dir / "uploads").iterdir()) == []
+
+
+def test_run_loop_does_not_claim_without_models(conn, cfg, log):
+    job_id = insert_job(conn, cfg.storage_dir)
+
+    class Missing:
+        required = type("Required", (), {"name": "htdemucs"})()
+
+        def state(self):
+            return "missing"
+
+    stop = threading.Event()
+    thread = threading.Thread(target=run, args=(cfg, fake_convert(), log, stop, Missing()))
+    thread.start()
+    time.sleep(0.15)
+    stop.set()
+    thread.join(timeout=5)
+
+    assert job_row(conn, job_id)["status"] == "queued"

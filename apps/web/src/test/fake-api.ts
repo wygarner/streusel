@@ -174,6 +174,7 @@ export function fakeApi({
   polls = [],
   ai,
   aiStatus = json({ configured: true }),
+  conversionStatus = json({ state: 'ready' }),
   tracks = new FakeTracks(),
   trackReplies = {},
 }: {
@@ -182,6 +183,7 @@ export function fakeApi({
   /** Answers POST /api/ai/messages (see `aiStream`). */
   ai?: Reply;
   aiStatus?: Reply;
+  conversionStatus?: Reply;
   tracks?: FakeTracks;
   /** A function returning undefined falls through to the in-memory backend. */
   trackReplies?: Record<string, Reply | Reply[] | (() => Response | Error | undefined)>;
@@ -200,6 +202,7 @@ export function fakeApi({
     currentInit = init;
     requests.push({ url, method, headers: new Headers(init.headers), body: init.body });
     if (method === 'GET' && url === '/api/ai/status') return resolve(aiStatus);
+    if (method === 'GET' && url === '/api/jobs/status') return resolve(conversionStatus);
     if (method === 'POST' && url === '/api/ai/messages') {
       if (!ai) throw new Error('unexpected AI request');
       return resolve(ai);
