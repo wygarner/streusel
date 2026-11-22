@@ -1,7 +1,7 @@
 # Pattern generation from conversion results
 
 **Issue:** [#6](https://github.com/wygarner/streusel/issues/6)  
-**Status:** Ready for engineering planning
+**Status:** Implemented. Since #68 PR 3, output follows the [Streusel code standard](../code-standard/README.md), and vocals are no longer rendered (#66).
 
 ## User problem and outcome
 

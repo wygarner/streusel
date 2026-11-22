@@ -7,6 +7,7 @@ import { DRUM_SAMPLES } from './drums.js';
 import { generatePattern, PatternGenError } from './generate.js';
 import { evaluateHeadless, type HeadlessEvent } from './headless.js';
 import { midiToName } from './render.js';
+import { checkStandard } from './standard.js';
 
 const FIXTURE_DIR = join(import.meta.dirname, '..', 'fixtures');
 const fixtures = readdirSync(FIXTURE_DIR)
@@ -55,7 +56,10 @@ describe('generatePattern', () => {
       const cellCycles = 1 / 16;
       const remaining = [...events];
       const expected = new Set<string>();
-      for (const n of result.notes) {
+      // Vocals are never rendered (#66): Streusel doesn't transcribe them.
+      for (const n of result.notes.filter(
+        (note) => note.kind === 'drum' || note.stem !== 'vocals',
+      )) {
         const id = n.kind === 'drum' ? `s:${DRUM_SAMPLES[n.hit]}` : `midi:${n.midi}`;
         const cycle = n.startSec / barSec;
         const match = events.find(
@@ -89,10 +93,11 @@ describe('generatePattern', () => {
     const allowed = new Set(Object.values(DRUM_SAMPLES));
     expect(allowed.size).toBe(DRUM_HITS.length);
     for (const e of events) expect(allowed.has(String(e.value.s))).toBe(true);
-    expect(code.match(/^\s+s\(/gm)).toHaveLength(8);
+    expect(code.match(/^ {2}[a-z]+: s\(/gm)).toHaveLength(8);
+    for (const hit of DRUM_HITS) expect(code).toContain(`  ${hit}: s(`);
 
     const basic = generatePattern(fixture('drums-basic')).code;
-    expect(basic.match(/^\s+s\(/gm)).toHaveLength(3);
+    expect(basic.match(/^ {2}[a-z]+: s\(/gm)).toHaveLength(3);
   });
 
   it('repeated-bar shorthand schedules the same events as the expanded bars', async () => {
@@ -108,29 +113,73 @@ describe('generatePattern', () => {
     expect(a.events).toEqual(b.events);
   });
 
-  it('every stem block and every line can be commented out and still evaluates', async () => {
+  it('every part line and every mix line can be commented out and still evaluates', async () => {
     const { code } = generatePattern(fixture('multi-stem'));
     const lines = code.split('\n');
-    const patternLines = lines
+    const partLines = lines
       .map((l, i) => [l, i] as const)
-      .filter(([l]) => /^ {2}(s|note)\(/.test(l));
-    expect(patternLines.length).toBeGreaterThan(4);
-    for (const [, i] of patternLines) {
-      const muted = lines.map((l, j) => (j === i ? `// ${l}` : l)).join('\n');
-      await expect(evaluateHeadless(muted, { cycles: 1 })).resolves.toBeDefined();
-    }
-    for (const stem of ['drums', 'bass', 'vocals', 'other']) {
-      let inBlock = false;
-      const muted = lines
-        .map((l) => {
-          if (/^ {2}\/\/ /.test(l)) inBlock = l.trim() === `// ${stem}`;
-          else if (l === ')') inBlock = false;
-          return inBlock ? `// ${l}` : l;
-        })
-        .join('\n');
-      const { events } = await evaluateHeadless(muted, { cycles: 2 });
+      .filter(([l]) => /^ {2}[a-z]+: s\(/.test(l));
+    const mixLines = lines
+      .map((l, i) => [l, i] as const)
+      .filter(([l]) => /^ {2}.*\.color\(/.test(l));
+    expect(partLines.length).toBe(2);
+    expect(mixLines.length).toBe(3);
+    const mute = (indexes: number[]) =>
+      lines.map((l, j) => (indexes.includes(j) ? `// ${l}` : l)).join('\n');
+    const full = await evaluateHeadless(code, { cycles: 2 });
+    for (const [, i] of [...partLines, ...mixLines]) {
+      const { events } = await evaluateHeadless(mute([i]), { cycles: 2 });
       expect(events.length).toBeGreaterThan(0);
+      expect(events.length).toBeLessThan(full.events.length);
     }
+    // Muting every drum part leaves the drums mix line valid (an empty stack is silence).
+    const noDrums = await evaluateHeadless(mute(partLines.map(([, i]) => i)), { cycles: 2 });
+    expect(
+      noDrums.events.some(
+        (e) => 's' in e.value && e.value.s !== 'sawtooth' && e.value.s !== 'triangle',
+      ),
+    ).toBe(false);
+    expect(noDrums.events.length).toBeGreaterThan(0);
+  });
+
+  it.each(fixtures.filter((f) => f.name !== 'empty'))(
+    '$name: follows the code standard for imports',
+    ({ result }) => {
+      expect(checkStandard(generatePattern(result).code, { kind: 'import' })).toEqual({
+        ok: true,
+        failures: [],
+      });
+    },
+  );
+
+  it('colours every instrument and gives each a volume slider', async () => {
+    const { code } = generatePattern(fixture('multi-stem'));
+    const { events } = await evaluateHeadless(code, { cycles: 1 });
+    const colours = new Map<string, Set<unknown>>();
+    for (const e of events) {
+      const key = String(e.value.s);
+      colours.set(key, (colours.get(key) ?? new Set()).add(e.value.color));
+    }
+    expect(colours.get('bd')).toEqual(new Set(['orange']));
+    expect(colours.get('sawtooth')).toEqual(new Set(['dodgerblue']));
+    expect(colours.get('triangle')).toEqual(new Set(['silver']));
+    for (const e of events) expect(e.value.gain).toBe(0.8);
+  });
+
+  it('never renders vocals, even from older results that carry vocal notes', () => {
+    const { code } = generatePattern(fixture('multi-stem'));
+    expect(
+      fixture('multi-stem').notes.some((n) => n.kind === 'pitched' && n.stem === 'vocals'),
+    ).toBe(true);
+    expect(code).not.toMatch(/vocal/i);
+  });
+
+  it('names nothing from the source audio: only the fixed header', () => {
+    const { code } = generatePattern(fixture('multi-stem'));
+    const comments = code.split('\n').filter((l) => l.trim().startsWith('//'));
+    expect(comments[0]).toBe(
+      '// @details Imported from audio with Streusel. Sections, instruments and chords are estimates.',
+    );
   });
 
   it('derives a tempo when the result has none', () => {
@@ -142,7 +191,7 @@ describe('generatePattern', () => {
   it('falls back to 120 BPM when timing is too sparse to derive one', () => {
     const g = generatePattern(fixture('sparse-no-tempo'));
     expect(g).toMatchObject({ tempoSource: 'fallback', bpm: 120 });
-    expect(g.code.startsWith('setcps(120/60/4)')).toBe(true);
+    expect(g.code.split('\n')[1]).toBe('setcpm(120/4)');
   });
 
   it('uses the conversion tempo when present', () => {
@@ -157,6 +206,11 @@ describe('generatePattern', () => {
     const { cps, events } = await evaluateHeadless(code, { cycles: 4 });
     expect(cps).toBe(0.5);
     expect(events).toEqual([]);
+    // No instruments to group or mix, but the header, tempo and piano roll still follow the standard.
+    expect(checkStandard(code, { kind: 'import' }).failures.map((f) => f.code)).toEqual([
+      'instruments',
+      'mix',
+    ]);
   });
 
   it('names every MIDI note so Strudel reads it back', () => {

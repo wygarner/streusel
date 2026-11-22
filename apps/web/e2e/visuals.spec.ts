@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // Strudel visuals and sliders in Create (#68, task brief E4–E8). Patterns still run only in the
@@ -150,4 +151,21 @@ test('dragging a slider rewrites the code and changes the playing value without 
   await page.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.locator('.cm-content')).toContainText('slider(800, 100, 4000, 10)');
+});
+
+test('a generated import plays with its piano roll and one volume slider per instrument', async ({
+  page,
+}) => {
+  // pattern-gen's reviewed snapshot for a drums + bass + other result (#68 PR 3).
+  const code = readFileSync(
+    new URL('../../../packages/pattern-gen/__snapshots__/multi-stem.strudel.js', import.meta.url),
+    'utf8',
+  );
+  await setEditor(page, code);
+  await play(page);
+  // No pattern error in the editor pane (the Chat tab's AI-setup alert is unrelated: no API in e2e).
+  await expect(page.getByRole('region', { name: 'Editor' }).getByRole('alert')).toHaveCount(0);
+  await expect(page.locator(PLAYER)).not.toHaveClass(/h-0/);
+  await expect(page.locator('.cm-strudel-slider input')).toHaveCount(3);
+  await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
 });
