@@ -1,8 +1,12 @@
-setcps(120/60/4)
+// @details Imported from audio with Streusel. Sections, instruments and chords are estimates.
+setcpm(120/4)
 
+// Drums: one part per line
+const drums = {
+  crash: s("<~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ cr ~ ~ ~ ~ ~] ~>"),
+}
+
+// Mix: one line per instrument. Comment a line out to mute that instrument.
 stack(
-  // drums
-  s("<~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ cr ~ ~ ~ ~ ~] ~>"),
-  // vocals
-  note("<[~ ~ e4@7 ~ ~ ~ ~ ~ ~ g4] ~!2>").s("triangle"),
-)
+  stack(...Object.values(drums)).color("orange").gain(slider(0.8, 0, 1)),
+).pianoroll()

@@ -65,7 +65,7 @@ describe('conversion flow', () => {
     };
     expect(body.jobId).toBe(JOB_ID);
     expect(body.name).toMatch(/^Import \d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/);
-    expect(body.code).toContain('setcps(120/60/4)');
+    expect(body.code).toContain('setcpm(120/4)');
     expect(body.code).toContain('s("<[bd ~ ~ ~');
     expect(body.code).toContain('note("<[c2@4');
     expect(tracks.names('imports')).toEqual([body.name]);

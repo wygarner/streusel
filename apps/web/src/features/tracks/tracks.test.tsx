@@ -99,7 +99,7 @@ describe('auto-saving conversions to Imports', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Download .js' }));
     expect(click).toHaveBeenCalledTimes(1);
-    expect(await created[0]!.text()).toContain('setcps(120/60/4)');
+    expect(await created[0]!.text()).toContain('setcpm(120/4)');
 
     // Retry saves it.
     failSave = false;
@@ -119,7 +119,7 @@ describe('auto-saving conversions to Imports', () => {
     await convert(user);
     await user.click(await screen.findByRole('button', { name: 'Open in Create' }));
     expect(window.location.pathname).toBe('/create');
-    expect(editorText()).toContain('setcps(120/60/4)');
+    expect(editorText()).toContain('setcpm(120/4)');
     expect(screen.getByText('Unsaved track')).toBeVisible();
   });
 
@@ -142,7 +142,7 @@ describe('auto-saving conversions to Imports', () => {
     await user.click(screen.getByRole('button', { name: 'Open in Create' }));
     await waitFor(() => expect(window.location.pathname).toBe('/create'));
     expect(screen.getByText(`Copy of import “${tracks.names('imports')[0]}”`)).toBeVisible();
-    expect(editorText()).toContain('setcps(120/60/4)');
+    expect(editorText()).toContain('setcpm(120/4)');
   });
 });
 

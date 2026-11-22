@@ -19,24 +19,36 @@ Strudel's visuals (`pianoroll`, `punchcard`, `scope`, `spectrum`, `spiral`, `pit
 
 ## Output
 
-```js
-setcps(120/60/4)
+The output follows the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68):
 
+```js
+// @details Imported from audio with Streusel. Sections, instruments and chords are estimates.
+setcpm(120/4)
+
+// Drums: one part per line
+const drums = {
+  kick: s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
+  snare: s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!2>"),
+}
+
+// Bass
+const bass = note("<[a1@8 e2@8]!2>").s("sawtooth")
+
+// Mix: one line per instrument. Comment a line out to mute that instrument.
 stack(
-  // drums
-  s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
-  s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!2>"),
-  // bass
-  note("<[a1@8 e2@8]!2>").s("sawtooth"),
-)
+  stack(...Object.values(drums)).color("orange").gain(slider(0.8, 0, 1)),
+  bass.color("dodgerblue").gain(slider(0.8, 0, 1)),
+).pianoroll()
 ```
 
-- One cycle = one 4/4 bar = 16 sixteenth-note cells. `setcps(bpm/60/4)` comes first.
-- One comment-headed block per stem, in the order `drums, bass, vocals, other`. Every pattern line ends with a comma, so commenting out a line or a whole block leaves valid code. Empty stems are left out.
-- Drums: one `s(...)` line per non-empty hit type. Map: kick `bd`, snare `sd`, hihat `hh`, openhat `oh`, clap `cp`, tom `lt`, crash `cr`, ride `rd`.
-- Pitched: one `note(...)` line per stem. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds: bass `sawtooth`, vocals and other `triangle`.
+- One cycle = one 4/4 bar = 16 sixteenth-note cells. The fixed `@details` header comes first, then `setcpm(bpm/4)`.
+- One named group per instrument, in the order `drums`, `bass`, `other`. Instruments with no notes are left out.
+  - Drums are an object with one `hit: s(...)` field per non-empty hit type. Commenting out a field mutes that part; an empty object is silence. Map: kick `bd`, snare `sd`, hihat `hh`, openhat `oh`, clap `cp`, tom `lt`, crash `cr`, ride `rd`.
+  - A pitched instrument is one `note(...)` value. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds: bass `sawtooth`, other `triangle`.
+- **Vocals are never rendered**: Streusel doesn't transcribe them (#66). Vocal notes in older results are dropped.
+- The mix `stack(...)` has one line per instrument with its fixed colour (`INSTRUMENT_COLORS`) and a volume `slider(0.8, 0, 1)`. Each line ends with a comma, so commenting one out mutes that instrument and leaves valid code. The mix ends with `.pianoroll()`.
 - Each bar is one element of `<…>`. A run of identical bars is written `bar!n`, and a fully silent bar is `~`. With more than 4 elements, the string becomes a multi-line backtick string, one element per line.
-- An empty result produces `setcps(...)`, a comment, and `silence`.
+- An empty result produces the header, `setcpm(...)`, a comment, and `silence.pianoroll()`.
 
 ## Code standard check
 
@@ -52,7 +64,7 @@ stack(
 | `pianoroll` | The code ends with `.pianoroll(…)` |
 | `sliders` | `import` only: every mix line has a `slider(…)` |
 
-`detail` names instruments and colours only, never a copy of the code. Generated output doesn't follow the standard yet; that lands in #68 PR 3.
+`detail` names instruments and colours only, never a copy of the code. Every non-empty generated import passes `checkStandard(kind: 'import')` (tested per fixture). An empty one has no instruments to group or mix.
 
 ## Tempo
 
