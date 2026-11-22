@@ -5,6 +5,8 @@ import {
   type CatalogGroup,
   type GroupId,
   type PLAYER_ERROR_CODES,
+  type SliderId,
+  type SliderSpec,
 } from '../../protocol/player';
 
 export type PlayerStatus =
@@ -24,6 +26,13 @@ export interface PreviewTarget {
 
 const PREVIEW_ID = /^p\d+$/;
 
+/** The sliders in the code of one evaluation, and that code (to check positions before showing them). */
+export interface SliderSet {
+  evalId: string;
+  code: string;
+  sliders: SliderSpec[];
+}
+
 /** Parent side of the sandboxed player. All traffic goes through the typed protocol. */
 export function usePlayer() {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
@@ -33,6 +42,13 @@ export function usePlayer() {
   const [previewing, setPreviewing] = useState<PreviewTarget | null>(null);
   const previewId = useRef<string | null>(null);
   const seq = useRef(0);
+  // Whether the playing code draws a Strudel visual (Create shows the player below the editor).
+  const [visual, setVisual] = useState(false);
+  const [sliders, setSliders] = useState<SliderSet | null>(null);
+  const evaluated = useRef<{ id: string; code: string } | null>(null);
+  // Slider drags are sent at most once per animation frame, latest value per slider.
+  const pendingSliders = useRef(new Map<SliderId, number>());
+  const sliderFrame = useRef<number | null>(null);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -63,9 +79,17 @@ export function usePlayer() {
           break;
         case 'playing':
           setStatus({ kind: 'playing' });
+          setVisual(msg.visual === true);
           break;
+        case 'sliders': {
+          const sent = evaluated.current;
+          if (sent && sent.id === msg.id)
+            setSliders({ evalId: msg.id, code: sent.code, sliders: msg.sliders });
+          break;
+        }
         case 'stopped':
           setStatus({ kind: 'ready' });
+          setVisual(false);
           break;
         case 'error':
           setStatus(
@@ -84,8 +108,32 @@ export function usePlayer() {
     const target = frameRef.current?.contentWindow;
     if (!target) return;
     setStatus({ kind: 'starting' });
-    sendToPlayer(target, { v: 1, type: 'evaluate', id: `e${++seq.current}`, code });
+    const id = `e${++seq.current}`;
+    evaluated.current = { id, code };
+    sendToPlayer(target, { v: 1, type: 'evaluate', id, code });
   }, []);
+
+  /** Sends a dragged slider value. Coalesced to one message per slider per animation frame. */
+  const setSlider = useCallback((sliderId: SliderId, value: number) => {
+    pendingSliders.current.set(sliderId, value);
+    if (sliderFrame.current !== null) return;
+    sliderFrame.current = requestAnimationFrame(() => {
+      sliderFrame.current = null;
+      const target = frameRef.current?.contentWindow;
+      const values = [...pendingSliders.current];
+      pendingSliders.current.clear();
+      if (!target) return;
+      for (const [id, v] of values)
+        sendToPlayer(target, { v: 1, type: 'slider', sliderId: id, value: v });
+    });
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (sliderFrame.current !== null) cancelAnimationFrame(sliderFrame.current);
+    },
+    [],
+  );
 
   /** Asks the player to preview one catalog entry. The player builds the phrase; no code is sent. */
   const preview = useCallback((group: GroupId, name: string) => {
@@ -111,8 +159,11 @@ export function usePlayer() {
     catalog,
     previewing,
     previewId: previewing?.id ?? null,
+    visual,
+    sliders,
     play,
     preview,
     stop,
+    setSlider,
   };
 }

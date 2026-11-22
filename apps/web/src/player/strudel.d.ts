@@ -3,6 +3,27 @@
 
 declare module '@strudel/core' {
   export function evalScope(...modules: unknown[]): Promise<unknown[]>;
+  export interface Pattern {
+    queryArc(begin: number, end: number): unknown[];
+  }
+  export const Pattern: { prototype: Pattern };
+  /** A pattern whose value is read from `accessor` on every query (used for sliders). */
+  export function ref(accessor: () => unknown): Pattern;
+}
+
+declare module '@strudel/draw' {
+  export function getDrawContext(id?: string, options?: unknown): CanvasRenderingContext2D | null;
+  export function cleanupDraw(clearScreen?: boolean, id?: string): void;
+  export class Drawer {
+    constructor(
+      onDraw: (haps: never[], time: number, drawer: never, painters: never[]) => void,
+      drawTime: number[],
+    );
+    drawTime: number[];
+    start(scheduler: unknown): void;
+    stop(): void;
+    invalidate(scheduler?: unknown): void;
+  }
 }
 
 declare module '@strudel/mini' {
@@ -17,6 +38,7 @@ declare module '@strudel/tonal' {
 
 declare module '@strudel/transpiler' {
   export function transpiler(code: string, options?: unknown): { output: string };
+  export function registerWidgetType(type: string): void;
 }
 
 declare module '@strudel/webaudio' {
@@ -31,10 +53,13 @@ declare module '@strudel/webaudio' {
   export interface Repl {
     evaluate(code: string): Promise<unknown>;
     stop(): void;
+    scheduler: unknown;
   }
   export function webaudioRepl(options: {
     transpiler: (code: string, options?: unknown) => { output: string };
     onEvalError?: (err: unknown) => void;
+    afterEval?: (result: { meta?: { widgets?: unknown[] } }) => void;
+    onToggle?: (started: boolean) => void;
   }): Repl;
   export function getAudioContext(): AudioContext;
   export function initAudio(options?: unknown): Promise<void>;

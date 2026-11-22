@@ -26,6 +26,14 @@ import {
   pinMap,
   type SampleMap,
 } from '../sounds/sources';
+import {
+  afterEvaluate,
+  beforeEvaluate,
+  clearVisuals,
+  createDrawer,
+  setSlider,
+  setupVisuals,
+} from './visuals';
 
 type SoundData = {
   type?: string;
@@ -158,10 +166,20 @@ const fallbackCatalog = (): CatalogGroup[] =>
       : { id, status: 'unavailable' },
   );
 let lastEvalError: unknown = null;
+let lastWidgets: unknown[] = [];
+const drawer = createDrawer();
 const repl = webaudio.webaudioRepl({
   transpiler,
   onEvalError: (error: unknown) => {
     lastEvalError = error;
+  },
+  afterEval: ({ meta }) => {
+    lastWidgets = meta?.widgets ?? [];
+    drawer.invalidate(repl.scheduler);
+  },
+  onToggle: (started) => {
+    if (started) drawer.start(repl.scheduler);
+    else drawer.stop();
   },
 });
 const ctx = webaudio.getAudioContext();
@@ -201,10 +219,16 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   cancelPreview();
   if (!(await withAudio(msg))) return;
   lastEvalError = null;
+  lastWidgets = [];
+  beforeEvaluate();
   await repl.evaluate(msg.code);
-  if (lastEvalError)
+  if (lastEvalError) {
     post({ v: 1, type: 'error', id: msg.id, code: 'eval', message: errorMessage(lastEvalError) });
-  else post({ v: 1, type: 'playing', id: msg.id });
+    return;
+  }
+  const { visual, sliders } = afterEvaluate(lastWidgets);
+  post({ v: 1, type: 'sliders', id: msg.id, sliders });
+  post({ v: 1, type: 'playing', id: msg.id, visual });
 }
 function findCatalogEntry(group: GroupId, name: string): CatalogEntry | null {
   const found = catalog.find((candidate) => candidate.id === group);
@@ -236,6 +260,7 @@ async function preload(group: GroupId, entry: CatalogEntry): Promise<void> {
 async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promise<void> {
   cancelPreview();
   repl.stop();
+  clearVisuals();
   const entry = findCatalogEntry(msg.group, msg.name);
   if (!entry) {
     console.warn('Sound preview rejected', { group: msg.group, name: msg.name });
@@ -293,11 +318,16 @@ document.getElementById('start')?.addEventListener('click', () => {
 window.addEventListener('message', (event) => {
   const msg = readFromParent(event, window.parent);
   if (!msg) return;
+  if (msg.type === 'slider') {
+    setSlider(msg.sliderId, msg.value);
+    return;
+  }
   if (msg.type === 'stop') {
     pending = null;
     cancelPreview();
     document.body.classList.remove('blocked');
     repl.stop();
+    clearVisuals();
     post({ v: 1, type: 'stopped' });
     return;
   }
@@ -307,7 +337,7 @@ window.addEventListener('message', (event) => {
   );
 });
 void (async () => {
-  await core.evalScope(core, mini, tonal, webaudio);
+  await core.evalScope(core, mini, tonal, webaudio, setupVisuals());
   try {
     catalog = await loadSounds();
   } catch {

@@ -17,7 +17,8 @@ export { DOWNLOAD_NAME } from '../../lib/download';
 
 /**
  * Create's editor pane (#46): one toolbar with every Create control, the editor filling the rest, and
- * the sandboxed player. Export is copy and download only: no share links.
+ * the sandboxed player below it. The player is hidden unless audio needs a click or the playing code
+ * draws a Strudel visual, which it draws inside its own frame (#68). Export is copy and download only.
  */
 export function PatternPanel({
   code,
@@ -53,7 +54,7 @@ export function PatternPanel({
   /** Filled with this player's stop, so a sound preview can stop it. */
   stopRef?: MutableRefObject<(() => void) | null>;
 }) {
-  const { frameRef, status, play, stop } = usePlayer();
+  const { frameRef, status, play, stop, visual, sliders, setSlider } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const empty = code.trim().length === 0;
   useEffect(() => {
@@ -125,15 +126,6 @@ export function PatternPanel({
           {status.message}
         </Alert>
       )}
-      <div className="shrink-0 px-3">
-        <PlayerFrame
-          frameRef={frameRef}
-          title="Pattern player"
-          blocked={status.kind === 'audio_blocked'}
-          spacing={status.kind === 'audio_blocked' ? 'my-2' : ''}
-        />
-      </div>
-
       <CodeEditor
         ref={editorRef}
         value={code}
@@ -145,7 +137,19 @@ export function PatternPanel({
         resetKey={resetKey}
         onSelectionChange={onSelectionChange}
         className="min-h-0 flex-1 overflow-hidden"
+        sliders={sliders}
+        onSlider={setSlider}
       />
+
+      <div className="shrink-0">
+        <PlayerFrame
+          frameRef={frameRef}
+          title="Pattern player"
+          blocked={status.kind === 'audio_blocked'}
+          visual={visual}
+          spacing={status.kind === 'audio_blocked' ? 'my-2 px-3' : ''}
+        />
+      </div>
     </section>
   );
 }
