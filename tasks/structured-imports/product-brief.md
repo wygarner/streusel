@@ -15,14 +15,14 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 
 **Outcome:** an import reads like a song chart.
 
-- **Song sections:** named blocks (`intro`, `verse`, `chorus`, `bridge`…), each written once, with an arrangement that plays them in song order.
+- **Song sections:** unclassified blocks lettered `section A`, `section B`… in order of first appearance, each written once, with an arrangement that plays them in song order.
 - **Instrument parts:** a labelled, independently mutable part per instrument in each section (`drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `other`).
 - **No vocals:** all vocal transcription is removed. Imports have no vocal part, and the sung melody doesn't reappear in another part.
 - **Chords:** chordal parts are written as chord names (`C`, `Am7`, `G/B`) instead of individual notes. Bass and lead stay as notes.
 
 ## Scope
 
-- Detect song sections and repeats, label them from a fixed list, and use a neutral `section A` name when unsure.
+- Detect song sections and repeats, and letter them in order of first appearance. No role classification.
 - Identify instrument parts beyond the four stems, including a rhythm and lead guitar split, falling back to `guitar` or `other`.
 - Recognize chords in chordal parts on the bar grid. Keep notes for any stretch that can't be named.
 - New generated layout: tempo, an "estimates" comment, section blocks with instrument parts, then the arrangement. Playing one section alone is a simple, discoverable one-line change.
@@ -35,6 +35,7 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 - Any vocal transcription (melody, lyrics, harmonies).
 - Tabs, strumming or picking patterns, or extended jazz harmony.
 - Timbre-matched sounds.
+- Classifying sections by role (intro, verse, chorus, bridge, outro…).
 - User-chosen structure or labels, or re-structuring existing imports.
 - Migrating or rewriting existing imports, which are read-only (#40).
 - Any AI or external service in conversion.
@@ -45,7 +46,7 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 The full list is in the [product doc § Acceptance criteria](../../docs/product-docs/features/structured-imports/README.md#acceptance-criteria). In summary:
 
 1. Fixture sections are detected within one bar, repeats are written once, and the arrangement plays them in order.
-2. Labels: the most repeated full-band section is `chorus`, plus `intro` and `outro` where applicable. Otherwise a neutral name. No unnumbered duplicates.
+2. Sections are lettered in order of first appearance, with the same letter for every repeat. No role names appear in the code or comments.
 3. Each section lists only the instruments playing in it, in a fixed order. Commenting out any part keeps the code valid.
 4. Separate `rhythm guitar` and `lead guitar` parts appear when both roles exist. Otherwise one correctly named part.
 5. Chordal parts use chord names from the supported list, with at least 90% of fixture bars having the correct root and major or minor quality.
@@ -74,13 +75,14 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 ## Assumptions
 
 - Chord timing is simplified to the harmonic rhythm (about one or two chords per bar), not every strum.
-- Section names come from `intro, verse, pre-chorus, chorus, bridge, solo, breakdown, outro`, and instrument names from `drums, bass, rhythm guitar, lead guitar, keys, other` (plus `guitar` as a fallback).
+- Instrument names come from `drums, bass, rhythm guitar, lead guitar, keys, other` (plus `guitar` as a fallback).
 
 ## Decisions already made
 
 - Classified as an **enhancement** to import.
 - Chords apply to chordal parts only.
-- Fixed name lists with neutral fallbacks.
+- Sections are not classified by role, only lettered (operator decision, 2026-11-22).
+- Fixed instrument names with neutral fallbacks.
 - No vocal transcription (operator decision, 2026-11-22).
 - New conversions only.
 
@@ -101,11 +103,11 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 ## Risks
 
 - Default Demucs has no guitar or keys stem, and nothing separates rhythm from lead. The split relies on role detection.
-- Verse and chorus labelling is heuristic.
+- Section boundaries and repeat matching on real recordings are untested.
 - Chord accuracy on real recordings is untested. All tuning so far is on synthesized audio.
 - Conversion time (about 151 s for 4 minutes on CPU) and the 3.2 GB image may grow.
 - A cross-cutting contract change touches the worker, shared contracts, pattern-gen and fixtures.
 
 ## Source request (summarized)
 
-The operator asked for three changes to imports: write chords instead of notes, split the song into sections (intro, chorus, bridge, etc.), and split it into instrument parts (bass line, drums, rhythm guitar, lead guitar, etc.). A follow-up asked to remove all vocal transcription.
+The operator asked for three changes to imports: write chords instead of notes, split the song into sections (intro, chorus, bridge, etc.), and split it into instrument parts (bass line, drums, rhythm guitar, lead guitar, etc.). Follow-ups asked to remove all vocal transcription and not to classify sections by role.

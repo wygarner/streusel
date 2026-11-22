@@ -10,10 +10,10 @@ A finished import today is one `stack(...)` with a block per Demucs stem (`drums
 
 - Harmony appears as individual pitches like `[c4,e4,g4]`, not as chords like `C`, so the user has to work out the progression themselves.
 - The sung melody appears as a `vocals` note part, which most users don't want in an instrumental remix.
-- The song has no shape. Intro, verse, chorus and bridge all sit in one long list of bars, so the user can't find "the chorus" or loop or rework one part.
+- The song has no shape. Intro, verse, chorus and bridge all sit in one long list of bars, so the user can't find a part of the song that repeats, or loop or rework it.
 - The instruments are named after the separation model, not after what a musician plays. Guitar, keys and pads all land in `other`, and there is no split between a rhythm part and a lead line.
 
-**Outcome:** an import reads like a song chart. The code is organized into **named song sections** played in order, each section has a **labelled part per instrument**, and chordal parts are written as **chord names**. A user can open an import and quickly find the chorus, see its chord progression, and mute or rewrite the lead guitar.
+**Outcome:** an import reads like a song chart. The code is organized into **song sections** played in order, each section has a **labelled part per instrument**, and chordal parts are written as **chord names**. A user can open an import and quickly find each distinct section, see its chord progression, and mute or rewrite the lead guitar.
 
 ## Target user
 
@@ -24,9 +24,9 @@ A person converting audio they have the rights to on Imports, then opening the i
 ### Overall layout of an imported track
 
 - The code opens with the tempo, as today, followed by one clearly labelled block per **song section**, then an **arrangement** that plays the sections in song order with their lengths in bars.
-- A section that repeats in the song (for example, a chorus heard three times) is written **once** and played several times by the arrangement. Repeats that differ noticeably are separate sections, such as `chorus` and `chorus 2`.
-- Section names come from this list: `intro`, `verse`, `pre-chorus`, `chorus`, `bridge`, `solo`, `breakdown`, `outro`. If Streusel can't tell what a section is, it uses a neutral name such as `section A` rather than guessing. Names are lowercase, numbered when there is more than one (`verse 2`), and are valid, readable identifiers in the code.
-- A short comment at the top of the file says that section names, instrument names and chords are **estimates** from the audio.
+- A section that repeats in the song (for example, a part heard three times) is written **once** and played several times by the arrangement. Repeats that differ noticeably are separate sections, such as `section B` and `section B2`.
+- **Sections are not classified.** Streusel does not name sections by their role (intro, verse, chorus, bridge and so on). Each distinct section gets a neutral letter in order of first appearance: `section A`, `section B`, `section C`… The arrangement's order and repeats (for example `A B C B C D C`) show the song's form. The user can rename sections in the code if they want. Names are valid, readable identifiers in the code.
+- A short comment at the top of the file says that section boundaries, instrument names and chords are **estimates** from the audio.
 - The user can play a single section on its own by changing one obvious line (for example, by playing that section instead of the arrangement). Engineering chooses the exact Strudel form; the requirement is that it is simple and easy to discover from the code's comments.
 
 ### Instrument parts within a section
@@ -61,6 +61,7 @@ A person converting audio they have the rights to on Imports, then opening the i
 - Exact voicings, inversions beyond slash chords, or extended jazz harmony (9, 11, 13, alterations).
 - Separating more than one instance of the same instrument (for example, two lead guitars) beyond the rhythm and lead split.
 - Choosing sounds that match the original timbre (for example, a distorted-guitar sample). Default sounds only.
+- Classifying sections by role (intro, verse, chorus, bridge, outro…).
 - Letting the user pick the structure, labels or instruments before or during conversion, or re-running structuring on an existing import.
 - Rewriting or upgrading existing imports.
 - Sending any audio or conversion result to an AI provider to label sections or instruments. Structuring is done locally by Streusel's own conversion.
@@ -68,8 +69,8 @@ A person converting audio they have the rights to on Imports, then opening the i
 
 ## Acceptance criteria
 
-1. **Sections.** For synthetic fixtures with a known structure (for example intro → verse → chorus → verse → chorus → bridge → chorus → outro), the import contains one block per distinct section and an arrangement in song order. Section boundaries fall within one bar of the truth. Repeated sections are written once and reused.
-2. **Section names.** In those fixtures, the most repeated full-band section is called `chorus`, the opening is `intro`, and the closing is `outro`, except where the opening or closing is part of a repeated section. Where the label isn't determinable, a neutral `section X` name is used. No name repeats unnumbered.
+1. **Sections.** For synthetic fixtures with a known structure (for example A B C B C D C E), the import contains one block per distinct section and an arrangement in song order. Section boundaries fall within one bar of the truth. Repeated sections are written once and reused.
+2. **Section names.** Sections are lettered in order of first appearance, with the same letter for every repeat of a section. No role names (`intro`, `verse`, `chorus`, `bridge`, `outro`…) appear in generated code or comments.
 3. **Instruments.** Each section lists only the instruments that play in it, in the fixed order, each with a clear label. Commenting out any single instrument line or block, in any section, leaves code that still evaluates.
 4. **Rhythm and lead guitar.** In a fixture with a chordal guitar and a single-line guitar, the import has separate `rhythm guitar` and `lead guitar` parts. In a fixture with only one guitar role, it has a single correctly named part.
 5. **Chords.** In fixtures with known progressions, chordal parts are written as chord names. At least 90% of bars have the correct root and quality (major or minor) at the generated tempo, and every chord name comes from the supported symbol list.
@@ -87,13 +88,14 @@ A person converting audio they have the rights to on Imports, then opening the i
 - **No provider key on the server path for this feature, and no AI.** Conversion doesn't call Anthropic or any other external service. Any new model is baked into the worker image and runs offline (`HF_HUB_OFFLINE=1`), like the current ones.
 - **Untrusted code stays sandboxed.** Imports are still untrusted code. They run only in the opaque-origin player and never in the parent app. The lists keep their rule of never running or previewing code.
 - **Logging.** Logs keep today's fields only: job ID, byte size, duration, format, stage and status. Chord progressions, section names, instrument lists and track names are not logged. They describe the user's audio.
-- No filenames, titles or artist names appear in generated code or comments. Section and instrument names come only from the fixed lists above.
+- No filenames, titles or artist names appear in generated code or comments. Section names are letters only, and instrument names come only from the fixed list above.
 
 ## Decisions and assumptions
 
 - **Decision:** this is an **enhancement** to the existing import (conversion + pattern-gen + auto-save), not a new feature.
 - **Decision:** chords apply to chordal parts only. Bass and lead stay as notes.
-- **Decision:** section and instrument names come from fixed lists, with neutral fallbacks instead of low-confidence guesses.
+- **Decision (operator, 2026-11-22):** sections are not classified by role. They are lettered `section A`, `section B`… in order of first appearance.
+- **Decision:** instrument names come from a fixed list, with neutral fallbacks instead of low-confidence guesses.
 - **Decision:** new conversions only. Existing imports are not migrated.
 - **Assumption:** the user prefers the shorter, editable chord progression over a note-for-note copy of the strumming.
 - **Decision (operator, 2026-11-22):** remove all vocal transcription. Imports have no vocal part. The vocals are separated out only so they don't bleed into instrument parts.
@@ -107,7 +109,7 @@ A person converting audio they have the rights to on Imports, then opening the i
 ## Risks
 
 - **Instrument identification is limited by separation.** Demucs's default model has no guitar or keys stem, and no model separates rhythm from lead. The split depends on role detection, which may be unreliable on dense mixes.
-- **Section labelling is heuristic.** Telling verse from chorus is unreliable, especially in songs without a clear chorus. Neutral fallbacks limit the damage, but they may be common.
+- **Section detection quality.** Boundaries and repeat matching on real recordings are untested. A slightly varied repeat may get a new letter, or two different parts may share one.
 - **Chord recognition quality on real recordings is unknown.** The current thresholds were tuned on synthesized audio only (stack.md § Conversion models).
 - **Conversion time and image size** may grow if new models are added (today about 151 s for 4 minutes on CPU, and a 3.2 GB worker image).
 - **A larger contract change** touches the worker, shared contracts, pattern-gen, fixtures and snapshots together.
