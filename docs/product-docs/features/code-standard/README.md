@@ -94,7 +94,7 @@ These rules define what the user sees. The example is illustrative: engineering 
 |---|---|
 | **Imports** (pattern-gen) | Every new import follows the full standard. #66 builds on it. |
 | **Create agent** | A track the agent writes from scratch follows the standard. When it edits a user's file, it follows the file's existing style and changes only what the user asked for. This keeps the current "keep everything the user didn't ask to change" rule. Exception: when the user asks for a piano roll, the agent colours and labels the parts it shows (§8). A new prompt version teaches the standard, and the eval checks it. |
-| **New track** (#93) | The code a new track starts from, on first load and after **New**, follows the full standard with labels: the header, `setcpm(120/4)`, a `drums` group with a four-on-the-floor kick (`bd*4`) and offbeat hats, one orange mix line labelled `drums` with a volume slider, and `.pianoroll({ labels: 1 })`. Its comment still points to writing your own pattern or converting audio on Imports. |
+| **New track** (#93) | The code a new track starts from, on first load and after **New**, follows the full standard with labels: the header, `setcpm(120/4)`, a `drums` group with a four-on-the-floor kick (`bd*4`) and offbeat hats, each with its own volume slider (#95), one orange mix line labelled `drums`, and `.pianoroll({ labels: 1 })`. Its comment still points to writing your own pattern or converting audio on Imports. |
 | **Panel inserts** | Sound and bank inserts stay small fragments, but any starter code they write follows the standard's form (quotes, names, comma-ended lines). Inserting a saved **Pattern** copies the user's own code unchanged. |
 | **Existing files** | Saved tracks, imports and patterns are never rewritten. |
 
@@ -182,6 +182,7 @@ Strudel has no official style guide. The conventions above come from Strudel's d
 - **Decision (operator, 2026-11-22):** Create shows the visual below the editor.
 - **Decision (operator, 2026-11-23):** whenever the Create chat adds a piano roll, it is colour-coordinated and labelled with instrument names, in new files and in edits that ask for it. This applies to the Create chat only; imports are unchanged.
 - **Decision (operator, 2026-11-23, #93):** new tracks start with a four-on-the-floor kick and offbeat hats, a volume slider and a labelled piano roll, following the standard.
+- **Decision (operator, 2026-11-23, #95):** the new-track starter has separate volume sliders for the kick and the hats instead of one drums slider.
 - **Decision:** `setcpm(<bpm>/4)` replaces `setcps(...)` in generated code.
 - **Decision:** the agent keeps a user's existing style when editing their file.
 - **Assumption:** the agent adds sliders sparingly: when asked, or for the one or two parameters most likely to be tweaked.

@@ -20,13 +20,13 @@ setcpm(120/4)
 // Drums: a four-on-the-floor kick with offbeat hats.
 // Write your own pattern here, or convert audio on Imports.
 const drums = {
-  kick: s("bd*4"),
-  hats: s("[~ hh]*4").gain(0.6),
+  kick: s("bd*4").gain(slider(0.8, 0, 1)),
+  hats: s("[~ hh]*4").gain(slider(0.6, 0, 1)),
 }
 
 // Mix: one line per instrument. Comment a line out to mute it.
 stack(
-  stack(...Object.values(drums)).color("orange").label("drums").gain(slider(0.8, 0, 1)),
+  stack(...Object.values(drums)).color("orange").label("drums"),
 ).pianoroll({ labels: 1 })
 ```
 
@@ -38,5 +38,7 @@ stack(
 4. The starter still counts as "no unsaved changes". Dragging the slider or editing the code makes the track unsaved, as any edit does.
 
 **Non-goals:** changing saved tracks, imports or the agent's output; a choice of starter templates.
+
+**Update (operator, 2026-11-23, #95):** the kick and the hats each have their own volume slider, replacing the single drums slider.
 
 **Risks:** the starter sets the tempo at 120 BPM, as today. A user who expects a blank page can select all and delete.

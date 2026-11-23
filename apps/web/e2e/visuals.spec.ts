@@ -170,14 +170,14 @@ test('a generated import plays with its piano roll and one volume slider per ins
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
 });
 
-test('a new track plays its four-on-the-floor starter with a slider and a piano roll (#93)', async ({
+test('a new track plays its four-on-the-floor starter with kick and hats sliders and a piano roll (#93, #95)', async ({
   page,
 }) => {
   // The editor holds the starter code on first load.
   await expect(page.locator('.cm-content')).toContainText('kick: s("bd*4")');
   await expect(page.locator('.cm-strudel-slider input')).toHaveCount(0); // ranges come after a run
   await play(page);
-  await expect(page.locator('.cm-strudel-slider input')).toHaveCount(1);
+  await expect(page.locator('.cm-strudel-slider input')).toHaveCount(2); // kick and hats (#95)
   const frame = page.locator(PLAYER);
   await expect(frame).not.toHaveClass(/h-0/);
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
