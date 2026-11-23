@@ -78,6 +78,7 @@ These rules define what the user sees. The example is illustrative: engineering 
 
 - Streusel uses **Strudel's own visuals**: `pianoroll`, `punchcard`, `scope`, `spectrum`, `spiral`, `pitchwheel`, their inline `_` forms, and `.color()`. Streusel adds visuals of its own only if a real need appears later.
 - **By default, every generated track ends with a piano roll**, the visual most used in Strudel's examples and the community. Each instrument has a **fixed colour** that is the same in every Streusel track, so the user learns, for example, that bass is always the same colour.
+- **Create chat piano rolls are coloured and labelled** (2026-11-23). Whenever the Create chat adds a piano roll, in a new file or in an edit the user asked for, each part it shows has its instrument's fixed colour and a label with the instrument's name (`.label("trumpet")`, drawn with `.pianoroll({ labels: 1 })`). Two parts in the same group share a colour and are told apart by their labels. Imports and panel inserts don't add labels. Task: [create-pianoroll-labels](../../../../tasks/create-pianoroll-labels/product-brief.md).
 - **Create shows the visual below the editor while the track plays**, without hiding or shrinking the code to an unusable size. It also works for visuals written by the user or the agent.
 - A visual never plays sound by itself, and Stop clears or freezes it.
 
@@ -92,7 +93,7 @@ These rules define what the user sees. The example is illustrative: engineering 
 | Producer | What changes |
 |---|---|
 | **Imports** (pattern-gen) | Every new import follows the full standard. #66 builds on it. |
-| **Create agent** | A track the agent writes from scratch follows the standard. When it edits a user's file, it follows the file's existing style and changes only what the user asked for. This keeps the current "keep everything the user didn't ask to change" rule. A new prompt version teaches the standard, and the eval checks it. |
+| **Create agent** | A track the agent writes from scratch follows the standard. When it edits a user's file, it follows the file's existing style and changes only what the user asked for. This keeps the current "keep everything the user didn't ask to change" rule. Exception: when the user asks for a piano roll, the agent colours and labels the parts it shows (§8). A new prompt version teaches the standard, and the eval checks it. |
 | **Panel inserts** | Sound and bank inserts stay small fragments, but any starter code they write follows the standard's form (quotes, names, comma-ended lines). Inserting a saved **Pattern** copies the user's own code unchanged. |
 | **Existing files** | Saved tracks, imports and patterns are never rewritten. |
 
@@ -153,7 +154,7 @@ Strudel has no official style guide. The conventions above come from Strudel's d
 ## Acceptance criteria
 
 1. **Imports** match the standard in every snapshot fixture: header, `setcpm`, named material, instrument groups with named parts, lettered sections and arrangement, chord names, a default piano roll with fixed instrument colours, and one volume slider per instrument.
-2. **Create agent:** eval fixtures that ask for a new track produce code that follows the standard (header, named instrument groups, piano roll, fixed colours). Edit fixtures still keep the user's existing style and code. The previous and new prompt versions are reported separately.
+2. **Create agent:** eval fixtures that ask for a new track produce code that follows the standard (header, named instrument groups, piano roll, fixed colours). Edit fixtures still keep the user's existing style and code. The previous and new prompt versions are reported separately. From prompt v5: new tracks' mix lines carry instrument labels, and an edit that asks for a piano roll gets a coloured, labelled one.
 3. **Inserts:** starter snippets follow the standard's form, and inserting a saved Pattern still copies it unchanged.
 4. **Visuals:** in Create, pressing Play on any track containing a Strudel visual (`pianoroll`, `punchcard`, `scope`, `spectrum`, `spiral`, `pitchwheel`, or an inline `_` form) shows it below the editor while the track plays, without hiding the editor. Stop clears or freezes it. A track without a visual shows nothing extra.
 5. **Sliders:** `slider(...)` in Create renders as a draggable control in the editor. Dragging changes the playing sound within a fraction of a second without restarting playback, and evaluating again keeps the dragged value.
@@ -178,6 +179,7 @@ Strudel has no official style guide. The conventions above come from Strudel's d
 - **Decision (operator, 2026-11-22):** the piano roll is on by default in every generated track (not commented out), and each instrument has a fixed colour.
 - **Decision (operator, 2026-11-22):** imports include one volume slider per instrument group.
 - **Decision (operator, 2026-11-22):** Create shows the visual below the editor.
+- **Decision (operator, 2026-11-23):** whenever the Create chat adds a piano roll, it is colour-coordinated and labelled with instrument names, in new files and in edits that ask for it. This applies to the Create chat only; imports are unchanged.
 - **Decision:** `setcpm(<bpm>/4)` replaces `setcps(...)` in generated code.
 - **Decision:** the agent keeps a user's existing style when editing their file.
 - **Assumption:** the agent adds sliders sparingly: when asked, or for the one or two parameters most likely to be tweaked.
