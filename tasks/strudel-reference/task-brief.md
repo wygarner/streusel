@@ -73,4 +73,4 @@ Product AC 1–9 hold, covered by the unit and e2e tests above. The existing wor
 |---|---|---|---|
 | `new-feature/88-strudel-reference` | `develop` | Product docs (#89) | Merged |
 | `develop` (direct docs commit) | — | This task brief | Committed 2026-11-23 |
-| `new-feature/88-strudel-reference-tab` | `develop` | Implementation, subtasks 1–5 | PR open |
+| `new-feature/88-strudel-reference-tab` | `develop` | Implementation, subtasks 1–5 | Merged in [#90](https://github.com/wygarner/streusel/pull/90) (`d23d0b4`), 2026-11-23 |
