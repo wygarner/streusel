@@ -1,7 +1,7 @@
 # Structured imports: chords, song sections and instrument parts
 
 **Issue:** [#66](https://github.com/wygarner/streusel/issues/66)  
-**Status:** Implementation in progress. The additive contract is merged; worker structure and rendering PRs are in progress.
+**Status:** Implementation in progress. The additive result contract and the worker structure step are merged; the real-recording check passed (2026-11-23); rendering is under review.
 
 **Follows:** the [Streusel code standard](../code-standard/README.md) (#68). Where the two differ, the standard wins.  
 **Builds on:** [Pattern generation](../pattern-gen/README.md) (#6), [Saved tracks](../saved-tracks/README.md) (#40), the conversion worker (#5)

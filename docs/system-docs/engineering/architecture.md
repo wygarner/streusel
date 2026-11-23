@@ -54,10 +54,11 @@ browser ──upload──▶ API ──▶ temp storage (STORAGE_DIR/uploads, �
                                                  4. write note events, tempo and structure to the job record
 browser ◀──poll── API ◀──────────────────────────┘
    │
-   └─ note events + structure → Strudel code (shared TS package, runs in browser and CI)
+   └─ note events + structure → sectioned Strudel code
+      (shared TS package, runs in the browser and in CI)
 ```
 
-The worker returns **note events and structural timing, not code**. Generating Strudel code, naming chords and assigning neutral section letters are plain TypeScript (`packages/pattern-gen`). That keeps rendering unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Output format, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
+The worker returns **note events and structural timing, not code**. Generating Strudel code, naming chords, assigning neutral section letters and splitting guitar roles (for stored or future results that carry guitar notes; the current worker doesn't emit them) are plain TypeScript (`packages/pattern-gen`). That keeps the musical rendering unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Output format, fallbacks, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
 
 ## Out of scope for v1
 

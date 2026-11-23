@@ -34,12 +34,12 @@ const A = {
 }
 
 const song = [[8, A]]
-const group = (g) => g === undefined ? silence : g instanceof Object && !g._Pattern ? stack(...Object.values(g)) : g
-const play = (name) => arrange(...song.map(([bars, section]) => [bars, group(section[name])]))
+const group = (g) => g === undefined ? silence : Object.getPrototypeOf(g) === Object.prototype ? stack(...Object.values(g)) : g
+const play = (part) => arrange(...song.map(([bars, section]) => [bars, group(part(section))]))
 
 stack(
-  play("drums").color('orange').gain(slider(0.8, 0, 1)),
-  play("rhythmGuitar").color("limegreen").gain(slider(0.8, 0, 1)),
+  play((section) => section.drums).color('orange').gain(slider(0.8, 0, 1)),
+  play((section) => section.rhythmGuitar).color("limegreen").gain(slider(0.8, 0, 1)),
 ).pianoroll({ fold: 1 });
 `;
 

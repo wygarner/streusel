@@ -1,12 +1,19 @@
 // @details Imported from audio with Streusel. Sections, instruments and chords are estimates.
 setcpm(120/4)
 
-// Drums: one part per line
-const drums = {
-  crash: s("<~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ cr ~ ~ ~ ~ ~] ~>"),
+// Section A
+const A = {
+  drums: {
+    crash: s("<~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ cr ~ ~ ~ ~ ~] ~>"),
+  },
 }
 
-// Mix: one line per instrument. Comment a line out to mute that instrument.
+// Arrangement: section, length in bars. To hear one section alone, replace song with [[bars, A]].
+const song = [[3, A]]
+const group = (g) => g === undefined ? silence : Object.getPrototypeOf(g) === Object.prototype ? stack(...Object.values(g)) : g
+const play = (part) => arrange(...song.map(([bars, section]) => [bars, group(part(section))]))
+
+// Mix: one line per instrument. Comment a line out to mute it everywhere.
 stack(
-  stack(...Object.values(drums)).color("orange").gain(slider(0.8, 0, 1)),
+  play((section) => section.drums).color("orange").gain(slider(0.8, 0, 1)),
 ).pianoroll()

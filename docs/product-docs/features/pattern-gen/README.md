@@ -1,7 +1,7 @@
 # Pattern generation from conversion results
 
 **Issue:** [#6](https://github.com/wygarner/streusel/issues/6)  
-**Status:** Implemented. Since #68 PR 3, output follows the [Streusel code standard](../code-standard/README.md), and vocals are no longer rendered (#66).
+**Status:** Implemented. Output follows the [Streusel code standard](../code-standard/README.md), vocals are not rendered, and #66's section, instrument-role, chord and strum rendering is under review.
 
 ## User problem and outcome
 
@@ -11,10 +11,10 @@ The target user is the person converting their own audio in Streusel. Pattern ge
 
 ## Product behavior
 
-- Given a valid conversion result, Streusel produces executable Strudel source with an explicit tempo and a `stack(...)` layout.
+- Given a valid conversion result, Streusel produces executable Strudel source with an explicit tempo, reusable lettered section objects, a readable arrangement and a song-wide `stack(...)` mix.
 - It quantizes onsets to a 16th-note grid. It uses the conversion tempo when present; when it is absent, it derives a tempo from the event spacing. If the input has too little timing information to derive one, it uses 120 BPM so an otherwise valid result remains playable.
 - Drums render as a separate readable mini-notation line for each non-empty hit type. The supported conversion hit names map to the Strudel default-bank sample names.
-- Pitched events render as note patterns. Pitched events on the same quantized onset render as a chord; separate stems remain separate commented blocks so a user can mute a stem by commenting out its block.
+- Bass, lead and uncertain pitched material render as note patterns. Confident chordal parts render as supported chord names plus a separate strum rhythm when that rhythm is readable. Every section field and song-wide mix line remains independently mutable.
 - Repeated complete bars may be abbreviated only when playback remains equivalent at the grid and pitch tolerance. Abbreviation must not make the generated source harder to edit than the uncompressed form.
 - An empty conversion result produces valid, silent, editable code rather than an error.
 - A headless evaluator can run generated or supplied Strudel code and report scheduled events over a requested number of cycles without creating audio output.
@@ -28,8 +28,8 @@ The target user is the person converting their own audio in Streusel. Pattern ge
 
 ## Acceptance criteria
 
-1. For representative drum, pitched, chord, repeated-bar, empty, and missing-tempo results, output is valid readable Strudel source with an explicit playable tempo and independently commentable stem blocks.
-2. A note-event → source → headless evaluation round trip yields the expected onsets and pitches within one 16th-note cell at the generated tempo; chords retain all constituent pitches.
+1. For representative drum, pitched, chord, repeated-bar, empty, and missing-tempo results, output is valid readable Strudel source with an explicit playable tempo, reusable sections, and independently mutable section fields and mix lines.
+2. A note-event → source → headless evaluation round trip yields the expected onsets and pitches within one 16th-note cell at the generated tempo. Named chords retain the supported root and quality pitch classes.
 3. Drum output uses only the defined conversion hit types and mapped default-bank samples.
 4. Repetition shorthand, when used, produces the same events as its expanded bars over the tested cycles.
 5. The headless evaluator is reusable by the AI eval harness and does not initialize audio.
@@ -42,7 +42,8 @@ This feature operates entirely on `ConversionResult` data in the browser or CI. 
 ## Decisions and assumptions
 
 - **Decision:** Prefer separate, non-empty drum hit-type lines over a combined drum line. This makes the converted result easier to inspect and selectively edit.
-- **Decision:** Preserve the worker's `drums`, `bass`, `vocals`, and `other` grouping in commented source blocks; no new user-facing stem taxonomy is introduced.
+- **Decision:** Map worker stems to the fixed user-facing instrument taxonomy. Guitar may split into rhythm and lead roles when confidence is high; vocals are discarded; piano is called keys.
+- **Decision:** Use the worker's optional repeated-section timing when present and one section otherwise. Section letters and chord names are derived locally from the validated result.
 - **Assumption:** The shared `ConversionResult` contract is sufficient; this feature should not need a database migration or a server API change.
 - **Engineering decision:** Exact package APIs, tempo-estimation algorithm, Strudel syntax helpers, sample-name mapping details, and compression algorithm belong in the engineering task brief, provided they meet these behaviors.
 
