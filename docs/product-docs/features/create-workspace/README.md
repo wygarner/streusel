@@ -165,6 +165,10 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - The tab's player loads the first time the tab is opened, so Create's startup is unchanged.
 - The credits stay on the Sounds page.
 
+### Reference tab
+
+*Added 2026-11-23 (Wyatt), #88.* A sixth tab, **Reference**, after Sounds: browse, search and read Strudel's function reference at the player's pinned version, and Copy or Insert a function's examples (Insert follows the rules above; nothing plays). Spec: [Strudel reference tab](../strudel-reference/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
@@ -243,6 +247,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - **Decision (Wyatt, 2026-11-19):** Patterns are **user-saved snippets**, a new saved collection on the instance. There are no built-in starter snippets in v1.
 - **Decision (Wyatt, 2026-11-19):** Tracks and Imports offer both **Insert** (at the cursor, or replacing the selection) and **Open** (replace the current file, with a prompt when there are unsaved changes).
 - **Decision (Wyatt, 2026-11-20):** the panel gets a fifth tab, **Sounds**. Its Insert puts the sound's name inline at the cursor (not a starter line).
+- **Decision (Wyatt, 2026-11-23):** the panel gets a sixth tab, **Reference** (functions only; Copy and Insert, no playback). See [Strudel reference tab](../strudel-reference/README.md).
 - **Decision (Wyatt, 2026-11-19):** Chat **applies AI changes directly** to the file, streaming, with undo. There is no diff to approve.
 - **Decision (carried from #8):** Anthropic only, the key stays in the browser, AI output never auto-plays, and there is no prompt or completion history.
 - **Assumptions:** these are marked inline above. The main ones:
