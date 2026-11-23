@@ -148,7 +148,7 @@ No new containment switch. Alerting: none (stack.md).
 |---|---|---|---|---|---|
 | Product + plan | `enhancement/66-structured-imports-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#67](https://github.com/wygarner/streusel/pull/67), `Refs #66` | merged |
 | 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests (and the matching section checks in `contract.py`) | PR [#75](https://github.com/wygarner/streusel/pull/75), `Refs #66`; independent of #68 | merged |
-| 2 | `enhancement/66-worker-structure` | `develop` | Four-stem worker with no vocal transcription, structure analysis, worker tests, stack.md and benchmark | `Refs #66`; after PR 1 | in progress; six-stem path deferred to #81 |
+| 2 | `enhancement/66-worker-structure` | `develop` | Four-stem worker with no vocal transcription, structure analysis, worker tests, stack.md and benchmark | PR [#83](https://github.com/wygarner/streusel/pull/83), `Refs #66`; after PR 1 | in review; six-stem path deferred to #81 |
 | 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | Draft PR [#80](https://github.com/wygarner/streusel/pull/80), `Refs #66`; blocked on PR 2 and AC 13 | rendering complete; draft |
 
 Don't use closing keywords in PRs 1–2, even negated ones.
