@@ -272,3 +272,50 @@ test('Reference: search, read, follow a mention, go Back and insert, with no out
   await expect(panel(page).getByRole('button', { name: /^lpf/ }).first()).toBeFocused();
   expect(outside).toEqual([]);
 });
+
+test('all six tabs fit without scrolling: labels when wide, icons when narrow (#91)', async ({
+  page,
+}) => {
+  await mockApi(page);
+  const tabs = () => page.getByRole('tablist', { name: 'Side panel' });
+  const fits = () =>
+    tabs().evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      const inside = [...list.querySelectorAll('[role="tab"]')].every((t) => {
+        const r = t.getBoundingClientRect();
+        return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.width > 0;
+      });
+      return { inside, overflows: list.scrollWidth > list.clientWidth };
+    });
+  const labelsShown = () =>
+    tabs()
+      .getByText('Reference', { exact: true })
+      .evaluate((el) => el.getBoundingClientRect().width > 1);
+
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/create');
+  await expect(panel(page)).toBeVisible();
+  expect(await fits()).toEqual({ inside: true, overflows: false });
+  expect(await labelsShown()).toBe(true);
+
+  // Shrink the panel to its minimum from the keyboard: icons, still no scrolling.
+  const handle = page.getByRole('separator', { name: 'Resize side panel' });
+  await handle.focus();
+  // Step down to the minimum (280px); one more step would hide the panel.
+  for (let i = 0; i < 10 && (await panel(page).boundingBox())!.width > 285; i++)
+    await page.keyboard.press('ArrowRight');
+  expect((await panel(page).boundingBox())!.width).toBeGreaterThan(270);
+  expect((await panel(page).boundingBox())!.width).toBeLessThanOrEqual(285);
+  expect(await fits()).toEqual({ inside: true, overflows: false });
+  expect(await labelsShown()).toBe(false);
+  // Icon-only tabs keep their names for assistive tech and as a tooltip.
+  await expect(tabs().getByRole('tab', { name: 'Reference' })).toHaveAttribute(
+    'title',
+    'Reference',
+  );
+
+  // Phone width: the panel sheet.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole('button', { name: /panel/i }).first().click();
+  expect(await fits()).toEqual({ inside: true, overflows: false });
+});
