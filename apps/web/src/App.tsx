@@ -14,7 +14,7 @@ import { SoundsPage } from './pages/SoundsPage';
 
 /**
  * What a new track starts from (first load and New, #93): the Streusel code standard (#68) with labels
- * (#84): a four-on-the-floor groove, a volume slider and a labelled piano roll.
+ * (#84): a four-on-the-floor groove, a volume slider each for the kick and hats (#95), and a labelled piano roll.
  */
 export const STARTER_CODE = `// @details Written with Streusel Create.
 setcpm(120/4)
@@ -22,13 +22,13 @@ setcpm(120/4)
 // Drums: a four-on-the-floor kick with offbeat hats.
 // Write your own pattern here, or convert audio on Imports.
 const drums = {
-  kick: s("bd*4"),
-  hats: s("[~ hh]*4").gain(0.6),
+  kick: s("bd*4").gain(slider(0.8, 0, 1)),
+  hats: s("[~ hh]*4").gain(slider(0.6, 0, 1)),
 }
 
 // Mix: one line per instrument. Comment a line out to mute it.
 stack(
-  stack(...Object.values(drums)).color("orange").label("drums").gain(slider(0.8, 0, 1)),
+  stack(...Object.values(drums)).color("orange").label("drums"),
 ).pianoroll({ labels: 1 })
 `;
 
