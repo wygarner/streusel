@@ -80,4 +80,4 @@ Product brief AC 1–5 hold. The v5 eval passes checks 15–19 on the standard f
 | Branch | Into | Purpose | Status |
 |---|---|---|---|
 | `develop` (direct docs commit) | — | Product decision, product doc amendment, this brief | Committed 2026-11-23 |
-| `enhancement/84-pianoroll-labels` | `develop` | Implementation, subtasks 1–5 (`/implement`) | PR open |
+| `enhancement/84-pianoroll-labels` | `develop` | Implementation, subtasks 1–5 (`/implement`) | Merged in [#85](https://github.com/wygarner/streusel/pull/85) (`6f7e9a3`), 2026-11-23 |
