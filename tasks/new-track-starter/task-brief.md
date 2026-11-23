@@ -19,3 +19,4 @@ status: approved
 | Branch | Into | Status |
 |---|---|---|
 | `enhancement/93-new-track-starter` | `develop` | Merged in [#94](https://github.com/wygarner/streusel/pull/94) |
+| `enhancement/95-starter-part-sliders` (#95: separate kick and hats sliders) | `develop` | Merged in [#96](https://github.com/wygarner/streusel/pull/96) |
