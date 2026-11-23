@@ -13,8 +13,14 @@ Streusel runs on your own machine only (`127.0.0.1`). It has no accounts or logi
 ```sh
 cp .env.example .env            # set POSTGRES_PASSWORD (and ANTHROPIC_API_KEY for AI)
 pnpm stack:up                   # web, API, worker, Postgres (or: docker compose up --build)
+docker compose run --rm worker fetch-models  # review the terms and enable audio conversion
 open http://127.0.0.1:8080
 ```
+
+Streusel does not redistribute Demucs model weights. The setup command shows their research-only
+terms, asks before downloading about 84 MB directly from Meta, and verifies the file. See the Demucs
+author's statements in [#327](https://github.com/facebookresearch/demucs/issues/327) and
+[#508](https://github.com/facebookresearch/demucs/issues/508).
 
 Details: [developer setup](docs/system-docs/engineering/developer-setup.md). Releases: [release strategy](docs/system-docs/operations/release-strategy.md).
 

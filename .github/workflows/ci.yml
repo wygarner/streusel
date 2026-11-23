@@ -250,6 +250,8 @@ jobs:
             [.services | to_entries[] | select(any(.value.volumes[]?; .source == "uploads")) | .key]
             | sort == ["api", "worker"]'
       - run: docker compose build
+      - name: Fetch test-only Demucs weights with explicit consent
+        run: docker compose run --rm worker fetch-models --accept-terms
       - run: docker compose up -d --wait
       - name: Every component reports this commit
         run: |

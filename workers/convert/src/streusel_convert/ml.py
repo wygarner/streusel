@@ -87,11 +87,8 @@ def _quiet():
         root.setLevel(level)
 
 
-def warmup(device: str) -> None:
-    """Loads models baked into the PR 1 image. PR 2 removes the Demucs download."""
-    from demucs.api import Separator
-
-    Separator(model="htdemucs", device=resolve_device(device), progress=False)
+def warmup() -> None:
+    """Loads the Basic Pitch model that ships inside its package; never downloads Demucs."""
     _pitch_model()
 
 

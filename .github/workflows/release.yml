@@ -71,7 +71,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Native build per architecture, pushed by digest; the manifest job stitches the tags together.
+      # Native build per architecture. It is loaded and inspected locally before anything is pushed;
+      # the manifest job later stitches the architecture digests into release tags.
       - id: build
         uses: docker/build-push-action@v7
         with:
@@ -83,15 +84,24 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ needs.gate.outputs.version }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          load: true
+          tags: ${{ env.IMAGE }}:release-candidate-${{ github.sha }}-${{ matrix.platform.arch }}
+      - name: Worker image contains no Demucs weights
+        if: matrix.image == 'worker'
+        run: deploy/check-no-weights.sh "$IMAGE:release-candidate-$GITHUB_SHA-${{ matrix.platform.arch }}"
       - name: Image reports this commit
         run: |
-          docker pull "$IMAGE@${{ steps.build.outputs.digest }}"
-          docker image inspect "$IMAGE@${{ steps.build.outputs.digest }}" \
+          docker image inspect "$IMAGE:release-candidate-$GITHUB_SHA-${{ matrix.platform.arch }}" \
             --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx "RELEASE=${{ github.sha }}"
-      - run: |
+      - name: Push the checked architecture image by digest
+        run: |
+          candidate="$IMAGE:release-candidate-$GITHUB_SHA-${{ matrix.platform.arch }}"
+          docker push "$candidate"
+          ref=$(docker image inspect "$candidate" --format '{{index .RepoDigests 0}}')
+          digest="${ref#*@}"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           mkdir -p digests
-          echo "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.image }}-${{ matrix.platform.arch }}"
+          echo "$digest" > "digests/${{ matrix.image }}-${{ matrix.platform.arch }}"
       - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.image }}-${{ matrix.platform.arch }}
