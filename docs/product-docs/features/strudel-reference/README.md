@@ -102,7 +102,7 @@ None blocking. Possible follow-ups: guide pages in the tab; looking up the funct
 - **Formatting quirks.** JSDoc text from Strudel varies (stray HTML, links to strudel.cc pages). Some entries may read awkwardly.
 - **Examples out of context.** Many examples are complete expressions. Inserted mid-file, they can leave code that doesn't run until the user adjusts it. The same holds for Tracks and Patterns inserts.
 - **Thin entries.** Some functions have short or missing descriptions. Hiding empty ones reduces noise, but users might expect them.
-- **Panel crowding.** A sixth tab makes the tab bar wider than narrow panels, so the bar scrolls sideways (allowed since #86).
+- **Panel crowding.** A sixth tab made the tab bar wider than narrow panels. Resolved by #91: the tabs switch to icons when the labels don't fit.
 
 ## Related constraints
 

@@ -1,3 +1,12 @@
+import {
+  BookOpen,
+  FileAudio,
+  Library,
+  ListMusic,
+  MessageSquare,
+  Puzzle,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { EditorHandle } from '../editor/CodeEditor';
@@ -17,6 +26,16 @@ const LABELS: Record<Tab, string> = {
   imports: 'Imports',
   sounds: 'Sounds',
   reference: 'Reference',
+};
+/** Shown instead of the labels when the panel is too narrow for all six (#91); Tracks, Imports and
+ * Sounds match the side navigation's icons. */
+const ICONS: Record<Tab, LucideIcon> = {
+  chat: MessageSquare,
+  tracks: Library,
+  patterns: Puzzle,
+  imports: FileAudio,
+  sounds: ListMusic,
+  reference: BookOpen,
 };
 
 /**
@@ -66,12 +85,23 @@ export function SidePanel({
       onValueChange={(v) => setTab(v as Tab)}
       className="flex h-full min-h-0 flex-col bg-card"
     >
-      <TabsList aria-label="Side panel">
-        {PANEL_TABS.map((t) => (
-          <TabsTrigger key={t} value={t}>
-            {LABELS[t]}
-          </TabsTrigger>
-        ))}
+      {/* All six tabs always fit (#91): they share the width, with labels when the panel is wide
+          enough and icons (label as the accessible name and tooltip) when it isn't. */}
+      <TabsList aria-label="Side panel" className="@container/tabs gap-0 px-1">
+        {PANEL_TABS.map((t) => {
+          const Icon = ICONS[t];
+          return (
+            <TabsTrigger
+              key={t}
+              value={t}
+              title={LABELS[t]}
+              className="flex min-w-0 flex-auto items-center justify-center px-1"
+            >
+              <Icon className="size-4 shrink-0 @min-[25rem]/tabs:hidden" aria-hidden />
+              <span className="sr-only @min-[25rem]/tabs:not-sr-only">{LABELS[t]}</span>
+            </TabsTrigger>
+          );
+        })}
       </TabsList>
       <TabsContent value="chat" active={tab === 'chat'}>
         {chat}
