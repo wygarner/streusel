@@ -1,7 +1,7 @@
 ---
 title: Create chat piano rolls are always coloured and labelled
 type: enhancement
-issue: TBD
+issue: 84
 status: approved
 ---
 

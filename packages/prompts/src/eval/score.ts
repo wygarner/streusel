@@ -19,7 +19,10 @@ export interface Score {
 }
 
 export interface ScoreContext {
-  /** The prompt version scored. Checks 15–18 (the code standard, #68) apply to v4 only. */
+  /**
+   * The prompt version scored. Checks 15–18 (the code standard, #68) apply from v4; labels (check 15)
+   * and check 19 (a coloured, labelled piano roll, #84) from v5.
+   */
   version?: string;
   /** The tools the turn called (live v3 runs). Omitted for the dry run and for v1/v2. */
   toolsCalled?: readonly AiToolName[];
@@ -37,7 +40,9 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
 }
 
 /** The prompt versions that are asked to follow the Streusel code standard (#68). */
-export const STANDARD_VERSIONS: readonly string[] = ['v4'];
+export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5'];
+/** The prompt versions whose piano rolls are coloured and labelled (#84). */
+export const LABEL_VERSIONS: readonly string[] = ['v5'];
 
 function standardOption(f: Fixture, ctx: ScoreContext): CheckOptions {
   if (!isConversation(f) || !f.standard || !STANDARD_VERSIONS.includes(ctx.version ?? ''))
@@ -46,6 +51,8 @@ function standardOption(f: Fixture, ctx: ScoreContext): CheckOptions {
     standard: {
       mode: f.standard,
       ...(f.controls ? { controls: true } : {}),
+      ...(f.pianoroll === 'asked' ? { pianoroll: true } : {}),
+      ...(LABEL_VERSIONS.includes(ctx.version ?? '') ? { labels: true } : {}),
       original: f.currentCode,
     },
   };

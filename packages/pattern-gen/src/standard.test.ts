@@ -114,6 +114,31 @@ describe('checkStandard', () => {
     expect(codes(muted, 'import')).toEqual([]);
   });
 
+  it('with labels (Create, prompt v5): needs a label on every mix line and labels: 1 on the roll', () => {
+    const labelled = CREATE.replace('.color("orange")', '.color("orange").label("drums")')
+      .replace('.color("violet")', '.color("violet").label(\'keys\')')
+      .replace(').pianoroll()', ').pianoroll({ labels: 1 })');
+    expect(checkStandard(labelled, { kind: 'create', labels: true })).toEqual({
+      ok: true,
+      failures: [],
+    });
+    // Without the option nothing changes: imports and v4 output never need labels.
+    expect(codes(CREATE, 'create')).toEqual([]);
+    expect(checkStandard(CREATE, { kind: 'create', labels: true }).failures).toEqual([
+      { code: 'label', detail: 'drums has no label' },
+      { code: 'label', detail: 'keys has no label' },
+      { code: 'label', detail: 'piano roll does not pass labels: 1' },
+    ]);
+    const emptyLabel = labelled.replace('.label("drums")', '.label(" ")');
+    expect(checkStandard(emptyLabel, { kind: 'create', labels: true }).failures).toEqual([
+      { code: 'label', detail: 'drums has no label' },
+    ]);
+    const noRollLabels = labelled.replace('{ labels: 1 }', '{ fold: 1 }');
+    expect(checkStandard(noRollLabels, { kind: 'create', labels: true }).failures).toEqual([
+      { code: 'label', detail: 'piano roll does not pass labels: 1' },
+    ]);
+  });
+
   it('reports every failure at once for code that ignores the standard', () => {
     expect(codes('setcps(0.5)\nstack(s("bd sd"), note("c3"))', 'import')).toEqual([
       'header',

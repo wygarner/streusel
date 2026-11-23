@@ -33,6 +33,11 @@ export interface ChatFixture extends FixtureBase {
   standard?: 'new' | 'edit';
   /** Checks 17–18: the user asked for controls, so sliders are expected (new) or allowed (edit). */
   controls?: boolean;
+  /**
+   * Checks 18–19 (#84): the user asked for a piano roll, so adding one isn't imposing the standard, and
+   * from v5 it must be coloured and labelled (check 19).
+   */
+  pianoroll?: 'asked';
 }
 
 /** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */

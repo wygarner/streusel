@@ -80,6 +80,8 @@ function versionTable(version: string, rows: Row[]): string[] {
     (r) => r.score?.check && (r.score.check.standard !== null || r.score.check.keptStyle !== null),
   );
   if (standardCols) head.push('Standard', 'Colours', 'Sliders', 'Style kept');
+  const rollCol = rows.some((r) => r.score?.check && r.score.check.labelledRoll !== null);
+  if (rollCol) head.push('Labelled roll');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -137,6 +139,7 @@ function versionTable(version: string, rows: Row[]): string[] {
       );
     if (standardCols)
       cells.push(opt(c?.standard), opt(c?.colors), opt(c?.sliders), opt(c?.keptStyle));
+    if (rollCol) cells.push(opt(c?.labelledRoll));
     cells.push(notes);
     lines.push(`| ${cells.join(' | ')} |`);
   }
