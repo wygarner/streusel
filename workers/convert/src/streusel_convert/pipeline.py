@@ -26,6 +26,10 @@ class Converter(Protocol):
         device: str,
         models_dir: Path,
         on_stage: Callable[[str], None],
+        on_event: Callable[[str], None] | None = None,
     ) -> tuple[float, dict]:
-        """Returns (duration_sec, ConversionResult). Raises ConversionError."""
+        """Returns (duration_sec, ConversionResult). Raises ConversionError.
+
+        `on_event` receives named, content-free events worth a log line (e.g. "structure_fallback").
+        """
         ...

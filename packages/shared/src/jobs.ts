@@ -11,8 +11,9 @@ export const JobStage = z.enum(JOB_STAGES);
 export type JobStage = z.infer<typeof JobStage>;
 
 /**
- * Stems the worker can report. `guitar` and `piano` come from Demucs htdemucs_6s (#66). `vocals` is
- * separated but never transcribed since #66; results from older workers may still carry vocal notes.
+ * Stems the result contract can report. The current four-stem worker emits drums, bass and other;
+ * `guitar` and `piano` are forward-compatible for future workers (#81). `vocals` is retained for
+ * older results but is separated without transcription by new workers.
  */
 export const STEMS = ['drums', 'bass', 'vocals', 'other', 'guitar', 'piano'] as const;
 export const Stem = z.enum(STEMS);

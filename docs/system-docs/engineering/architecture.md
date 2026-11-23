@@ -46,16 +46,18 @@ There is no authentication, so this boundary is also the privacy and spend bound
 browser ──upload──▶ API ──▶ temp storage (STORAGE_DIR/uploads, ≤1h)
                      │
                      └─enqueue job──▶ queue ──▶ worker
-                                                 1. stem separation (drums, bass, vocals, other)
-                                                 2. audio → note events per stem
+                                                 1. stem separation (drums, bass, vocals, other;
+                                                    vocals are never transcribed, #66)
+                                                 2. audio → note events per stem, plus song structure:
+                                                    first downbeat and repeat groups (#66)
                                                  3. delete the upload (always)
-                                                 4. write note events + tempo to the job record
+                                                 4. write note events, tempo and structure to the job record
 browser ◀──poll── API ◀──────────────────────────┘
    │
-   └─ note events → Strudel code (shared TS package, runs in the browser and in CI)
+   └─ note events + structure → Strudel code (shared TS package, runs in browser and CI)
 ```
 
-The worker returns **note events, not code**. Generating Strudel code from note events is plain TypeScript (`packages/pattern-gen`). That keeps it unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Drums map to `s("bd sd …")` patterns. Pitched stems map to `note(…)` patterns. Output format, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
+The worker returns **note events and structural timing, not code**. Generating Strudel code, naming chords and assigning neutral section letters are plain TypeScript (`packages/pattern-gen`). That keeps rendering unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Output format, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
 
 ## Out of scope for v1
 
