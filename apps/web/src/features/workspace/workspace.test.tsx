@@ -73,7 +73,7 @@ describe('layout', () => {
     expect(within(toolbar).getByText('Unsaved track')).toBeInTheDocument();
   });
 
-  it('has Chat, Tracks, Patterns, Imports and Sounds tabs in order, Chat first', async () => {
+  it('has Chat, Tracks, Patterns, Imports, Sounds and Reference tabs in order, Chat first', async () => {
     fakeApi({});
     renderApp();
     const tabs = within(panel()).getAllByRole('tab');
@@ -83,6 +83,7 @@ describe('layout', () => {
       'Patterns',
       'Imports',
       'Sounds',
+      'Reference',
     ]);
     expect(tab('Chat')).toHaveAttribute('aria-selected', 'true');
     expect(await within(panel()).findByLabelText('Message')).toBeVisible();
@@ -145,7 +146,7 @@ describe('layout', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Side panel' }));
     const sheet = await screen.findByRole('dialog', { name: 'Side panel' });
-    expect(within(sheet).getAllByRole('tab')).toHaveLength(5);
+    expect(within(sheet).getAllByRole('tab')).toHaveLength(6);
     await user.click(within(sheet).getByRole('button', { name: 'Close panel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -424,5 +425,68 @@ describe('Sounds tab', () => {
     expect(
       within(panel()).queryByRole('button', { name: 'Insert sawtooth' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Reference tab (#88)', () => {
+  const openReference = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(tab('Reference'));
+    return within(panel()).findByLabelText('Search functions', {}, { timeout: 5000 });
+  };
+
+  it('browses by topic and searches by synonym and part of a name', async () => {
+    fakeApi({});
+    const user = renderApp();
+    const search = await openReference(user);
+    expect(within(panel()).getByRole('heading', { name: 'Audio effects' })).toBeInTheDocument();
+    await user.type(search, 'cutoff');
+    const results = within(panel()).getByRole('list', { name: 'Search results' });
+    expect(within(results).getAllByRole('button')[0]).toHaveTextContent(/^lpf/);
+    await user.clear(search);
+    await user.type(search, 'zzqxv');
+    expect(within(panel()).getByText('No functions match.')).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+  });
+
+  it('opens a function, follows a mention, and Back returns with the search kept', async () => {
+    fakeApi({});
+    const user = renderApp();
+    const search = await openReference(user);
+    await user.type(search, 'chunkBack');
+    await user.click(within(panel()).getAllByRole('button', { name: /^chunkBack/ })[0]!);
+    expect(within(panel()).getByRole('heading', { name: 'chunkBack', level: 3 })).toHaveFocus();
+    expect(within(panel()).getByRole('link', { name: /View on strudel.cc/ })).toHaveAttribute(
+      'rel',
+      'noopener noreferrer',
+    );
+    await user.click(within(panel()).getAllByRole('button', { name: /open chunk$/i })[0]!);
+    expect(within(panel()).getByRole('heading', { name: 'chunk', level: 3 })).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Back' }));
+    expect(
+      within(panel()).getByRole('heading', { name: 'chunkBack', level: 3 }),
+    ).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Back' }));
+    expect(within(panel()).getByLabelText('Search functions')).toHaveValue('chunkBack');
+  });
+
+  it('Insert puts an example at the cursor as one undo step without playing; Copy copies it', async () => {
+    fakeApi({});
+    const user = renderApp();
+    setDoc('setcpm(30)', { anchor: 10 });
+    const search = await openReference(user);
+    await user.type(search, 'lpf');
+    await user.click(within(panel()).getAllByRole('button', { name: /^lpf/ })[0]!);
+    await user.click(within(panel()).getByRole('button', { name: 'Insert example 1' }));
+    expect(doc()).toBe('setcpm(30)\ns("bd sd [~ bd] sd,hh*6").lpf("<4000 2000 1000 500 200 100>")');
+    view().focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe('setcpm(30)');
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await user.click(within(panel()).getByRole('button', { name: 'Copy example 1' }));
+    expect(write).toHaveBeenCalledWith(
+      's("bd sd [~ bd] sd,hh*6").lpf("<4000 2000 1000 500 200 100>")',
+    );
+    expect(within(panel()).getByRole('status')).toHaveTextContent('Copied the example');
   });
 });

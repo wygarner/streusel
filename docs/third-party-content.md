@@ -27,9 +27,9 @@ The Create agent's docs lookups (#54) use a snapshot bundled in [`packages/strud
 | Content | Source and pinned revision | License |
 |---|---|---|
 | Documentation and workshop pages (`website/src/pages/{workshop,learn,functions,recipes,understand}`), converted from MDX to Markdown | [uzu/strudel@d198910](https://codeberg.org/uzu/strudel/src/commit/d198910a86fcaecd658ef528bfa6d7884e93490b) (the `@strudel/core@1.2.6` tag; also on the archived [GitHub mirror](https://github.com/tidalcycles/strudel/tree/d198910a86fcaecd658ef528bfa6d7884e93490b)) | AGPL-3.0-or-later; © the Strudel contributors |
-| API reference, extracted from the JSDoc comments of `@strudel/core` and `@strudel/tonal` | the same revision | AGPL-3.0-or-later |
+| API reference, extracted from the JSDoc comments of `@strudel/core`, `@strudel/tonal`, `@strudel/draw` and `@strudel/webaudio` | the same revision | AGPL-3.0-or-later |
 
-The agent links users to the matching page on [strudel.cc](https://strudel.cc). Streusel never fetches from strudel.cc.
+The same snapshot's API reference is also shown to users directly in Create's Reference tab (#88), under the same license and credit. The agent and the tab link users to the matching page on [strudel.cc](https://strudel.cc). Streusel never fetches from strudel.cc.
 
 ## Example songs
 
