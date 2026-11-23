@@ -184,3 +184,41 @@ test('inserting a sound with the cursor at the end of the file still plays (no "
   await expect(page.getByText('The pattern has an error.')).toHaveCount(0);
   await expect(page.getByText(/is not defined/)).toHaveCount(0);
 });
+
+test('only the editor and the panel content scroll: not the tab bar or the page (#86)', async ({
+  page,
+}) => {
+  await mockApi(page);
+  for (const size of [
+    { width: 1400, height: 900 },
+    { width: 900, height: 500 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/create');
+    await expect(panel(page)).toBeVisible();
+    const tabs = page.getByRole('tablist', { name: 'Side panel' });
+    const tabBar = await tabs.evaluate((el) => ({
+      overflowY: getComputedStyle(el).overflowY,
+      overflows: el.scrollHeight > el.clientHeight,
+    }));
+    expect(tabBar).toEqual({ overflowY: 'hidden', overflows: false });
+
+    // The outer container can't be scrolled at all, not even programmatically.
+    const outer = await page.evaluate(() => {
+      const el = document.getElementById('root')!.firstElementChild as HTMLElement;
+      el.scrollTop = 200;
+      return { overflowY: getComputedStyle(el).overflowY, top: el.scrollTop };
+    });
+    expect(outer).toEqual({ overflowY: 'clip', top: 0 });
+    const page_ = await page.evaluate(() => ({
+      doc: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }));
+    expect(page_.doc).toBeLessThanOrEqual(0);
+
+    // The panel content still scrolls.
+    const content = await panel(page)
+      .getByRole('tabpanel')
+      .evaluate((el) => getComputedStyle(el).overflowY);
+    expect(content).toBe('auto');
+  }
+});

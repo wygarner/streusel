@@ -64,10 +64,12 @@ export function App({ sourceUrl, timings }: AppProps) {
   }, [route]);
 
   // Create is a full-screen workspace (#46): no page scroll, no padding, the nav auto-collapsed.
+  // `overflow-clip`, not `hidden`: a hidden container can still be scrolled by focus or
+  // scrollIntoView; a clipped one can't (#86). The editor and panel content scroll inside it.
   const workspace = route === 'create';
 
   return (
-    <div className={cn('flex', workspace ? 'h-dvh overflow-hidden' : 'min-h-screen')}>
+    <div className={cn('flex', workspace ? 'h-dvh overflow-clip' : 'min-h-screen')}>
       <SideNav
         route={route}
         sourceUrl={sourceUrl}
