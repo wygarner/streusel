@@ -246,6 +246,18 @@ describe('POST /ai/messages', () => {
     expectNoSentinels(logs.lines.join(''));
   });
 
+  it.each(['v4', 'v5'] as const)(
+    'accepts a %s agent turn (the code standard, #68; labelled piano rolls, #84)',
+    async (promptVersion) => {
+      const { provider, calls } = fakeProvider(() => success());
+      const { app } = await setup(provider);
+      const payload: AiMessagesRequest = { ...body(), promptVersion };
+      const res = await app.inject({ method: 'POST', url: '/ai/messages', payload });
+      expect(res.statusCode).toBe(200);
+      expect(calls[0]!.request).toEqual(payload);
+    },
+  );
+
   it.each(['refusal', 'max_tokens'] as const)('passes a %s stop reason through', async (reason) => {
     const { app, logs } = await setup(fakeProvider(() => success(reason)).provider);
     const res = await app.inject({ method: 'POST', url: '/ai/messages', payload: body() });

@@ -1,7 +1,7 @@
 ---
 title: Create chat piano rolls are always coloured and labelled (prompt v5)
 type: enhancement
-issue: TBD
+issue: 84
 status: approved
 ---
 
@@ -11,7 +11,7 @@ status: approved
 
 - Product brief: [product-brief.md](product-brief.md) (operator decisions, 2026-11-23)
 - Durable product doc: [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) §8, §10 and Decisions
-- Issue: **TBD.** Open an `enhancement` Issue before the implementation PR. The PR uses `Closes #N`; docs commits use `Refs #N`.
+- Issue: [#84](https://github.com/wygarner/streusel/issues/84) (`enhancement`). The implementation PR uses `Closes #84`; docs commits use `Refs #84`.
 - Parent task: [code-standard task brief](../code-standard/task-brief.md) (E1, E10, E11)
 - Contracts: [packages/prompts/README.md](../../packages/prompts/README.md) (prompt versioning, eval checks 15–18), [packages/pattern-gen/README.md](../../packages/pattern-gen/README.md) (`checkStandard`), [architecture.md § AI features](../../docs/system-docs/engineering/architecture.md), [player-sandbox.md](../../docs/system-docs/engineering/player-sandbox.md) (unchanged)
 
@@ -80,4 +80,4 @@ Product brief AC 1–5 hold. The v5 eval passes checks 15–19 on the standard f
 | Branch | Into | Purpose | Status |
 |---|---|---|---|
 | `develop` (direct docs commit) | — | Product decision, product doc amendment, this brief | Committed 2026-11-23 |
-| `enhancement/<issue>-pianoroll-labels` | `develop` | Implementation, subtasks 1–5 (`/implement`) | Not started |
+| `enhancement/84-pianoroll-labels` | `develop` | Implementation, subtasks 1–5 (`/implement`) | PR open |

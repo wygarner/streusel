@@ -1,4 +1,5 @@
 import { checkStandard, stripComments } from '@streusel/pattern-gen';
+import { INSTRUMENT_COLORS } from '@streusel/shared';
 import { evaluateHeadless, type HeadlessEvent } from '@streusel/pattern-gen/headless';
 import { transpiler } from '@strudel/transpiler';
 import { catalogHas, type EvalCatalog } from './catalog.js';
@@ -46,11 +47,15 @@ export interface Constraints {
   hits?: Record<string, number[]>;
 }
 
-/** Checks 15–18: the Streusel code standard (#68), for v4 replies to fixtures that set `standard`. */
+/** Checks 15–19: the Streusel code standard (#68, #84), for v4+ replies to fixtures that set `standard`. */
 export interface StandardCheck {
   mode: 'new' | 'edit';
   /** The user asked for controls. */
   controls?: boolean;
+  /** The user asked for a piano roll (#84): adding one isn't imposed, and from v5 check 19 applies. */
+  pianoroll?: boolean;
+  /** v5 (#84): new files need labels (check 15); an asked-for piano roll must be labelled (check 19). */
+  labels?: boolean;
   /** Check 18: the file before the edit. */
   original?: string;
 }
@@ -97,6 +102,8 @@ export interface CheckResult {
   sliders: boolean | null;
   /** Check 18: an edit didn't impose the standard (header, piano roll, sliders) on the user's file. */
   keptStyle: boolean | null;
+  /** Check 19 (v5, #84): an asked-for piano roll is coloured and labelled. null unless checked. */
+  labelledRoll: boolean | null;
   /** Check 15: `checkStandard` failure codes. */
   standardFailures: string[];
   /** Check 17: sliders in the code (comments ignored). */
@@ -132,7 +139,8 @@ export const passed = (r: CheckResult) =>
   r.standard !== false &&
   r.colors !== false &&
   r.sliders !== false &&
-  r.keptStyle !== false;
+  r.keptStyle !== false &&
+  r.labelledRoll !== false;
 
 /**
  * The eval's checks: parses, evaluates headlessly, events over 8 cycles, tempo and instruments, and
@@ -225,13 +233,19 @@ export async function checkOutput(
 
 const SLIDER = /\bslider\(/g;
 
-/** Checks 15–18: static text checks with pattern-gen's `checkStandard` (comments ignored). */
+/** Checks 15–19: static text checks with pattern-gen's `checkStandard` (comments ignored). */
 export function standardChecks(
   code: string,
   s: StandardCheck | undefined,
 ): Pick<
   CheckResult,
-  'standard' | 'colors' | 'sliders' | 'keptStyle' | 'standardFailures' | 'sliderCount'
+  | 'standard'
+  | 'colors'
+  | 'sliders'
+  | 'keptStyle'
+  | 'labelledRoll'
+  | 'standardFailures'
+  | 'sliderCount'
 > {
   if (!s)
     return {
@@ -239,36 +253,135 @@ export function standardChecks(
       colors: null,
       sliders: null,
       keptStyle: null,
+      labelledRoll: null,
       standardFailures: [],
       sliderCount: null,
     };
   const body = stripComments(code);
   const sliderCount = body.match(SLIDER)?.length ?? 0;
+  const labelledRoll = s.pianoroll && s.labels ? isLabelledRoll(body) : null;
   if (s.mode === 'new') {
-    const failures = checkStandard(code, { kind: 'create' }).failures.map((f) => f.code);
+    const failures = checkStandard(code, {
+      kind: 'create',
+      ...(s.labels ? { labels: true } : {}),
+    }).failures.map((f) => f.code);
     return {
       standard: failures.length === 0,
       colors: !failures.includes('color') && !failures.includes('mix'),
       sliders: s.controls ? sliderCount >= 1 : sliderCount <= MAX_UNASKED_SLIDERS,
       keptStyle: null,
+      labelledRoll,
       standardFailures: [...new Set(failures)],
       sliderCount,
     };
   }
-  // An edit keeps the user's style: nothing from the standard the file didn't already have.
+  // An edit keeps the user's style: nothing from the standard the file didn't already have, except
+  // what the user asked for (controls; a piano roll, which from v5 brings colours and labels, #84).
   const before = stripComments(s.original ?? '');
   const added = (re: RegExp) => !re.test(before) && re.test(body);
   // The header is a comment, so it is looked for in the raw code.
   const addedHeader = !/@details/.test(s.original ?? '') && /@details/.test(code);
-  const imposed = addedHeader || added(/\.pianoroll\(/) || (!s.controls && added(/\bslider\(/));
+  const imposed =
+    addedHeader ||
+    (!s.pianoroll && added(/\.pianoroll\(/)) ||
+    (!s.controls && added(/\bslider\(/)) ||
+    (!!s.labels && !s.pianoroll && (added(/\.color\(/) || added(/\.label\(/)));
   return {
     standard: null,
     colors: null,
     sliders: null,
     keptStyle: !imposed,
+    labelledRoll,
     standardFailures: [],
     sliderCount,
   };
+}
+
+const ROLL_WITH_LABELS =
+  /\.pianoroll\(\s*\{[^{}]*\blabels\s*:\s*(?:1|true)\b[^{}]*\}\s*\)\s*;?\s*$/;
+const PART_COLOR = /\.color\(\s*(["'`])([^"'`]*)\1\s*\)/;
+const PART_LABEL = /\.label\(\s*(["'`])\s*[^"'`\s][^"'`]*\1\s*\)/;
+const FIXED_COLORS = new Set<string>(Object.values(INSTRUMENT_COLORS));
+
+/**
+ * Check 19 (#84): the code ends with `.pianoroll({ labels: 1 })`, and every top-level part of the
+ * played expression has a fixed instrument colour and a non-empty label. When the rolled expression is
+ * a `stack(...)`, its arguments are the parts; otherwise the whole final statement is one part.
+ * `body` has comments stripped.
+ */
+export function isLabelledRoll(body: string): boolean {
+  const code = body.trimEnd();
+  if (!ROLL_WITH_LABELS.test(code)) return false;
+  const rollAt = code.lastIndexOf('.pianoroll(');
+  const depth = depthMap(code);
+  const parts = topLevelParts(code, rollAt, depth);
+  return (
+    parts.length > 0 &&
+    parts.every((part) => {
+      const colour = PART_COLOR.exec(part)?.[2];
+      return colour !== undefined && FIXED_COLORS.has(colour) && PART_LABEL.test(part);
+    })
+  );
+}
+
+/** Paren/bracket/brace depth before each character, with `-1` inside strings. */
+function depthMap(code: string): number[] {
+  const out: number[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i]!;
+    if (quote) {
+      out.push(-1);
+      if (c === '\\') {
+        out.push(-1);
+        i++;
+      } else if (c === quote) quote = null;
+      continue;
+    }
+    out.push(depth);
+    if (c === '"' || c === "'" || c === '`') quote = c;
+    else if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+  }
+  return out;
+}
+
+/** The parts the piano roll at `rollAt` draws: a `stack(...)`'s arguments, or the final statement. */
+function topLevelParts(code: string, rollAt: number, depth: number[]): string[] {
+  const base = depth[rollAt] ?? 0;
+  // The start of the rolled statement: after the last top-level newline not followed by `.` or `)`.
+  let start = 0;
+  for (let i = rollAt - 1; i >= 0; i--) {
+    if (code[i] === '\n' && depth[i] === base && !/^\s*[.)\]]/.test(code.slice(i + 1))) {
+      start = i + 1;
+      break;
+    }
+  }
+  const statement = code.slice(start, rollAt).trim();
+  const stack = /^stack\(/.exec(statement);
+  if (!stack || !statement.endsWith(')')) return [statement];
+  const offset = start + code.slice(start).indexOf('stack(') + 'stack('.length;
+  // The stack's own closing paren: the first `)` back at its depth.
+  let close = -1;
+  for (let i = offset; i < rollAt; i++)
+    if (code[i] === ')' && depth[i] === base + 1) {
+      close = i;
+      break;
+    }
+  if (close === -1) return [statement];
+  // A stack chained further (`stack(...).gain(0.5)`) is one part: the chain must carry colour and label.
+  const chain = code.slice(close + 1, rollAt).trim();
+  if (chain !== '') return [chain];
+  const parts: string[] = [];
+  let from = offset;
+  for (let i = offset; i < close; i++)
+    if (code[i] === ',' && depth[i] === base + 1) {
+      parts.push(code.slice(from, i));
+      from = i + 1;
+    }
+  parts.push(code.slice(from, close));
+  return parts.map((p) => p.trim()).filter(Boolean);
 }
 
 /** The sound name without a `:variant` suffix. */

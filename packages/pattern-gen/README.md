@@ -8,7 +8,7 @@ Product behaviour: [docs/product-docs/features/pattern-gen](../../docs/product-d
 
 | Import | What | Where it may run |
 |---|---|---|
-| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES`, `checkStandard(code, { kind })` | Browser (parent app) and Node. Never executes code |
+| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES`, `checkStandard(code, { kind, labels? })` | Browser (parent app) and Node. Never executes code |
 | `@streusel/pattern-gen/headless` | `evaluateHeadless(code, { cycles }) → { cps, events }`, `HeadlessEvalError` | **Node only** (tests, CI, eval harness) |
 
 ### Headless trust boundary
@@ -72,7 +72,7 @@ stack(
 
 ## Code standard check
 
-`checkStandard(code, { kind: 'import' | 'create' })` returns `{ ok, failures: [{ code, detail }] }` for the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68). Plan: [task brief E10](../../tasks/code-standard/task-brief.md). It reads text only and never evaluates, so it is browser-safe. Commented-out code is ignored.
+`checkStandard(code, { kind: 'import' | 'create' })` returns `{ ok, failures: [{ code, detail }] }` for the [Streusel code standard](../../docs/product-docs/features/code-standard/README.md) (#68). Plan: [task brief E10](../../tasks/code-standard/task-brief.md). It reads text only and never evaluates, so it is browser-safe. Commented-out code is ignored. With `labels: true` (the Create agent from prompt v5, #84), every mix line also needs a non-empty `.label("…")` and the piano roll `{ labels: 1 }`, reported as `label`. Imports never pass it.
 
 | Failure | Rule |
 |---|---|
@@ -83,6 +83,7 @@ stack(
 | `color` | Each mix line's colour is its instrument's `INSTRUMENT_COLORS` entry |
 | `pianoroll` | The code ends with `.pianoroll(…)` |
 | `sliders` | `import` only: every mix line has a `slider(…)` |
+| `label` | `labels: true` only: every mix line has a non-empty `.label("…")`, and the piano roll passes `labels: 1` |
 
 `detail` names instruments and colours only, never a copy of the code. Every non-empty generated import passes `checkStandard(kind: 'import')` (tested per fixture). An empty one has no instruments to group or mix.
 

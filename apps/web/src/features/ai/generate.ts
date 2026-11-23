@@ -83,7 +83,7 @@ export type TurnEvent =
   | { type: 'lookup-failed'; id: string; tool: AiToolName; kind: ToolFailure };
 
 /**
- * One Create agent turn (#54, prompt v4 with the code standard, #68): the shared tool loop, streamed
+ * One Create agent turn (#54, prompt v5: the code standard, #68, with labelled piano rolls, #84): the shared tool loop, streamed
  * through the local Streusel API, which holds the key and calls Anthropic (#57). The executors are
  * read-only and nothing here touches the player. `text` events carry the whole reply so far; the caller
  * splits it with `parseChatReply`.

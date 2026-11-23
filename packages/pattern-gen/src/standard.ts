@@ -12,6 +12,7 @@ export type StandardFailureCode =
   | 'mix' // no mix line with `.color(...)`
   | 'color' // a mix line's colour isn't its instrument's fixed colour
   | 'pianoroll' // the code doesn't end with `.pianoroll(...)`
+  | 'label' // with `labels`: a mix line has no `.label("…")`, or the piano roll doesn't pass `labels: 1`
   | 'sliders'; // an import mix line has no `slider(...)`
 
 export interface StandardFailure {
@@ -28,6 +29,11 @@ export interface StandardResult {
 export interface StandardOptions {
   /** `import` also requires one volume slider per instrument in the mix. */
   kind: HeaderKind;
+  /**
+   * Also require a non-empty `.label("…")` on every mix line and `.pianoroll({ labels: 1 })` (the Create
+   * agent from prompt v5, #84). Imports don't use it.
+   */
+  labels?: boolean;
 }
 
 /** Removes `//` and block comments, keeping strings (including template strings) intact. */
@@ -62,6 +68,9 @@ export function stripComments(code: string): string {
 }
 
 const COLOR_CALL = /\.color\(\s*(["'`])([^"'`]*)\1\s*\)/;
+const LABEL_CALL = /\.label\(\s*(["'`])\s*[^"'`\s][^"'`]*\1\s*\)/;
+/** `.pianoroll({ labels: 1 })` (or `true`), possibly with other options, at the end of the code. */
+const LABELLED_ROLL = /\.pianoroll\(\s*\{[^{}]*\blabels\s*:\s*(?:1|true)\b[^{}]*\}\s*\)\s*;?\s*$/;
 const instrumentPattern = (name: string) =>
   new RegExp(
     `(?:(?:^|[^\\w.])(?:${name}\\b|play\\(\\s*(["'\`])${name}\\1\\s*\\)|Object\\.values\\(\\s*${name}\\s*\\))|\\.${name}\\b)`,
@@ -91,7 +100,7 @@ function hasHeader(code: string): boolean {
   return false;
 }
 
-export function checkStandard(code: string, { kind }: StandardOptions): StandardResult {
+export function checkStandard(code: string, { kind, labels }: StandardOptions): StandardResult {
   const failures: StandardFailure[] = [];
   const fail = (failureCode: StandardFailureCode, detail: string) =>
     failures.push({ code: failureCode, detail });
@@ -120,10 +129,13 @@ export function checkStandard(code: string, { kind }: StandardOptions): Standard
       fail('color', `${instrument} should be ${INSTRUMENT_COLORS[instrument]}, not ${colour}`);
     if (kind === 'import' && !/\bslider\(/.test(line))
       fail('sliders', `${instrument ?? 'mix line'} has no volume slider`);
+    if (labels && !LABEL_CALL.test(line)) fail('label', `${instrument ?? 'mix line'} has no label`);
   }
 
   if (!/\.pianoroll\([^()]*(?:\([^()]*\)[^()]*)*\)\s*;?\s*$/.test(body.trimEnd()))
     fail('pianoroll', 'does not end with .pianoroll()');
+  else if (labels && !LABELLED_ROLL.test(body.trimEnd()))
+    fail('label', 'piano roll does not pass labels: 1');
 
   return { ok: failures.length === 0, failures };
 }

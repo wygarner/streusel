@@ -20,7 +20,12 @@ import { checkOutput, noteToMidi, passed, scalePitchClasses } from './eval/check
 import { isAgent, isChat, isConversation, LIBRARY_DIR, loadFixtures } from './eval/fixtures.js';
 import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
-import { AiMessagesRequest, INSTRUMENT_COLORS, INSTRUMENTS } from '@streusel/shared';
+import {
+  AiMessagesRequest,
+  INSTRUMENT_COLORS,
+  INSTRUMENT_LABELS,
+  INSTRUMENTS,
+} from '@streusel/shared';
 import { versionsOf } from './eval/report.js';
 import {
   buildChatMessages,
@@ -44,6 +49,7 @@ import {
   SYSTEM_V2,
   SYSTEM_V3,
   SYSTEM_V4,
+  SYSTEM_V5,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -171,6 +177,64 @@ describe('SYSTEM_V4 (the Create agent with the code standard, #68)', () => {
   });
 });
 
+describe('SYSTEM_V5 (v4 with coloured, labelled piano rolls, #84)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V5)).toBe(
+      '5bd73a5315ffb052e84c6258353a5d45dff49aec190497b207a4a357856f17aa',
+    );
+  });
+
+  it('is v4 with the piano-roll rule: every v4 section, labels in the standard and in edits', () => {
+    for (const heading of [
+      '# How to reply',
+      '# Code rules (inside the block)',
+      '# The Streusel code standard (new files)',
+      '# Tools',
+      '# Harmony',
+      '# Melody',
+      '# Drums',
+      '# Rhythm, arrangement and mix',
+      '# Strudel',
+      '# Documentation',
+    ])
+      expect(SYSTEM_V5).toContain(heading);
+    expect(SYSTEM_V5).toContain('keep its layout and style');
+    expect(SYSTEM_V5).toContain('when the user asks for a piano roll');
+    expect(SYSTEM_V5).toContain('.pianoroll({ labels: 1 })');
+    expect(SYSTEM_V5).toContain('.color("<colour>").label("<instrument>")');
+    expect(SYSTEM_V5).not.toMatch(/\)\.pianoroll\(\)/);
+    expect(SYSTEM_V5).not.toContain('setcps(BPM/60/4)');
+  });
+
+  it('lists every instrument with its fixed colour and label, as in @streusel/shared', () => {
+    for (const name of INSTRUMENTS) {
+      const label =
+        name === 'other' ? "the instrument's name, e.g. trumpet" : INSTRUMENT_LABELS[name];
+      expect(SYSTEM_V5).toContain(`| ${name} | ${INSTRUMENT_COLORS[name]} | ${label} |`);
+    }
+    const rows = SYSTEM_V5.split('\n').filter((l) =>
+      /^\| [a-zA-Z]+ \| [a-z]+ \| [^|]+ \|$/.test(l),
+    );
+    expect(rows).toHaveLength(INSTRUMENTS.length);
+  });
+
+  it('its own example follows the standard with labels', async () => {
+    const example = SYSTEM_V5.split('Example:\n')[1]!.split('\n\n# ')[0]!;
+    const { checkStandard } = await import('@streusel/pattern-gen');
+    expect(checkStandard(example, { kind: 'create', labels: true })).toEqual({
+      ok: true,
+      failures: [],
+    });
+    const check = await checkOutput(example, { bpm: 124 });
+    expect(check, JSON.stringify(check)).toSatisfy(passed);
+  });
+
+  it('fits the prompt budget with room to spare (≤ 8,000 tokens measured; ~4 characters a token)', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V5.length + toolChars) / 4).toBeLessThan(8000);
+  });
+});
+
 describe('Markdown prompts (compile-prompts)', () => {
   const tmp = () => mkdtempSync(join(tmpdir(), 'prompts-'));
 
@@ -277,15 +341,15 @@ describe('eval fixtures and checks', () => {
     },
   );
 
-  it('scores agent and chat fixtures against v3 and v4 separately (#68)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v3', 'v4']);
+  it('scores agent and chat fixtures against v4 and v5 separately (#68, #84)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v4', 'v5']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v3', 'v4']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v3', 'v4']);
+    expect(versionsOf(agent)).toEqual(['v4', 'v5']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v4', 'v5']);
   });
 
-  describe('checks 15–18: the code standard (v4 only)', () => {
+  describe('checks 15–19: the code standard (v4+; labels v5)', () => {
     const fixture = (id: string) => fixtures.find((f) => f.id === id)!;
     const reply = (code: string) => `Done.\n<file>\n${code}\n</file>`;
     const fileOf = (f: { reference: string }) => parseChatReply(f.reference).file!.code;
@@ -337,6 +401,73 @@ describe('eval fixtures and checks', () => {
         expect(s.check!.keptStyle, imposed).toBe(false);
         expect(scorePassed(s)).toBe(false);
       }
+    });
+
+    it('15 (v5): a new file also needs labels; v4 doesn’t', async () => {
+      const good = fileOf(fixture('agent-standard-new'));
+      const unlabelled = good.replaceAll(/\.label\("[^"]*"\)/g, '');
+      const v5 = await score('agent-standard-new', unlabelled, 'v5');
+      expect([v5.check!.standard, v5.check!.standardFailures]).toEqual([false, ['label']]);
+      expect((await score('agent-standard-new', unlabelled, 'v4')).check!.standard).toBe(true);
+      expect((await score('agent-standard-new', good, 'v5')).check!.standard).toBe(true);
+    });
+
+    it('18 (v5): an unasked edit adds no colours or labels', async () => {
+      const good = fileOf(fixture('agent-standard-edit'));
+      for (const imposed of [
+        good.replace('s("bd ~ bd ~")', 's("bd ~ bd ~").color("orange")'),
+        good.replace('s("bd ~ bd ~")', 's("bd ~ bd ~").label("kick")'),
+      ]) {
+        expect((await score('agent-standard-edit', imposed, 'v5')).check!.keptStyle).toBe(false);
+        expect((await score('agent-standard-edit', imposed, 'v4')).check!.keptStyle).toBe(true);
+      }
+    });
+
+    it('19 (v5): an asked-for piano roll is coloured and labelled on every part', async () => {
+      const id = 'agent-standard-add-pianoroll';
+      const good = fileOf(fixture(id));
+      const v5 = await score(id, good, 'v5');
+      expect([v5.check!.keptStyle, v5.check!.labelledRoll]).toEqual([true, true]);
+      // v4 only checks that the asked-for roll isn't counted as imposed.
+      const v4 = await score(id, good, 'v4');
+      expect([v4.check!.keptStyle, v4.check!.labelledRoll]).toEqual([true, null]);
+      for (const bad of [
+        good.replace('{ labels: 1 }', ''), // the reported reply: a bare piano roll
+        good.replace('.label("flute")', ''), // one part unlabelled
+        good.replace('.color("violet")', ''), // one part uncoloured
+        good.replace('.color("violet")', '.color("pink")'), // not a fixed colour
+        good.replace('.label("bass")', '.label("")'), // empty label
+      ]) {
+        const s = await score(id, bad, 'v5');
+        expect(s.check!.labelledRoll, bad).toBe(false);
+        expect(scorePassed(s)).toBe(false);
+      }
+    });
+
+    it('19: reads the parts of the rolled stack, or the whole statement without one', async () => {
+      const { isLabelledRoll } = await import('./eval/checks.js');
+      expect(
+        isLabelledRoll(
+          'setcps(1)\nstack(\n  s("bd").color("orange").label("drums"),\n  note("c2").s("sine").color("dodgerblue").label("sub bass"),\n).pianoroll({ labels: 1 })',
+        ),
+      ).toBe(true);
+      expect(
+        isLabelledRoll(
+          'note("c2 e2").s("sine")\n  .color("dodgerblue").label("bass")\n  .pianoroll({ labels: 1 })',
+        ),
+      ).toBe(true);
+      // A stack whose result is chained further is one part: the chain must carry colour and label.
+      expect(
+        isLabelledRoll(
+          'stack(s("bd").color("orange").label("kick"), s("hh")).gain(0.5).pianoroll({ labels: 1 })',
+        ),
+      ).toBe(false);
+      // Commas inside strings and nested calls don't split parts.
+      expect(
+        isLabelledRoll(
+          'stack(s("bd, sd").color("orange").label("drums, all"), n(stack(0, 2)).s("piano").color("violet").label("keys")).pianoroll({ labels: true })',
+        ),
+      ).toBe(true);
     });
   });
 
@@ -559,27 +690,32 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v4 by default, v3 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v5 by default, v4 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v4');
+    expect(AGENT_PROMPT_VERSION).toBe('v5');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v3').request).toEqual({
-      promptVersion: 'v3',
+    expect(buildAgentRequest(input, 'v4').request).toEqual({
+      promptVersion: 'v4',
       messages: chat.messages,
     });
   });
 
-  it('v4 gets the same tools, model and limits as v3, with its own system prompt', () => {
+  it('v4 and v5 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
-    const v4 = buildProviderRequest(request);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
-    expect({ ...v4, system: null }).toEqual({ ...v3, system: null });
-    expect(v4.system).toEqual([
-      { type: 'text', text: SYSTEM_V4, cache_control: { type: 'ephemeral' } },
-    ]);
+    for (const [version, text] of [
+      ['v4', SYSTEM_V4],
+      ['v5', SYSTEM_V5],
+    ] as const) {
+      const provider = buildProviderRequest({ ...request, promptVersion: version });
+      expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
+      expect(provider.system).toEqual([
+        { type: 'text', text, cache_control: { type: 'ephemeral' } },
+      ]);
+    }
   });
 
   it('builds the provider request with tools, a cached system prompt and the tool choice (A4)', () => {
@@ -594,7 +730,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V4, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V5, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([
@@ -633,6 +769,7 @@ describe('agent eval fixtures and checks (#54, A19)', () => {
       'agent-melody-over-chords',
       'agent-reuse-track',
       'agent-song-adapt',
+      'agent-standard-add-pianoroll',
       'agent-standard-controls',
       'agent-standard-edit',
       'agent-standard-new',
