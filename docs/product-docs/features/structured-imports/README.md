@@ -1,7 +1,7 @@
 # Structured imports: chords, song sections and instrument parts
 
 **Issue:** [#66](https://github.com/wygarner/streusel/issues/66)  
-**Status:** Implementation in progress. The additive result contract is merged; rendering is under review. Worker rollout and the required real-recording check remain pending.
+**Status:** Implementation in progress. The additive result contract and the worker structure step are merged; rendering is under review. The required real-recording check remains pending.
 
 **Follows:** the [Streusel code standard](../code-standard/README.md) (#68). Where the two differ, the standard wins.  
 **Builds on:** [Pattern generation](../pattern-gen/README.md) (#6), [Saved tracks](../saved-tracks/README.md) (#40), the conversion worker (#5)
@@ -15,7 +15,7 @@ A finished import today is one `stack(...)` with a block per Demucs stem (`drums
 - The song has no shape. Intro, verse, chorus and bridge all sit in one long list of bars, so the user can't find a part of the song that repeats, or loop or rework it.
 - The instruments are named after the separation model, not after what a musician plays. Guitar, keys and pads all land in `other`, and there is no split between a rhythm part and a lead line.
 
-**Outcome:** an import reads like a song chart. The code is organized into **song sections** played in order, each section has a **labelled part per instrument**, and chordal parts are written as **chord names**. A user can open an import and quickly find each distinct section, see its chord progression, and mute or rewrite the lead guitar.
+**Outcome:** an import reads like a song chart. The code is organized into **song sections** played in order, each section has labelled `drums`, `bass`, and neutral `other` parts when present, and chordal material is written as **chord names**. A user can quickly find repeated sections, inspect the harmony, and mute or rewrite each available part.
 
 ## Target user
 
@@ -33,22 +33,22 @@ A person converting audio they have the rights to on Imports, then opening the i
 
 ### Instrument parts within a section
 
-- Each section holds one labelled part per instrument that plays in it. Instruments are listed in a fixed order: `drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `other`.
+- Each section holds one labelled part per available stem. Current conversions list them in the fixed order `drums`, `bass`, `other`.
 - An instrument that is silent in a section is left out of that section. An instrument that is silent in the whole song is left out entirely.
 - Each instrument part can be muted by commenting out its line or block, as stem blocks can today, and the code stays valid.
 - Drums keep one line per hit type (kick, snare, hi-hat…), using today's sample mapping.
-- `rhythm guitar` is the chordal guitar part and `lead guitar` is the single-note guitar line or solo. When the audio has guitar but Streusel can't tell the two roles apart, it produces one `guitar` part. When it can't identify an instrument at all, the part is called `other`, as today.
+- Guitar, keys, pads and other mixed accompaniment remain `other`: the current four-stem worker cannot separate them reliably and does not guess. The additive result contract and renderer accept future `guitar` and `piano` stems, but current conversions do not emit them; investigation is tracked in [#81](https://github.com/wygarner/streusel/issues/81).
 - **No vocals.** Imports contain no vocal part. The vocals are not transcribed at all, and the sung melody must not reappear in another part (for example, as a `lead guitar` or `other` line). This replaces today's `vocals` block. A song that is only vocals produces silent, valid code.
 - Each part keeps a sensible default sound (as today: for example `sawtooth` for bass), and the user can change sounds freely.
 
 ### Chords instead of notes
 
-- Chordal parts (`rhythm guitar`, `keys`, and any other part that mainly plays chords) are written as a **chord progression using chord names** (for example `C`, `Am7`, `F`, `G/B`), and they play as voiced chords. A chord progression is far shorter and easier to edit than the individual notes.
+- Chordal material in `other` (and in any future guitar/keys result) is written as a **chord progression using chord names** (for example `C`, `Am7`, `F`, `G/B`), and plays as voiced chords. A chord progression is far shorter and easier to edit than the individual notes.
 - **Chords keep the original strum rhythm where possible.** The chord names say *what* is played, and a separate rhythm on the 16th-note grid says *when* each strum or stab lands. For example, a progression like `<C Am F G>` is played on a rhythm like `x ~ x x ~ x x ~`. The user can change the chords and the rhythm independently.
 - Repeated strum rhythms are written once and reused, like repeated bars today.
 - Where the strum rhythm can't be detected with reasonable confidence, that stretch falls back to the harmonic rhythm: each chord is held for its full length, about one or two chords per bar. The chord names are still correct.
 - The rhythm covers strum onsets only. Strum direction, accents and the spread between strings are flattened, in the same way that velocity and swing are flattened today.
-- Single-line parts (`bass`, `lead guitar`) stay as **notes**, since they are melodies, not chords.
+- Single-line parts such as bass stay as **notes**, since they are melodies, not chords.
 - Chord names use the most common symbols: major, minor, 7, maj7, m7, sus2, sus4, dim, aug and slash bass. Anything more complex is simplified to the nearest of these.
 - If a stretch of a chordal part can't be named as a chord with reasonable confidence, that stretch stays as notes, so the sound is never lost.
 
@@ -64,7 +64,7 @@ A person converting audio they have the rights to on Imports, then opening the i
 - Any vocal transcription: no sung melody, lyrics or vocal harmonies in imports.
 - Strum direction, accents, string spread, picking or fingering patterns, guitar tabs, or fret positions. Strum *timing* is in scope.
 - Exact voicings, inversions beyond slash chords, or extended jazz harmony (9, 11, 13, alterations).
-- Separating more than one instance of the same instrument (for example, two lead guitars) beyond the rhythm and lead split.
+- Separate guitar/piano stems or rhythm/lead guitar output from current conversions. `htdemucs_6s`, alternatives and optional GPU execution are deferred to #81 after the six-stem CPU benchmark exceeded the stop rule.
 - Choosing sounds that match the original timbre (for example, a distorted-guitar sample). Default sounds only.
 - Classifying sections by role (intro, verse, chorus, bridge, outro…).
 - Letting the user pick the structure, labels or instruments before or during conversion, or re-running structuring on an existing import.
@@ -76,11 +76,11 @@ A person converting audio they have the rights to on Imports, then opening the i
 
 1. **Sections.** For synthetic fixtures with a known structure (for example A B C B C D C E), the import contains one block per distinct section and an arrangement in song order. Section boundaries fall within one bar of the truth. Repeated sections are written once and reused.
 2. **Section names.** Sections are lettered in order of first appearance, with the same letter for every repeat of a section. No role names (`intro`, `verse`, `chorus`, `bridge`, `outro`…) appear in generated code or comments.
-3. **Instruments.** Each section lists only the instruments that play in it, in the fixed order, each with a clear label. Commenting out any single instrument line or block, in any section, leaves code that still evaluates.
-4. **Rhythm and lead guitar.** In a fixture with a chordal guitar and a single-line guitar, the import has separate `rhythm guitar` and `lead guitar` parts. In a fixture with only one guitar role, it has a single correctly named part.
+3. **Instruments.** Each section lists only the available `drums`, `bass`, and `other` parts in fixed order. Commenting out any single part, in any section, leaves code that still evaluates.
+4. **Neutral fallback.** Mixed accompaniment stays `other`; current conversions do not guess guitar, keys, rhythm guitar or lead guitar. Additive guitar/piano result fields remain valid and render safely for forward compatibility.
 5. **Chords.** In fixtures with known progressions, chordal parts are written as chord names. At least 90% of bars have the correct root and quality (major or minor) at the generated tempo, and every chord name comes from the supported symbol list.
 6. **Strum rhythm.** In a fixture where a chordal part plays a known strum rhythm, the import plays each chord at the original strum onsets within one 16th cell (at least 90% of onsets), with no extra strums. In a fixture with sustained chords, or with unreadable rhythm, chords are held for their harmonic length.
-7. **Notes stay notes.** Bass and lead round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
+7. **Notes stay notes.** Bass and note-based `other` fallbacks round-trip with the same onset and pitch tolerance as today (pattern-gen § Acceptance criteria 2).
 8. **Equivalence.** Playing the arrangement produces the song's sections in order with the stated bar lengths. Headless evaluation of the full import matches the expected sequence of sections.
 9. **No vocals.** For a fixture with a distinct sung melody over instruments, the import has no vocal part and no part reproduces the vocal melody's notes. The current `vocals` block is gone from new imports.
 10. **Fallbacks.** A clip with no repeated structure yields one valid section. A stretch of a chordal part that can't be named keeps its notes. An empty result is valid and silent.
@@ -105,7 +105,8 @@ A person converting audio they have the rights to on Imports, then opening the i
 - **Decision:** new conversions only. Existing imports are not migrated.
 - **Decision (operator, 2026-11-22):** chords keep the original strum rhythm where possible, and fall back to the harmonic rhythm otherwise.
 - **Decision (operator, 2026-11-22):** remove all vocal transcription. Imports have no vocal part. The vocals are separated out only so they don't bleed into instrument parts.
-- **For engineering:** how instruments beyond Demucs's four stems are identified (for example, a six-stem separation model, or role detection within `other`), how sections and chords are detected, where structuring runs (worker or pattern-gen), the shape of the `ConversionResult` contract and any version bump, the exact Strudel constructs for sections, arrangement and chords, the effect on conversion time and image size, and whether the separation model change keeps the licences permissive. Each of these needs an entry in [stack.md](../../../system-docs/engineering/stack.md) if it changes a stack decision.
+- **Decision (operator, 2026-11-23):** keep four-stem `htdemucs`. The six-stem run was stopped after more than 780 seconds while still separating, versus a 151-second end-to-end baseline and a 226.5-second stop threshold. Instrument-specific separation is deferred to #81.
+- **For engineering:** section and chord detection, the additive `ConversionResult` shape, and the exact Strudel constructs remain implementation decisions recorded in the task brief.
 
 ## Open product questions
 
@@ -115,10 +116,10 @@ None. The operator settled vocals, section naming and strum rhythm on 2026-11-22
 
 - **Strum detection.** Strum onsets in a dense mix may blur with drums or other parts. The harmonic-rhythm fallback keeps chords correct, but may be common on real recordings.
 
-- **Instrument identification is limited by separation.** Demucs's default model has no guitar or keys stem, and no model separates rhythm from lead. The split depends on role detection, which may be unreliable on dense mixes.
+- **Instrument identification is intentionally limited.** Four-stem Demucs has no guitar or keys stem, so current conversions keep mixed accompaniment as `other`. #81 owns any future expansion.
 - **Section detection quality.** Boundaries and repeat matching on real recordings are untested. A slightly varied repeat may get a new letter, or two different parts may share one.
 - **Chord recognition quality on real recordings is unknown.** The current thresholds were tuned on synthesized audio only (stack.md § Conversion models).
-- **Conversion time and image size** may grow if new models are added (today about 151 s for 4 minutes on CPU, and a 3.2 GB worker image).
+- **Conversion time** may grow from structure analysis and is remeasured in PR 2. The rejected six-stem model is not shipped.
 - **A larger contract change** touches the worker, shared contracts, pattern-gen, fixtures and snapshots together.
 
 ## Related constraints

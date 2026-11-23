@@ -61,6 +61,10 @@ def process_job(
                 queue.set_stage(conn, job_id, stage)
                 log.info("Stage started", stage=stage)
 
+            def on_event(name: str) -> None:
+                # The event's name only: never counts, sections, chords or anything about the audio.
+                log.info(name, stage="transcribing")
+
             try:
                 duration, result = convert(
                     path,
@@ -68,6 +72,7 @@ def process_job(
                     device=cfg.worker_device,
                     models_dir=cfg.models_dir,
                     on_stage=on_stage,
+                    on_event=on_event,
                 )
                 validate_result(result, cfg.schema_path)
             except ConversionError as e:

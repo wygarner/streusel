@@ -30,7 +30,7 @@ RESULT = {
 def fake_convert(result=RESULT, raises=None, sleep=0.0, stages=("separating", "transcribing")):
     seen = []
 
-    def convert(path, *, max_seconds, device, models_dir, on_stage):
+    def convert(path, *, max_seconds, device, models_dir, on_stage, on_event=None):
         seen.append(path.read_bytes())
         for s in stages:
             on_stage(s)
@@ -70,6 +70,27 @@ def test_success_stores_result_and_deletes_upload(conn, cfg, log):
     assert row["duration_sec"] == 8.0
     assert convert.seen == [b"RIFF0000WAVE"]
     assert_upload_gone(conn, cfg, job_id)
+
+
+def test_structure_fallback_is_logged_with_safe_fields_only(conn, cfg, log):
+    from structlog.testing import capture_logs
+
+    job_id = insert_job(conn, cfg.storage_dir)
+
+    def convert(path, *, max_seconds, device, models_dir, on_stage, on_event=None):
+        on_stage("separating")
+        on_stage("transcribing")
+        on_event("structure_fallback")
+        return 8.0, RESULT
+
+    with capture_logs() as logs:
+        claim_and_process(conn, cfg, log, convert)
+    assert job_row(conn, job_id)["status"] == "succeeded"
+    [line] = [entry for entry in logs if entry["event"] == "structure_fallback"]
+    # The event name, the stage and the job's bound fields: nothing about the audio or its sections.
+    assert set(line) <= {"event", "stage", "job_id", "attempt", "service", "log_level"}
+    assert line["stage"] == "transcribing"
+    assert line["job_id"] == job_id
 
 
 @pytest.mark.parametrize(
@@ -118,7 +139,7 @@ def test_heartbeat_extends_the_lease(conn, cfg, log):
     job_id = insert_job(conn, cfg.storage_dir)
     leases = []
 
-    def convert(path, *, max_seconds, device, models_dir, on_stage):
+    def convert(path, *, max_seconds, device, models_dir, on_stage, on_event=None):
         for _ in range(3):
             time.sleep(0.6)
             leases.append(job_row(conn, job_id)["locked_until"])

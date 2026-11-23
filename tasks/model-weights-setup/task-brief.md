@@ -14,7 +14,7 @@ status: proposed
 - Issue: [#76](https://github.com/wygarner/streusel/issues/76) (`technical-improvement`, open)
 - Product and plan PR: [#77](https://github.com/wygarner/streusel/pull/77) into `develop`. It links #76 without closing it.
 - **Blocks:**
-  - [#66 PR 2](../structured-imports/task-brief.md), which rebases onto this and changes the required model to `htdemucs_6s`;
+  - [#66 PR 2](../structured-imports/task-brief.md), which rebases onto this but keeps the required `htdemucs` model after its six-stem benchmark hit the stop rule;
   - the first public release.
 - System contracts:
   - [architecture.md](../../docs/system-docs/engineering/architecture.md): conversion pipeline, no audio retention, observability, containment switches;
@@ -44,7 +44,7 @@ status: proposed
 
 | # | Decision | Reason |
 |---|---|---|
-| E1 | **One source of truth for the required weights:** `REQUIRED_SEPARATION_MODEL` in `packages/shared/src/models.ts` holds `{ name, files: [{ path, url, sha256, bytes }] }`. Today that's `htdemucs` with one file; #66 PR 2 changes it to `htdemucs_6s`. `pnpm schema` also writes it to `packages/shared/schema/separation-model.json`, which the worker image copies, as with the result schema. A drift test keeps the two equal. | The API (readiness), the worker (fetch and load) and the docs agree on exactly which file, from which URL, with which hash. |
+| E1 | **One source of truth for the required weights:** `REQUIRED_SEPARATION_MODEL` in `packages/shared/src/models.ts` holds `{ name, files: [{ path, url, sha256, bytes }] }`. Today that's `htdemucs` with one file. `pnpm schema` also writes it to `packages/shared/schema/separation-model.json`, which the worker image copies, as with the result schema. A drift test keeps the two equal. | The API (readiness), the worker (fetch and load) and the docs agree on exactly which file, from which URL, with which hash. |
 | E2 | **A `models` volume.** A new named volume is mounted at `/models` in `worker` (read-write, for the fetch command) and in `api` (read-only, for readiness). Both get `MODELS_DIR=/models`. The native default is `./models` (git-ignored) for both. The weights live at `MODELS_DIR/demucs/<file>`, with `MODELS_DIR/manifest.json` written last. | Persistence across restarts, `down`/`up` and upgrades (AC 4). The API needs only to read the manifest. |
 | E3 | **The fetch command:** `python -m streusel_convert fetch-models [--accept-terms]`, run as `docker compose run --rm worker fetch-models`, or `uv run python -m streusel_convert fetch-models` natively. It works through these steps in order:<br>1. Prints the notice (text in `streusel_convert/terms.py`: the product doc's points, the links and the size).<br>2. Without `--accept-terms`, requires an interactive `yes` on a TTY. With no TTY and no flag, it exits non-zero having downloaded nothing.<br>3. Streams each file from its pinned URL to `<file>.part` (timeout 60 s per read, size capped at `bytes`).<br>4. Verifies the size and SHA-256, then renames atomically.<br>5. Copies the model YAML from the installed `demucs` package.<br>6. Removes files no longer required.<br>7. Writes `manifest.json` atomically, with `{ name, files: [{ path, sha256 }] }`.<br>A second run with a valid manifest and files prints "already set up". Exit codes: 0 ready, 2 declined, 3 network, 4 verification. | AC 2, 3 and 6. The pinned hash, not the URL, decides what's trusted. Atomic writes mean a partial download is never mistaken for a ready model. |
 | E4 | **The worker loads only local weights.** It builds `Separator(model=name, repo=MODELS_DIR/demucs)`, a local repo, so Demucs never reaches the network. `HF_HUB_OFFLINE=1` stays. **Readiness:** the manifest matches `REQUIRED_SEPARATION_MODEL` and every file exists with the expected size; SHA-256 is checked once per process start and whenever the manifest changes (mtime). The worker **doesn't claim jobs while not ready**. It logs the state once per change and re-checks every `POLL_SECONDS`. Runtime code never writes to `MODELS_DIR`. | AC 7 and 8, and the unchanged queue contract. Not claiming means a job can't fail half-way for lack of a model. |
@@ -174,7 +174,7 @@ No audio, filenames or paths outside `MODELS_DIR`'s basename are logged. Alertin
 | 1 | `technical-improvement/76-fetch-models` | `develop` | Shared contract, API status and refusal, worker fetch/verify/readiness, web state, compose, smoke | `Refs #76` | not started |
 | 2 | `technical-improvement/76-no-weights-in-images` | `develop` | Image without weights, test-stage fetch, `check-no-weights`, release step, docs | `Closes #76`; after PR 1 | not started |
 
-**#66 PR 2** (`enhancement/66-worker-structure`, in progress, uncommitted) rebases onto PR 2 of this plan. It then changes `REQUIRED_SEPARATION_MODEL` to `htdemucs_6s`, which exercises the "outdated weights" path (AC 6). Don't use closing keywords in PR 1, even negated ones.
+**#66 PR 2** (`enhancement/66-worker-structure`) rebases onto this plan and keeps `REQUIRED_SEPARATION_MODEL` at `htdemucs`; its attempted six-stem model exceeded the approved CPU stop rule and moved to investigation #81. The generic "outdated weights" path remains covered by tests. Don't use closing keywords in PR 1, even negated ones.
 
 ## Risks and review focus
 

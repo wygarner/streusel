@@ -46,6 +46,21 @@ def test_result_matches_the_contract(result):
     validate_result(result, SCHEMA)
 
 
+def test_vocals_are_never_transcribed_and_stems_are_the_four_stem_set(result):
+    # #66 keeps htdemucs after the six-stem CPU benchmark hit its stop rule. Vocals are separated
+    # but never become notes; guitar/piano separation is deferred to #81.
+    stems = {n["stem"] for n in result["notes"]}
+    assert "vocals" not in stems
+    assert stems <= {"drums", "bass", "other"}
+
+
+def test_result_carries_a_downbeat_and_sections(result):
+    assert result["downbeatSec"] is None or 0 <= result["downbeatSec"] < 2.0
+    assert len(result["sections"]) >= 1
+    assert result["sections"][0]["group"] == 0
+    assert result["sections"][-1]["endSec"] <= result["durationSec"]
+
+
 def test_bass_pitches_are_within_a_semitone(result):
     bass = [n["midi"] for n in result["notes"] if n["stem"] == "bass"]
     assert len(bass) >= 8
@@ -72,11 +87,6 @@ def test_classify_hits_rules():
         "hihat",
         "hihat",  # mostly low end but far quieter than the loudest kick: bleed, not a kick
     ]
-
-
-def test_silent_vocals_stem_is_skipped(result):
-    vocals = [n for n in result["notes"] if n["stem"] == "vocals"]
-    assert len(vocals) <= 5, f"{len(vocals)} notes from a vocal-free fixture"
 
 
 def test_tempo_is_close_to_120(result):

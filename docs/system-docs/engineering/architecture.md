@@ -46,19 +46,19 @@ There is no authentication, so this boundary is also the privacy and spend bound
 browser ──upload──▶ API ──▶ temp storage (STORAGE_DIR/uploads, ≤1h)
                      │
                      └─enqueue job──▶ queue ──▶ worker
-                                                 1. six-stem separation (drums, bass, vocals,
-                                                    guitar, piano, other)
-                                                 2. audio → note events (vocals excluded)
-                                                 3. detect downbeat + repeated sections
-                                                 4. delete the upload (always)
-                                                 5. write notes + tempo + structure to the job
+                                                 1. stem separation (drums, bass, vocals, other;
+                                                    vocals are never transcribed, #66)
+                                                 2. audio → note events per stem, plus song structure:
+                                                    first downbeat and repeat groups (#66)
+                                                 3. delete the upload (always)
+                                                 4. write note events, tempo and structure to the job record
 browser ◀──poll── API ◀──────────────────────────┘
    │
-   └─ notes + structure → sectioned Strudel code
+   └─ note events + structure → sectioned Strudel code
       (shared TS package, runs in the browser and in CI)
 ```
 
-The worker returns **note events and structural timing, not code**. It excludes the separated vocal stem from transcription. Generating Strudel code, splitting guitar roles, naming chords and assigning neutral section letters are plain TypeScript (`packages/pattern-gen`). That keeps the musical rendering unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Output format, fallbacks, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
+The worker returns **note events and structural timing, not code**. Generating Strudel code, naming chords, assigning neutral section letters and splitting guitar roles (for stored or future results that carry guitar notes; the current worker doesn't emit them) are plain TypeScript (`packages/pattern-gen`). That keeps the musical rendering unit-testable, lets eval fixtures reuse it, and means the Python worker never needs to know Strudel syntax. Output format, fallbacks, tempo rules and the headless evaluator's trust boundary: [packages/pattern-gen/README.md](../../../packages/pattern-gen/README.md).
 
 ## Out of scope for v1
 

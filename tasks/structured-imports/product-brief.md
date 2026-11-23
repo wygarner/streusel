@@ -2,7 +2,7 @@
 title: Structured imports — chord names, song sections and instrument parts
 type: enhancement
 issue: 66
-status: ready-for-engineering-planning
+status: implementation-in-progress
 ---
 
 # Product brief: Structured imports
@@ -16,17 +16,17 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 **Outcome:** an import reads like a song chart.
 
 - **Song sections:** unclassified blocks lettered `section A`, `section B`… in order of first appearance, each written once, with an arrangement that plays them in song order.
-- **Instrument parts:** a labelled, independently mutable part per instrument in each section (`drums`, `bass`, `rhythm guitar`, `lead guitar`, `keys`, `other`).
+- **Instrument parts:** a labelled, independently mutable part per available stem in each section (`drums`, `bass`, `other`). The additive contract and renderer understand future guitar and piano stems, but the current worker does not claim to separate them.
 - **No vocals:** all vocal transcription is removed. Imports have no vocal part, and the sung melody doesn't reappear in another part.
 - **Chords:** chordal parts are written as chord names (`C`, `Am7`, `G/B`) instead of individual notes, played in the original strum rhythm where possible. Bass and lead stay as notes.
 
 ## Scope
 
 - Detect song sections and repeats, and letter them in order of first appearance. No role classification.
-- Identify instrument parts beyond the four stems, including a rhythm and lead guitar split, falling back to `guitar` or `other`.
+- Keep the production four-stem separation model and label mixed accompaniment neutrally as `other`; do not guess guitar or keys from that mixture.
 - Recognize chords in chordal parts on the bar grid. Keep notes for any stretch that can't be named.
 - New generated layout: tempo, an "estimates" comment, section blocks with instrument parts, then the arrangement. Playing one section alone is a simple, discoverable one-line change.
-- New fixtures (known structure, known progressions, rhythm and lead guitar) and snapshots.
+- New fixtures (known structure, known progressions, strum patterns, and forward-compatible guitar roles) and snapshots.
 - Remove today's `vocals` block from new imports.
 - New conversions only.
 
@@ -39,6 +39,7 @@ Today an import is one `stack(...)` with a block per Demucs stem (`drums`, `bass
 - User-chosen structure or labels, or re-structuring existing imports.
 - Migrating or rewriting existing imports, which are read-only (#40).
 - Any AI or external service in conversion.
+- Separate guitar/piano stems and rhythm/lead guitar output from current conversions. Their performance, quality and possible GPU execution are deferred to [#81](https://github.com/wygarner/streusel/issues/81).
 - Changes to Create AI, the agent's tools or Sounds.
 
 ## Requirements and acceptance criteria
@@ -48,10 +49,10 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 1. Fixture sections are detected within one bar, repeats are written once, and the arrangement plays them in order.
 2. Sections are lettered in order of first appearance, with the same letter for every repeat. No role names appear in the code or comments.
 3. Each section lists only the instruments playing in it, in a fixed order. Commenting out any part keeps the code valid.
-4. Separate `rhythm guitar` and `lead guitar` parts appear when both roles exist. Otherwise one correctly named part.
+4. Current worker results use neutral `other` for mixed accompaniment rather than guessing guitar or keys. Forward-compatible guitar/piano result fields remain valid and render safely.
 5. Chordal parts use chord names from the supported list, with at least 90% of fixture bars having the correct root and major or minor quality.
 6. Chords play at the original strum onsets within one 16th cell (at least 90%) in a known-strum fixture, and are held for their harmonic length when the rhythm is sustained or unreadable.
-7. Bass and lead keep today's onset and pitch round-trip tolerance.
+7. Bass and other note fallbacks keep today's onset and pitch round-trip tolerance.
 8. Headless evaluation of the arrangement matches the expected section sequence.
 9. No vocal part, and no part reproduces the vocal melody, for a fixture with a distinct sung melody.
 10. Fallbacks: no structure gives one section, an unnameable stretch keeps its notes, and an empty result stays silent and valid.
@@ -75,7 +76,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 
 ## Assumptions
 
-- Instrument names come from `drums, bass, rhythm guitar, lead guitar, keys, other` (plus `guitar` as a fallback).
+- Current conversions use `drums`, `bass`, and `other`. The additive contract also accepts `guitar` and `piano` for future workers.
 
 ## Decisions already made
 
@@ -86,10 +87,10 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - No vocal transcription (operator decision, 2026-11-22).
 - Chords keep the original strum rhythm where possible, with a harmonic-rhythm fallback (operator decision, 2026-11-22).
 - New conversions only.
+- Keep four-stem `htdemucs` for #66. A six-stem CPU run exceeded the 151-second baseline by more than 5.1× and was stopped after 780 seconds; instrument-specific separation is deferred to #81 (operator decision, 2026-11-23).
 
 ## For engineering to decide
 
-- How to identify instruments, for example a six-stem separation model or role detection within `other`. This includes the licence check and the effect on image size and runtime.
 - Section and chord detection methods, and whether they run in the worker or in pattern-gen.
 - Whether the worker stops transcribing the vocals stem or pattern-gen drops it, and how vocal bleed into other parts is kept out.
 - The `ConversionResult` contract change and how it is versioned.
@@ -104,10 +105,10 @@ None. All were settled by the operator on 2026-11-22.
 
 - Strum onsets may blur in dense mixes, so the harmonic-rhythm fallback may be common.
 
-- Default Demucs has no guitar or keys stem, and nothing separates rhythm from lead. The split relies on role detection.
+- Four-stem Demucs has no guitar or keys stem. Current conversions deliberately retain neutral `other`; #81 owns investigation of instrument-specific separation.
 - Section boundaries and repeat matching on real recordings are untested.
 - Chord accuracy on real recordings is untested. All tuning so far is on synthesized audio.
-- Conversion time (about 151 s for 4 minutes on CPU) and the 3.2 GB image may grow.
+- Structure analysis adds CPU work to the roughly 151-second conversion baseline; PR 2 remeasures it. The rejected six-stem experiment is not shipped.
 - A cross-cutting contract change touches the worker, shared contracts, pattern-gen and fixtures.
 
 ## Source request (summarized)
