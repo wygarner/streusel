@@ -18,4 +18,4 @@ status: approved
 
 | Branch | Into | Status |
 |---|---|---|
-| `enhancement/93-new-track-starter` | `develop` | PR open |
+| `enhancement/93-new-track-starter` | `develop` | Merged in [#94](https://github.com/wygarner/streusel/pull/94) |
