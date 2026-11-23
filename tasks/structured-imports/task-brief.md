@@ -89,7 +89,7 @@ Starts after #68 PR 3 has merged.
    - `checkStandard(kind:'import')`;
    - AC 11 line count, compared with the pre-change snapshot for the same fixture.
 4. Real-recording check (AC 13): the operator runs three to five of their own recordings locally and records pass or fail notes in `tasks/structured-imports/real-recordings.md`, with no filenames, titles or audio.
-5. Docs: the pattern-gen README, the architecture.md pipeline diagram (stems list, structure step), and the product doc status. **Closes #66.**
+5. Docs: the pattern-gen README, the architecture.md pipeline diagram (stems list, structure step), and the product doc status. The final ready-to-merge PR **closes #66** only after PR 2 and AC 13 pass; while PR 2 is held, the rendering PR remains a draft with `Refs #66`.
 
 No web change is expected. Imports already call `generatePattern` (`apps/web/src/features/convert/useConversion.ts`). If the bundle grows noticeably, record it.
 
@@ -149,7 +149,7 @@ No new containment switch. Alerting: none (stack.md).
 | Product + plan | `enhancement/66-structured-imports-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#67](https://github.com/wygarner/streusel/pull/67), `Refs #66` | awaiting human approval |
 | 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests (and the matching section checks in `contract.py`) | PR [#75](https://github.com/wygarner/streusel/pull/75), `Refs #66`; independent of #68 | in review |
 | 2 | `enhancement/66-worker-structure` | `develop` | 6-stem model, no vocal transcription, structure analysis, worker tests, stack.md and benchmark | `Refs #66`; after PR 1 | not started |
-| 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | `Closes #66`; after PRs 1–2 and #68 PR 3 | not started |
+| 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | Draft PR [#80](https://github.com/wygarner/streusel/pull/80), `Refs #66`; blocked on PR 2 and AC 13 | rendering complete; draft |
 
 Don't use closing keywords in PRs 1–2, even negated ones.
 
