@@ -24,22 +24,15 @@ import { ApiError } from '../../../api/client';
 import { getTrack, listPatterns, listTracks } from '../../../api/tracks';
 import type { DocKind } from '@streusel/strudel-docs';
 import type { CatalogGroup } from '../../../protocol/player';
+import { loadDocs } from '../../docs/loadDocs';
 
 export interface ExecutorDeps {
   /** The trusted catalogue (`useSoundCatalog().waitForCatalog`). */
   catalog: (signal?: AbortSignal) => Promise<readonly CatalogGroup[]>;
 }
 
-type Docs = typeof import('@streusel/strudel-docs');
-let docs: Promise<Docs> | null = null;
-/** The docs and songs package, loaded once, on the first docs or songs lookup (A14). */
-export function loadDocs(): Promise<Docs> {
-  docs ??= import('@streusel/strudel-docs').catch((e: unknown) => {
-    docs = null;
-    throw e;
-  });
-  return docs;
-}
+/** The docs and songs package, loaded once (A14), shared with the Reference tab (#88). */
+export { loadDocs };
 
 /** Resolves with `promise`, or rejects as soon as `signal` fires (the request itself can't be cancelled). */
 function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {

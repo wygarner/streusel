@@ -4,10 +4,11 @@ import type { EditorHandle } from '../editor/CodeEditor';
 import type { Tracks } from '../tracks/useTracks';
 import { PatternsTab } from './tabs/PatternsTab';
 import { SavedTracksTab } from './tabs/SavedTracksTab';
+import { ReferenceTab } from './tabs/ReferenceTab';
 import { SoundsTab } from './tabs/SoundsTab';
 import { useSoundCatalog } from '../sounds/useSoundCatalog';
 
-export const PANEL_TABS = ['chat', 'tracks', 'patterns', 'imports', 'sounds'] as const;
+export const PANEL_TABS = ['chat', 'tracks', 'patterns', 'imports', 'sounds', 'reference'] as const;
 type Tab = (typeof PANEL_TABS)[number];
 const LABELS: Record<Tab, string> = {
   chat: 'Chat',
@@ -15,10 +16,11 @@ const LABELS: Record<Tab, string> = {
   patterns: 'Patterns',
   imports: 'Imports',
   sounds: 'Sounds',
+  reference: 'Reference',
 };
 
 /**
- * Create's side panel (#46): Chat, Tracks, Patterns, Imports and Sounds. Every tab stays mounted so it keeps
+ * Create's side panel (#46): Chat, Tracks, Patterns, Imports, Sounds and Reference (#88). Every tab stays mounted so it keeps
  * its state; only the active tab of a visible panel loads anything. The selected tab lasts while the
  * app is open and is not stored.
  */
@@ -51,6 +53,11 @@ export function SidePanel({
     if (tab === 'sounds') markNeeded();
   }, [tab, markNeeded]);
   const soundsOpened = sounds.needed || tab === 'sounds';
+  // The Reference tab loads its bundled docs chunk only once it is first opened (#88 AC 2).
+  const [referenceOpened, setReferenceOpened] = useState(false);
+  useEffect(() => {
+    if (tab === 'reference') setReferenceOpened(true);
+  }, [tab]);
   const shown = (t: Tab) => visible && tab === t;
 
   return (
@@ -102,6 +109,9 @@ export function SidePanel({
             stopRef={stopSounds}
           />
         )}
+      </TabsContent>
+      <TabsContent value="reference" active={tab === 'reference'}>
+        {(referenceOpened || tab === 'reference') && <ReferenceTab editor={editor} />}
       </TabsContent>
     </Tabs>
   );

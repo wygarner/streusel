@@ -189,7 +189,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 2. On Create, the editor and panel fill the content area with no page-level scrolling at common desktop sizes. The editor and panel scroll on their own.
 3. Every control Create had before (Play, Stop, player status, New, Save, Copy, Download, current-track name and unsaved indicator) is in the editor toolbar and works as before. The existing web, saved-track, AI and player-isolation tests pass or are updated only to find the controls in their new place.
 4. The panel can be resized by dragging and with the keyboard, within minimum and maximum widths. It can be hidden and shown. Its width and visibility survive a reload.
-5. The panel has the tabs Chat, Tracks, Patterns and Imports in that order, with correct tab semantics. Switching tabs keeps each tab's state.
+5. The panel has the tabs Chat, Tracks, Patterns and Imports in that order (since followed by Sounds and Reference), with correct tab semantics. Switching tabs keeps each tab's state.
 6. At phone width the editor is full width, the panel opens and closes as a sheet, and nothing scrolls sideways.
 7. The editor code, current track, chat conversation and panel state survive going to another page and back while the app stays open. Playback stops on leaving, as today.
 

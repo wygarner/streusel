@@ -1,7 +1,7 @@
 # Strudel reference tab
 
 **Issue:** [#88](https://github.com/wygarner/streusel/issues/88)  
-**Status:** Proposed. Product brief: [tasks/strudel-reference/product-brief.md](../../../../tasks/strudel-reference/product-brief.md)  
+**Status:** Implemented (#88). Product brief: [tasks/strudel-reference/product-brief.md](../../../../tasks/strudel-reference/product-brief.md)  
 **Part of:** [Create workspace](../create-workspace/README.md) side panel
 
 ## User problem and outcome

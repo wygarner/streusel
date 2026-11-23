@@ -30,3 +30,11 @@ export {
   type SongFailure,
 } from './songs.js';
 export { SearchIndex, tokenize, type SearchDoc, type SearchField } from './search.js';
+export {
+  listFunctions,
+  OTHER_TOPIC,
+  REFERENCE_SEARCH_LIMIT,
+  resolveFunction,
+  searchFunctions,
+  type ReferenceFunction,
+} from './reference.js';

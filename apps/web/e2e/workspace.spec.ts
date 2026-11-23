@@ -124,7 +124,7 @@ test('at phone width the editor is full width and the panel is a sheet', async (
   await toggle.click();
   const sheet = page.getByRole('dialog', { name: 'Side panel' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('tab')).toHaveCount(5);
+  await expect(sheet.getByRole('tab')).toHaveCount(6);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -221,4 +221,54 @@ test('only the editor and the panel content scroll: not the tab bar or the page 
       .evaluate((el) => getComputedStyle(el).overflowY);
     expect(content).toBe('auto');
   }
+});
+
+test('Reference: search, read, follow a mention, go Back and insert, with no outside requests (#88)', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/create');
+  await setEditor(page, 'setcpm(30)');
+  // Create's player fetches its sample maps at startup; record only what the Reference tab causes.
+  await page.waitForLoadState('networkidle');
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.origin !== 'http://127.0.0.1:4173' && !url.protocol.startsWith('data'))
+      outside.push(url.origin);
+  });
+  await panel(page).getByRole('tab', { name: 'Reference' }).click();
+  const search = panel(page).getByLabel('Search functions');
+  await search.fill('cutoff');
+  await expect(
+    panel(page).getByRole('list', { name: 'Search results' }).getByRole('button').first(),
+  ).toContainText('lpf');
+
+  await search.fill('chunkBack');
+  await panel(page)
+    .getByRole('button', { name: /^chunkBack/ })
+    .first()
+    .click();
+  await expect(panel(page).getByRole('heading', { name: 'chunkBack', level: 3 })).toBeFocused();
+  await panel(page)
+    .getByRole('button', { name: /open chunk$/i })
+    .first()
+    .click();
+  await expect(panel(page).getByRole('heading', { name: 'chunk', level: 3 })).toBeVisible();
+  await panel(page).getByRole('button', { name: 'Back' }).click();
+  await panel(page).getByRole('button', { name: 'Back' }).click();
+  await expect(search).toHaveValue('chunkBack');
+
+  await search.fill('lpf');
+  await panel(page).getByRole('button', { name: /^lpf/ }).first().click();
+  await panel(page).getByRole('button', { name: 'Insert example 1' }).click();
+  await expect.poll(() => editorText(page)).toContain('.lpf("<4000 2000 1000 500 200 100>")');
+  await expect.poll(() => editorText(page)).toMatch(/^setcpm\(30\)\n/);
+
+  // Keyboard only: Back from the keyboard returns to the list with the opened function focused.
+  await panel(page).getByRole('button', { name: 'Back' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page).getByRole('button', { name: /^lpf/ }).first()).toBeFocused();
+  expect(outside).toEqual([]);
 });
