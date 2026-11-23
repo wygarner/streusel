@@ -40,7 +40,7 @@ The operator: the person who installs and runs Streusel on their own machine, an
 - It **verifies** what it downloaded. Corrupt or unexpected files are rejected and not used.
 - It ends with a clear result: either "Audio conversion is ready" or a plain failure ("Couldn't reach Meta's download server. Check your connection and run the command again", "The download didn't match the expected file …").
 - The weights land in **persistent storage** that survives restarts, `docker compose down`/`up` and upgrades. Running the command again when they're already present and valid just says so.
-- When an upgrade needs **different weights** (for example #66's six-stem model), conversion stays off until the operator runs the setup step again. The step shows the notice again for the new model.
+- When a future upgrade needs **different weights** (for example a model approved after #81), conversion stays off until the operator runs the setup step again. The step shows the notice again for the new model.
 
 ### Before setup (or when the weights are missing or invalid)
 
@@ -103,7 +103,7 @@ The operator: the person who installs and runs Streusel on their own machine, an
   - how CI and release verification get weights for testing without them entering any published artifact;
   - the native (non-Docker) developer path;
   - which tests need real weights;
-  - how #66's switch to `htdemucs_6s` fits (fetch whatever the current worker needs).
+  - how a future model change such as #81 fits (fetch whatever the current worker needs).
 
 ## Open product questions
 

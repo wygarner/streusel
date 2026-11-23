@@ -99,7 +99,7 @@ The full list is in the [product doc § Acceptance criteria](../../docs/product-
 - How the API refuses uploads before setup, and how Imports learns this.
 - How CI and release verification get weights without distributing them.
 - The native development path.
-- How #66's `htdemucs_6s` fits.
+- How a future model change such as #81 fits.
 
 ## Open questions
 

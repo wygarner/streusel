@@ -2,7 +2,7 @@
 title: Structured imports — chord names, song sections and instrument parts
 type: enhancement
 issue: 66
-status: proposed
+status: implementation-in-progress
 ---
 
 # Task brief: Structured imports
@@ -28,20 +28,20 @@ status: proposed
 
 ## Outcome
 
-New imports are laid out as lettered sections played by an arrangement. Each section holds named instrument parts (`drums`, `bass`, `rhythmGuitar`, `leadGuitar`/`guitar`, `keys`, `other`). Chordal parts are written as chord names played in the original strum rhythm where it can be read. There is no vocal part. The upload flow, limits, progress, auto-save, naming and audio deletion are unchanged.
+New imports are laid out as lettered sections played by an arrangement. Current worker results contain `drums`, `bass`, and neutrally labelled `other`; the additive contract and renderer remain forward-compatible with `guitar` and `piano`. Chordal material is written as chord names played in the original strum rhythm where it can be read. There is no vocal part. The upload flow, limits, progress, auto-save, naming and audio deletion are unchanged.
 
 ## Engineering decisions
 
 | # | Decision | Reason |
 |---|---|---|
-| E1 | **Split of work.** The **worker** does what needs audio: six-stem separation, skipping vocals, section boundaries with repeat groups, and the first downbeat. **pattern-gen** (pure TS, browser and CI) does everything derivable from note events: the rhythm/lead split, chord naming, strum rhythm, section letters and variants, and rendering. | This keeps architecture.md's rule that the worker returns note events, not code. Most of the musical logic stays unit-testable with JSON fixtures and needs no ML image. |
-| E2 | **Separation model `htdemucs_6s`** (Demucs 4.1.0, already pinned). Its stems are drums, bass, vocals, guitar, piano and other. Weights are baked by `warmup` and the runtime stays offline. PR 2 confirms the weight licence (Demucs is MIT) and records it in stack.md and `docs/third-party-content.md`. | It is the only drop-in model in the pinned stack with guitar and piano stems. It is a single model like `htdemucs`, so runtime should be similar; PR 2 measures it. |
+| E1 | **Split of work.** The **worker** does what needs audio: four-stem separation, skipping vocal transcription, section boundaries with repeat groups, and the first downbeat. **pattern-gen** (pure TS, browser and CI) does everything derivable from note events: chord naming, strum rhythm, section letters and variants, and rendering. It also safely handles future guitar/piano results. | This keeps architecture.md's rule that the worker returns note events, not code. Most musical logic stays unit-testable with JSON fixtures and needs no ML image. |
+| E2 | **Keep separation model `htdemucs`** (Demucs 4.1.0). The attempted `htdemucs_6s` four-minute CPU benchmark was stopped after more than 780 seconds while still separating, versus the 151-second end-to-end baseline and 226.5-second stop threshold. #81 owns further profiling, alternative models and optional GPU investigation. | Current conversions remain CPU-capable and keep the existing checkpoint/setup path. Mixed guitar, keys and pads remain honestly labelled `other`; the worker does not make low-confidence instrument claims. |
 | E3 | **Vocals.** The worker still separates vocals, so they don't bleed into other stems, but **never transcribes them**. No `vocals` notes are emitted. pattern-gen ignores any `vocals` notes in older results. | Product decision: no vocal transcription. |
 | E4 | **`ConversionResult` contract (additive and backward compatible).** `PitchedNoteEvent.stem` becomes `['bass','vocals','other','guitar','piano']`; `vocals` is kept so results stored before the upgrade still validate. New optional fields: `downbeatSec: number ≥ 0 | null`, and `sections: [{ startSec, endSec, group }]` (at most 64 items, `group` an integer 0–25, ordered, non-overlapping, `endSec > startSec`). The JSON Schema is regenerated. `STEMS` in `jobs.ts` adds `guitar` and `piano`. | Old in-flight results and the new worker both validate during a rollout, in either order. There is no version field: absent `sections` means one section. |
-| E5 | **Stage.** Structure analysis runs inside the existing `transcribing` stage. **No new stage.** | `jobs.stage` has a CHECK constraint (`0001_jobs.ts`), so a new stage would need a migration. If PR 2 measures analysis at more than 15% of job time, it reports that and a follow-up plans a forward-compatible constraint change. |
+| E5 | **Stage.** Structure analysis runs inside the existing `transcribing` stage. **No new stage.** | `jobs.stage` has a CHECK constraint (`0001_jobs.ts`), so a new stage would need a migration. The cold isolated pass measured 24.3% of the historical job and the warm pass 7.5%; #82 tracks reducing cold initialization or adding a forward-compatible stage. |
 | E6 | **Section detection (worker).** `detect_structure(mix, sr, tempo, drum_hits)` in a new `structure.py`. It uses librosa beat tracking, with the downbeat phase chosen by the kick-onset strength on beat 1 (4/4 assumed). It computes bar-synchronous chroma and MFCC features, a self-similarity novelty curve with boundaries snapped to bars and a minimum of 4 bars per section, and segment clustering into repeat groups by mean feature similarity. On an exception or fewer than 8 bars, it returns one section spanning the track, and the job still succeeds. | AC 1 and 10. Section detection is the only analysis that needs the audio itself. |
-| E7 | **Instrument mapping (pattern-gen).** `bass` → `bass`; `piano` → `keys`; `other` → `other`; `guitar` → split (E8); `drums` → the `drums` object of hit parts (unchanged mapping). The constants come from #68's `INSTRUMENTS`. | Fixed names (product). |
-| E8 | **Rhythm/lead split (pattern-gen `structure/roles.ts`).** Guitar notes are grouped into onset clusters (40 ms). A cluster with three or more distinct pitch classes is chordal and goes to `rhythmGuitar`. Notes outside chordal clusters that form a single line (at most one sounding note at a time, mostly above the chord register) go to `leadGuitar`. If either role has under 10% of guitar notes, or the split is ambiguous in more than 30% of bars, everything renders as one `guitar` part. | AC 4. This is deterministic and fixture-tested. |
+| E7 | **Instrument mapping (pattern-gen).** Current results map `bass` → `bass`, `other` → `other`, and `drums` → the drums object. Additive `piano` → `keys` and `guitar` → E8 remain supported for stored or future results but are not emitted by this worker. | Fixed names with a neutral fallback; no guessing from the mixed `other` stem. |
+| E8 | **Forward-compatible rhythm/lead split (pattern-gen `structure/roles.ts`).** If a future or stored result contains guitar notes, deterministic onset/register rules can split confident rhythm and lead roles; ambiguous material stays `guitar`. | Keeps the additive PR 1 contract useful without claiming that current conversions perform guitar separation. #81 owns the upstream separation path. |
 | E9 | **Chord naming (`structure/chords.ts`).** Chordal parts are `rhythmGuitar`, `keys`, and `other` when it is mostly chordal by the E8 test. They are split into windows at strum clusters, merged while the pitch-class set is stable. Each window is scored against the templates for major, minor, 7, maj7, m7, sus2, sus4, dim and aug over 12 roots, weighted by duration. The slash bass is the lowest `bass` note in the window when it isn't the root. A window below the confidence threshold (best score < 0.6 of the window's pitch-class weight) keeps its notes. | AC 5, with the notes fallback for AC 10. |
 | E10 | **Strum rhythm (`structure/strums.ts`).** Strum onsets are the chordal clusters quantized to the 16th grid. Each bar renders as chord names plus a rhythm (`chord("<…>").voicing().struct("x ~ x x …")` or equivalent). A run of identical rhythms is written once (`!n`). The fallback to harmonic rhythm (chords held with `@n`) applies when a bar has onsets off the grid by more than ¼ cell in more than 25% of cases, or more than 12 onsets. | AC 6: keep the strum rhythm where possible. |
 | E11 | **Section letters and variants (`structure/sections.ts`).** With `downbeatSec`, the grid's bar 0 starts at the first downbeat. A pickup before it becomes a partial first bar of the first section. Each repeat group gets a letter in order of first appearance. If an occurrence's rendered bars differ from the group's first occurrence in more than 25% of bars, it gets a variant name (`B2`). Rendering follows #68 E3 (section objects, the `song` list, `play()` mix lines, colours, volume sliders, `.pianoroll()`). | AC 1, 2, 8 and 11. |
@@ -57,13 +57,13 @@ New imports are laid out as lettered sections played by an arrangement. Each sec
 
 ### PR 2: worker (`enhancement/66-worker-structure`)
 
-1. `ml.py`: `htdemucs_6s`; `PITCHED_STEMS = ("bass", "guitar", "piano", "other")`; vocals not transcribed; `warmup` bakes the new weights.
+1. `ml.py`: keep `htdemucs`; set `PITCHED_STEMS = ("bass", "other")` so vocals are separated but never transcribed. Do not change the required checkpoint.
 2. `structure.py` (new): E6, with `downbeatSec` and `sections` added to the result. A failure falls back to one section (logged per the table below).
 3. Tests:
    - `tests/fixtures.py` gets `synth_form()`: a synthesized 120 BPM track with form A B C B C D C E, 8 bars each, distinct progressions and drum density per section;
    - `test_structure.py` runs `detect_structure` on the mix directly, without Demucs, and checks boundaries within one bar, matching groups, the fallback, and short clips;
-   - `test_ml.py` (ML target) runs end to end with no `vocals` notes and the new stems allowed.
-4. Measure the 4-minute benchmark (stack.md method). Record runtime, image size and the analysis share in the PR and in stack.md's conversion models row, and update `docs/third-party-content.md` for the weights.
+   - `test_ml.py` (ML target) runs end to end with no `vocals` notes and only the current worker stems emitted.
+4. Measure the 4-minute benchmark (stack.md method). Record runtime, image size and the structure-analysis share in the PR and in stack.md. Record the rejected `htdemucs_6s` lower bound and link #81.
 
 ### PR 3: rendering (`enhancement/66-pattern-gen-structure`)
 
@@ -89,7 +89,7 @@ Starts after #68 PR 3 has merged.
    - `checkStandard(kind:'import')`;
    - AC 11 line count, compared with the pre-change snapshot for the same fixture.
 4. Real-recording check (AC 13): the operator runs three to five of their own recordings locally and records pass or fail notes in `tasks/structured-imports/real-recordings.md`, with no filenames, titles or audio.
-5. Docs: the pattern-gen README, the architecture.md pipeline diagram (stems list, structure step), and the product doc status. **Closes #66.**
+5. Docs: the pattern-gen README, the architecture.md pipeline diagram (stems list, structure step), and the product doc status. The final ready-to-merge PR **closes #66** only after PR 2 and AC 13 pass; while those are pending, rendering PR #80 remains a draft with `Refs #66`.
 
 No web change is expected. Imports already call `generatePattern` (`apps/web/src/features/convert/useConversion.ts`). If the bundle grows noticeably, record it.
 
@@ -136,7 +136,7 @@ docker compose build worker && EXPECT_RELEASE=<sha> pnpm smoke
 | Failure/outcome | Where handled | User sees | Safe log fields |
 |---|---|---|---|
 | Structure analysis throws, or the clip is too short | `structure.py`, caught in `convert()` | One-section import, job succeeds | `{ job_id, stage: 'transcribing', event: 'structure_fallback' }` at info. Never section counts, chords or features |
-| `htdemucs_6s` weights missing or failing to load | Worker startup and `warmup` | Job fails `worker_failed` (existing path) | Existing worker failure log: job_id, stage, status, error code |
+| Required `htdemucs` weights missing or failing to load | Worker startup and model readiness | Job fails `worker_failed` (existing path) | Existing worker failure log: job_id, stage, status, error code |
 | Result fails the schema | `contract.py` (existing) | `worker_failed` | Existing |
 | Chord, strum or role fallback in pattern-gen | Browser, `structure/*.ts` | Notes or held chords in the code | None. No logging of musical content |
 
@@ -146,16 +146,16 @@ No new containment switch. Alerting: none (stack.md).
 
 | # | Branch | Into | Scope | Issue linkage | Status |
 |---|---|---|---|---|---|
-| Product + plan | `enhancement/66-structured-imports-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#67](https://github.com/wygarner/streusel/pull/67), `Refs #66` | awaiting human approval |
-| 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests (and the matching section checks in `contract.py`) | PR [#75](https://github.com/wygarner/streusel/pull/75), `Refs #66`; independent of #68 | in review |
-| 2 | `enhancement/66-worker-structure` | `develop` | 6-stem model, no vocal transcription, structure analysis, worker tests, stack.md and benchmark | `Refs #66`; after PR 1 | not started |
-| 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | `Closes #66`; after PRs 1–2 and #68 PR 3 | not started |
+| Product + plan | `enhancement/66-structured-imports-product-brief` | `develop` | Product doc, product brief, this task brief | PR [#67](https://github.com/wygarner/streusel/pull/67), `Refs #66` | merged |
+| 1 | `enhancement/66-contract` | `develop` | Shared schema, JSON Schema, pattern-gen stem acceptance, contract tests (and the matching section checks in `contract.py`) | PR [#75](https://github.com/wygarner/streusel/pull/75), `Refs #66`; independent of #68 | merged |
+| 2 | `enhancement/66-worker-structure` | `develop` | Four-stem worker with no vocal transcription, structure analysis, worker tests, stack.md and benchmark | `Refs #66`; after PR 1 | in progress; six-stem path deferred to #81 |
+| 3 | `enhancement/66-pattern-gen-structure` | `develop` | Roles, chords, strums, sections, rendering, fixtures, real-recording notes, docs | Draft PR [#80](https://github.com/wygarner/streusel/pull/80), `Refs #66`; blocked on PR 2 and AC 13 | rendering complete; draft |
 
 Don't use closing keywords in PRs 1–2, even negated ones.
 
 ## Risks and review focus
 
-- **Separation quality.** `htdemucs_6s` piano is known to be weak. A noisy piano stem may produce poor `keys` chords, and the real-recording check is the guard. If guitar or piano bleed makes roles unusable, report back rather than tuning thresholds only on synthetic audio.
+- **Instrument scope.** Current four-stem separation cannot identify guitar or keys independently. It stays neutral rather than guessing; #81 investigates whether instrument-specific separation can meet runtime, quality, privacy and cost requirements.
 - **Synthetic tuning bias.** Like today's thresholds, the E6 and E8–E10 thresholds are tuned on synthesized fixtures. AC 13 must actually run before closing.
 - **Runtime and image size** (E2, E5). These are measured in PR 2, with the stop rule above.
 - **`arrange` and repeated sections.** #68's task brief flags that a section's repeat must restart at bar 1. PR 3's equivalence test (AC 8) proves it.

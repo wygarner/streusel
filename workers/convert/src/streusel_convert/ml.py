@@ -1,4 +1,4 @@
-"""The conversion pipeline: probe → separate stems → transcribe → note events.
+"""The conversion pipeline: probe → separate stems → transcribe → note events, plus song structure.
 
 Imports the ML stack lazily: it exists only in the Linux image (the `ml` extra).
 Thresholds here were tuned on synthesized fixtures only; see tests/test_ml.py.
@@ -17,7 +17,11 @@ from pathlib import Path
 
 from streusel_convert.pipeline import ConversionError, TooLong
 
-PITCHED_STEMS = ("bass", "vocals", "other")
+# Keep the production-proven four-stem model. The experimental htdemucs_6s model exceeded #66's
+# CPU stop rule by more than 5x; #81 tracks profiling it and optional GPU execution. Vocals remain
+# separated so they don't bleed into the instruments, but are never transcribed.
+SEPARATION_MODEL = "htdemucs"
+PITCHED_STEMS = ("bass", "other")
 # Stems quieter than this (RMS, dBFS) are bleed, not instruments. The benchmark's vocal-free track
 # still produced hundreds of "vocals" notes without this.
 SILENT_STEM_DBFS = -38.0
@@ -60,7 +64,7 @@ def _separator(device: str, models_dir: Path):
     from demucs.api import Separator
 
     checkpoint_dir = models_dir / "demucs" / "hybrid_transformer"
-    return Separator(model="htdemucs", repo=checkpoint_dir, device=device, progress=False)
+    return Separator(model=SEPARATION_MODEL, repo=checkpoint_dir, device=device, progress=False)
 
 
 @cache
@@ -206,8 +210,11 @@ def convert(
     device: str,
     models_dir: Path,
     on_stage: Callable[[str], None],
+    on_event: Callable[[str], None] | None = None,
 ) -> tuple[float, dict]:
     import soundfile as sf
+
+    from streusel_convert.structure import detect_structure
 
     duration = probe_duration(path)
     if duration > max_seconds:
@@ -234,5 +241,23 @@ def convert(
     tempo_source = mono["drums"] if drums_present else sum(mono.values())
     tempo = estimate_tempo(tempo_source, sr)
 
+    # Structure (#66) is part of the transcribing stage: no new stage, so no migration (E5).
+    mix = sum(mono.values())
+    kicks = [n["startSec"] for n in notes if n["kind"] == "drum" and n["hit"] == "kick"]
+    structure = detect_structure(mix, sr, tempo, kick_times=kicks)
+    if structure.fell_back and on_event is not None:
+        on_event("structure_fallback")
+
     notes.sort(key=lambda n: n["startSec"])
-    return duration, {"durationSec": round(duration, 3), "tempoBpm": tempo, "notes": notes}
+    return duration, {
+        "durationSec": round(duration, 3),
+        "tempoBpm": tempo,
+        "notes": notes,
+        "downbeatSec": structure.downbeat_sec,
+        # Stems can run a few ms past the probed duration: clamp, so no section ends after the song.
+        "sections": [
+            {**s, "endSec": min(s["endSec"], round(duration, 3))}
+            for s in structure.sections
+            if s["startSec"] < round(duration, 3)
+        ],
+    }
