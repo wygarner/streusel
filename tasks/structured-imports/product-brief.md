@@ -2,7 +2,7 @@
 title: Structured imports — chord names, song sections and instrument parts
 type: enhancement
 issue: 66
-status: implementation-in-progress
+status: done
 ---
 
 # Product brief: Structured imports
