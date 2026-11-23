@@ -1,8 +1,8 @@
 # Model weights setup: operators fetch Demucs weights themselves
 
 **Issue:** [#76](https://github.com/wygarner/streusel/issues/76) (`technical-improvement`)  
-**Status:** Ready for engineering planning  
-**Blocks:** [Structured imports](../structured-imports/README.md) #66 PR 2, and Streusel's first public open-source release  
+**Status:** Implemented
+
 **Builds on:** [Deployment and release](../deployment-and-release/README.md), [Saved tracks](../saved-tracks/README.md) (conversion on Imports)
 
 ## Problem

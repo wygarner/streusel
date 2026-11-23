@@ -38,3 +38,15 @@ The agent links users to the matching page on [strudel.cc](https://strudel.cc). 
 | strudel-songs-collection | [eefano/strudel-songs-collection@04ec3d6](https://github.com/eefano/strudel-songs-collection/tree/04ec3d64a841b82b016a3c228a23a8c8ce81af24) | none declared; songs by eefano, arranging the credited artists' work where a song says so |
 
 The collection declares no license, so Streusel follows the same rule as the unlicensed sound collections above. It commits only an index (file path, title and credit lines, the Strudel functions each file uses, size), never song code. When the agent reads a song, the browser fetches it from the author's repository at the pinned revision. When the agent adapts a song, it credits it in the chat and in a comment in the user's file. Contact the project if the collection should be removed.
+
+## Model weights (conversion worker)
+
+Streusel's repository, published images and release artifacts do not contain Demucs weights. An
+operator who enables audio conversion runs the explicit setup command, reviews the notice, and
+downloads the pinned checkpoint directly from Meta. Streusel verifies its size and SHA-256 before
+the worker will use it; the running worker never downloads models.
+
+| Model | Used for | Source | License / distribution |
+|---|---|---|---|
+| Demucs `htdemucs` (Demucs 4.1.0) | Stem separation: drums, bass, vocals and other | [facebookresearch/demucs](https://github.com/facebookresearch/demucs) | **Code: MIT. Weights: not MIT and not redistributed.** The author says the pre-trained weights are for research/scientific purposes and not covered by MIT ([#327](https://github.com/facebookresearch/demucs/issues/327), [#508](https://github.com/facebookresearch/demucs/issues/508), [#267](https://github.com/facebookresearch/demucs/issues/267)). Operators fetch them from Meta's official URL after explicit consent |
+| Basic Pitch (ICASSP 2022 model, ONNX) | Pitched note transcription | [spotify/basic-pitch](https://github.com/spotify/basic-pitch) 0.4.0 | Apache-2.0; model remains in the worker image |

@@ -36,9 +36,10 @@ RUN uv sync --locked --extra ml --no-dev \
  && mkdir -p /app/models /data /models \
  && chown -R worker /app/models /data /models
 USER worker
-# Bake the model weights into the image so a fresh deploy needs no downloads.
+# Basic Pitch ships its Apache-licensed model in its package. Demucs weights are never baked into
+# runtime/release images: operators fetch them explicitly into the /models volume (#76).
 RUN python -m streusel_convert warmup
-# From here on the worker never reaches the network for models: weights come from the image only.
+# A running worker never reaches the network for models.
 ENV HF_HUB_OFFLINE=1
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD ["python", "-m", "streusel_convert", "health"]
@@ -53,6 +54,9 @@ RUN uv sync --locked --extra ml
 COPY workers/convert/tests ./tests
 COPY workers/convert/pyproject.toml ./
 USER worker
+# Test images are never published. The operator approved a consented test-only fetch so the real
+# Demucs integration stays covered without putting the checkpoint in any release artifact.
+RUN python -m streusel_convert fetch-models --accept-terms
 ENTRYPOINT []
 CMD ["pytest", "-q", "-m", "not db"]
 

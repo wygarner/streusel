@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg = WorkerConfig.from_env()
         log = configure_logging(cfg.log_level, cfg.release, cfg.env)
         if args == ["warmup"]:
-            warmup(cfg.worker_device)
+            warmup()
             log.info("Models loaded")
             return 0
         stop = threading.Event()
