@@ -25,28 +25,48 @@ The output follows the [Streusel code standard](../../docs/product-docs/features
 // @details Imported from audio with Streusel. Sections, instruments and chords are estimates.
 setcpm(120/4)
 
-// Drums: one part per line
-const drums = {
-  kick: s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
-  snare: s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!2>"),
+// Section A
+const A = {
+  drums: {
+    kick: s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
+    snare: s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!2>"),
+  },
+  bass: note("<[a1@8 e2@8]!2>").s("sawtooth"),
+  // Chords: Am, F
+  rhythmGuitar: chord("<[Am@8 F@8]!2>").voicing().s("square"),
 }
 
-// Bass
-const bass = note("<[a1@8 e2@8]!2>").s("sawtooth")
+// Section B
+const B = {
+  drums: {
+    kick: s("<[bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!2>"),
+  },
+  bass: note("<[f1@8 g1@8]!2>").s("sawtooth"),
+  // Chords: F, G
+  rhythmGuitar: chord("<[F@8 G@8]!2>").voicing().s("square"),
+}
 
-// Mix: one line per instrument. Comment a line out to mute that instrument.
+// Arrangement: section, length in bars. To hear one section alone, replace song with [[bars, A]].
+const song = [[2, A], [2, B], [2, A]]
+const group = (g) => g === undefined ? silence : Object.getPrototypeOf(g) === Object.prototype ? stack(...Object.values(g)) : g
+const play = (part) => arrange(...song.map(([bars, section]) => [bars, group(part(section))]))
+
+// Mix: one line per instrument. Comment a line out to mute it everywhere.
 stack(
-  stack(...Object.values(drums)).color("orange").gain(slider(0.8, 0, 1)),
-  bass.color("dodgerblue").gain(slider(0.8, 0, 1)),
+  play((section) => section.drums).color("orange").gain(slider(0.8, 0, 1)),
+  play((section) => section.bass).color("dodgerblue").gain(slider(0.8, 0, 1)),
+  play((section) => section.rhythmGuitar).color("limegreen").gain(slider(0.8, 0, 1)),
 ).pianoroll()
 ```
 
 - One cycle = one 4/4 bar = 16 sixteenth-note cells. The fixed `@details` header comes first, then `setcpm(bpm/4)`.
-- One named group per instrument, in the order `drums`, `bass`, `guitar`, `keys`, `other`. Stems map to instruments: `guitar` → `guitar` (until #66 splits rhythm from lead), `piano` → `keys`. Instruments with no notes are left out.
+- Each distinct section is written once as `A`, `B`, `C`… in order of first appearance. The readable `song` list plays occurrences in order; a repeat differing in more than 25% of its bars becomes `B2`, `B3` and so on. A detected pickup occupies the partial bar before the first downbeat.
+- Each section lists only the instruments present, in the order `drums`, `bass`, `rhythmGuitar`, `leadGuitar`/`guitar`, `keys`, `other`. Piano maps to keys. Guitar is split into chordal attacks and a high single-note line only when both roles are confident; otherwise it stays `guitar`.
   - Drums are an object with one `hit: s(...)` field per non-empty hit type. Commenting out a field mutes that part; an empty object is silence. Map: kick `bd`, snare `sd`, hihat `hh`, openhat `oh`, clap `cp`, tom `lt`, crash `cr`, ride `rd`.
-  - A pitched instrument is one `note(...)` value. Sharps, MIDI 60 = `c4`. Notes on the same cell form a chord `[c4,e4,g4]`. Sustains use `@n` cells. Default sounds (built-in synths, always available): bass `sawtooth`, guitar `square`, keys and other `triangle`.
+  - Bass, lead and fallback parts use `note(...)`; sharps and durations retain the previous 16th-grid rules. Chordal guitar, keys and other use supported chord names (major, minor, 7, maj7, m7, sus2, sus4, dim, aug and slash bass). Readable attacks use a separate `.struct(...)` rhythm; sustained, overly dense or off-grid material holds each chord. An unnameable part falls back to its notes.
+- Strudel 1.2.6 cannot voice slash syntax directly. The readable `// Chords:` catalogue retains the slash name, the playable chord uses its root name, and the separately rendered bass part supplies the inversion.
 - **Vocals are never rendered**: Streusel doesn't transcribe them (#66). Vocal notes in older results are dropped.
-- The mix `stack(...)` has one line per instrument with its fixed colour (`INSTRUMENT_COLORS`) and a volume `slider(0.8, 0, 1)`. Each line ends with a comma, so commenting one out mutes that instrument and leaves valid code. The mix ends with `.pianoroll()`.
+- The short `group`/`play` helper turns missing section parts into silence and restarts every repeated section at bar 1. The mix has one line per song-wide instrument with its fixed colour and volume slider; commenting it out mutes that instrument everywhere.
 - Each bar is one element of `<…>`. A run of identical bars is written `bar!n`, and a fully silent bar is `~`. With more than 4 elements, the string becomes a multi-line backtick string, one element per line.
 - An empty result produces the header, `setcpm(...)`, a comment, and `silence.pianoroll()`.
 
@@ -58,7 +78,7 @@ stack(
 |---|---|
 | `header` | The leading comments include `@details …` |
 | `tempo` | `setcpm(<bpm>/4)` |
-| `instruments` | At least one instrument group named from `INSTRUMENTS` (`@streusel/shared`): `const drums = …`, a section field `drums: …`, or `play("drums")` |
+| `instruments` | At least one instrument group named from `INSTRUMENTS` (`@streusel/shared`): a top-level constant or a section field such as `drums: …` |
 | `mix` | At least one mix line with `.color(…)` |
 | `color` | Each mix line's colour is its instrument's `INSTRUMENT_COLORS` entry |
 | `pianoroll` | The code ends with `.pianoroll(…)` |
@@ -91,4 +111,4 @@ pnpm --filter @streusel/pattern-gen test         # snapshots + round trips
 pnpm --filter @streusel/pattern-gen exec vitest run -u   # accept intended output changes
 ```
 
-Fixtures in `fixtures/` are `ConversionResult`s with ±10 ms timing jitter. `__snapshots__/*.strudel.js` holds the generated code for review. Round-trip tests check that every input onset comes back within one 16th cell with the right pitch or sample, and that no extra events appear.
+Fixtures and deterministic builders use `ConversionResult`s with ±10 ms timing jitter. `__snapshots__/*.strudel.js` holds generated code for review. Tests cover section order and restart, variants, guitar roles, chord qualities and slash bass, readable/sustained/unreadable strums, muting, vocal removal, note/drum round trips and fallbacks.

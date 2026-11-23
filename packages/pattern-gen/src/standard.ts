@@ -64,7 +64,7 @@ export function stripComments(code: string): string {
 const COLOR_CALL = /\.color\(\s*(["'`])([^"'`]*)\1\s*\)/;
 const instrumentPattern = (name: string) =>
   new RegExp(
-    `(?:^|[^\\w.])(?:${name}\\b|play\\(\\s*(["'\`])${name}\\1\\s*\\)|Object\\.values\\(\\s*${name}\\s*\\))`,
+    `(?:(?:^|[^\\w.])(?:${name}\\b|play\\(\\s*(["'\`])${name}\\1\\s*\\)|Object\\.values\\(\\s*${name}\\s*\\))|\\.${name}\\b)`,
   );
 
 /** The instrument a mix line plays: the first name from INSTRUMENTS used at the start of the line's expression. */

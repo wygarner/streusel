@@ -2,207 +2,287 @@ import {
   DRUM_HITS,
   HEADER_DETAILS,
   INSTRUMENT_COLORS,
-  INSTRUMENT_LABELS,
+  INSTRUMENTS,
   VOLUME_SLIDER,
   type ConversionResult,
   type DrumHit,
   type Instrument,
-  type Stem,
+  type NoteEvent,
 } from '@streusel/shared';
 import { DRUM_SAMPLES } from './drums.js';
+import { nameChords } from './structure/chords.js';
+import { chordalShare, splitGuitar, type PitchedNote } from './structure/roles.js';
+import {
+  sectionNames,
+  sectionOccurrences,
+  sectionSignature,
+  type SectionOccurrence,
+} from './structure/sections.js';
+import { renderChords } from './structure/strums.js';
 
-/** One cycle is one 4/4 bar of 16 sixteenth-note cells. */
 export const STEPS_PER_BAR = 16;
-/** Above this many bar elements, a pattern string is split one element per line. */
 const MAX_INLINE_ELEMENTS = 4;
-
-/**
- * Which stems become which instrument (code standard, #68). Vocals are never rendered: Streusel doesn't
- * transcribe vocals (#66), and older results that still carry vocal notes have them dropped here.
- */
-const PITCHED: {
-  stem: Exclude<Stem, 'drums' | 'vocals'>;
-  instrument: Instrument;
-  sound: string;
-}[] = [
-  { stem: 'bass', instrument: 'bass', sound: 'sawtooth' },
-  // Until #66 splits rhythm from lead, a guitar stem is one `guitar` part. Built-in synths only, so
-  // the sound always loads (the original timbre is a non-goal).
-  { stem: 'guitar', instrument: 'guitar', sound: 'square' },
-  { stem: 'piano', instrument: 'keys', sound: 'triangle' },
-  { stem: 'other', instrument: 'other', sound: 'triangle' },
-];
-
 const NOTE_NAMES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'] as const;
 
-/** MIDI number → Strudel note name (MIDI 60 = c4). */
 export function midiToName(midi: number): string {
   return `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 }
 
 export interface RenderOptions {
   bpm: number;
-  /** Collapse runs of identical bars to `bar!n`. Off only in tests, to compare against the expanded form. */
   compress: boolean;
 }
 
 interface Grid {
   cell: number;
   bars: number;
+  origin: number;
 }
 
-function toCell(sec: number, grid: Grid): number {
-  return Math.round(sec / grid.cell);
+interface SongParts {
+  drums: Extract<NoteEvent, { kind: 'drum' }>[];
+  bass: PitchedNote[];
+  rhythmGuitar?: PitchedNote[];
+  leadGuitar?: PitchedNote[];
+  guitar?: PitchedNote[];
+  keys: PitchedNote[];
+  other: PitchedNote[];
 }
 
-function makeGrid(result: ConversionResult, bpm: number): Grid {
-  const cell = 60 / bpm / 4;
-  // Round the duration to whole cells first, so a few ms past a bar line doesn't add a silent bar.
-  const byDuration = Math.ceil(Math.round(result.durationSec / cell) / STEPS_PER_BAR);
-  const lastCell = Math.max(-1, ...result.notes.map((n) => Math.round(n.startSec / cell)));
-  const byEvents = Math.floor(lastCell / STEPS_PER_BAR) + 1;
-  return { cell, bars: Math.max(1, byDuration, byEvents) };
-}
+const toCell = (sec: number, grid: Grid) => Math.round((sec - grid.origin) / grid.cell);
 
-/** Renders bars (each a list of 16-cell tokens, or null for a silent bar) as a `<…>` mini-notation string. */
 function sequence(bars: string[], compress: boolean): string {
   const elements: string[] = [];
-  for (let i = 0; i < bars.length;) {
+  for (let index = 0; index < bars.length;) {
     let run = 1;
-    while (compress && i + run < bars.length && bars[i + run] === bars[i]) run++;
-    elements.push(run > 1 ? `${bars[i]}!${run}` : bars[i]!);
-    i += run;
+    while (compress && bars[index + run] === bars[index]) run++;
+    elements.push(run > 1 ? `${bars[index]}!${run}` : bars[index]!);
+    index += run;
   }
   if (elements.length <= MAX_INLINE_ELEMENTS) return `"<${elements.join(' ')}>"`;
-  return '`<\n' + elements.map((e) => `    ${e}\n`).join('') + '  >`';
+  return '`<\n' + elements.map((element) => `    ${element}\n`).join('') + '  >`';
 }
 
-function bar(tokens: string[]): string {
-  return tokens.every((t) => t === '~') ? '~' : `[${tokens.join(' ')}]`;
+const bar = (tokens: string[]) =>
+  tokens.every((token) => token === '~') ? '~' : `[${tokens.join(' ')}]`;
+
+function songParts(result: ConversionResult): SongParts {
+  const pitched = result.notes.filter((note): note is PitchedNote => note.kind === 'pitched');
+  const roles = splitGuitar(pitched.filter((note) => note.stem === 'guitar'));
+  return {
+    drums: result.notes.filter(
+      (note): note is Extract<NoteEvent, { kind: 'drum' }> => note.kind === 'drum',
+    ),
+    bass: pitched.filter((note) => note.stem === 'bass'),
+    ...(roles.kind === 'split'
+      ? { rhythmGuitar: roles.rhythmGuitar, leadGuitar: roles.leadGuitar }
+      : { guitar: roles.guitar }),
+    keys: pitched.filter((note) => note.stem === 'piano'),
+    other: pitched.filter((note) => note.stem === 'other'),
+  };
 }
 
-/** One `name: s(...)` field per non-empty hit type, in DRUM_HITS order. */
-function drumParts(result: ConversionResult, grid: Grid, compress: boolean): string[] {
+function inSection<T extends NoteEvent>(notes: T[], section: SectionOccurrence): T[] {
+  return notes.filter(
+    (note) => note.startSec >= section.startSec && note.startSec < section.endSec,
+  );
+}
+
+function drumParts(notes: SongParts['drums'], grid: Grid, compress: boolean): string[] {
   const cellsByHit = new Map<DrumHit, Set<number>>();
-  for (const n of result.notes) {
-    if (n.kind !== 'drum') continue;
-    const cells = cellsByHit.get(n.hit) ?? new Set<number>();
-    cells.add(toCell(n.startSec, grid));
-    cellsByHit.set(n.hit, cells);
+  for (const note of notes) {
+    const cell = toCell(note.startSec, grid);
+    if (cell < 0 || cell >= grid.bars * STEPS_PER_BAR) continue;
+    const cells = cellsByHit.get(note.hit) ?? new Set<number>();
+    cells.add(cell);
+    cellsByHit.set(note.hit, cells);
   }
   const lines: string[] = [];
   for (const hit of DRUM_HITS) {
     const cells = cellsByHit.get(hit);
-    if (!cells) continue;
-    const sample = DRUM_SAMPLES[hit];
-    const bars: string[] = [];
-    for (let b = 0; b < grid.bars; b++) {
-      const tokens: string[] = [];
-      for (let s = 0; s < STEPS_PER_BAR; s++) {
-        tokens.push(cells.has(b * STEPS_PER_BAR + s) ? sample : '~');
-      }
-      bars.push(bar(tokens));
-    }
+    if (!cells?.size) continue;
+    const bars = Array.from({ length: grid.bars }, (_, b) =>
+      bar(
+        Array.from({ length: STEPS_PER_BAR }, (_, step) =>
+          cells.has(b * STEPS_PER_BAR + step) ? DRUM_SAMPLES[hit] : '~',
+        ),
+      ),
+    );
     lines.push(`${hit}: s(${sequence(bars, compress)}),`);
   }
   return lines;
 }
 
-interface Onset {
-  midis: Set<number>;
-  durCells: number;
-}
-
-/** The `note(...)` pattern for one pitched stem, or null when it has no notes. */
-function pitchedPattern(
-  result: ConversionResult,
-  stem: Exclude<Stem, 'drums'>,
-  grid: Grid,
-  compress: boolean,
-): string | null {
-  const onsets = new Map<number, Onset>();
-  for (const n of result.notes) {
-    if (n.kind !== 'pitched' || n.stem !== stem) continue;
-    const at = toCell(n.startSec, grid);
-    const dur = Math.max(1, Math.round((n.endSec - n.startSec) / grid.cell));
-    const o = onsets.get(at) ?? { midis: new Set<number>(), durCells: 0 };
-    o.midis.add(n.midi);
-    o.durCells = Math.max(o.durCells, dur);
-    onsets.set(at, o);
+function notePattern(notes: PitchedNote[], grid: Grid, compress: boolean): string | null {
+  const onsets = new Map<number, { midis: Set<number>; durCells: number }>();
+  for (const note of notes) {
+    const at = toCell(note.startSec, grid);
+    if (at < 0 || at >= grid.bars * STEPS_PER_BAR) continue;
+    const onset = onsets.get(at) ?? { midis: new Set<number>(), durCells: 0 };
+    onset.midis.add(note.midi);
+    onset.durCells = Math.max(
+      onset.durCells,
+      Math.max(1, Math.round((note.endSec - note.startSec) / grid.cell)),
+    );
+    onsets.set(at, onset);
   }
   if (onsets.size === 0) return null;
-
   const starts = [...onsets.keys()].sort((a, b) => a - b);
   const bars: string[] = [];
   for (let b = 0; b < grid.bars; b++) {
     const tokens: string[] = [];
-    const barStart = b * STEPS_PER_BAR;
-    const barEnd = barStart + STEPS_PER_BAR;
-    for (let at = barStart; at < barEnd;) {
-      const o = onsets.get(at);
-      if (!o) {
+    const start = b * STEPS_PER_BAR;
+    const end = start + STEPS_PER_BAR;
+    for (let at = start; at < end;) {
+      const onset = onsets.get(at);
+      if (!onset) {
         tokens.push('~');
         at++;
         continue;
       }
-      const next = starts.find((s) => s > at) ?? Infinity;
-      const dur = Math.min(o.durCells, next - at, barEnd - at);
-      const names = [...o.midis].sort((x, y) => x - y).map(midiToName);
+      const next = starts.find((candidate) => candidate > at) ?? Infinity;
+      const duration = Math.min(onset.durCells, next - at, end - at);
+      const names = [...onset.midis].sort((a, b) => a - b).map(midiToName);
       const head = names.length === 1 ? names[0]! : `[${names.join(',')}]`;
-      tokens.push(dur > 1 ? `${head}@${dur}` : head);
-      at += dur;
+      tokens.push(duration > 1 ? `${head}@${duration}` : head);
+      at += duration;
     }
     bars.push(bar(tokens));
   }
   return `note(${sequence(bars, compress)})`;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const soundFor: Record<Exclude<Instrument, 'drums'>, string> = {
+  bass: 'sawtooth',
+  rhythmGuitar: 'square',
+  leadGuitar: 'square',
+  guitar: 'square',
+  keys: 'triangle',
+  other: 'triangle',
+};
+
+function pitchedPart(
+  instrument: Exclude<Instrument, 'drums'>,
+  notes: PitchedNote[],
+  bass: PitchedNote[],
+  section: SectionOccurrence,
+  grid: Grid,
+  compress: boolean,
+): { code: string; chordNames?: string[] } | null {
+  if (notes.length === 0) return null;
+  const canBeChords =
+    instrument === 'rhythmGuitar' ||
+    ((instrument === 'keys' || instrument === 'other') && chordalShare(notes) >= 0.6);
+  if (canBeChords) {
+    const chords = nameChords(notes, bass, section.endSec);
+    if (chords) {
+      return {
+        code: renderChords(
+          chords,
+          grid.origin,
+          grid.bars,
+          grid.cell,
+          soundFor[instrument],
+          compress,
+        ),
+        chordNames: [...new Set(chords.map((chord) => chord.name))],
+      };
+    }
+  }
+  const pattern = notePattern(notes, grid, compress);
+  return pattern ? { code: `${pattern}.s("${soundFor[instrument]}")` } : null;
+}
+
+function renderSection(
+  name: string,
+  section: SectionOccurrence,
+  parts: SongParts,
+  bpm: number,
+  compress: boolean,
+): { code: string; instruments: Set<Instrument> } {
+  const grid = { cell: 60 / bpm / 4, bars: section.bars, origin: section.originSec };
+  const lines: string[] = [];
+  const instruments = new Set<Instrument>();
+  const drums = drumParts(inSection(parts.drums, section), grid, compress);
+  if (drums.length) {
+    instruments.add('drums');
+    lines.push('  drums: {', ...drums.map((line) => `    ${line}`), '  },');
+  }
+  const bass = inSection(parts.bass, section);
+  for (const instrument of INSTRUMENTS.filter(
+    (candidate): candidate is Exclude<Instrument, 'drums'> => candidate !== 'drums',
+  )) {
+    const source = parts[instrument];
+    if (!source) continue;
+    const pattern = pitchedPart(
+      instrument,
+      inSection(source, section),
+      bass,
+      section,
+      grid,
+      compress,
+    );
+    if (!pattern) continue;
+    instruments.add(instrument);
+    if (pattern.chordNames) lines.push(`  // Chords: ${pattern.chordNames.join(', ')}`);
+    lines.push(`  ${instrument}: ${pattern.code},`);
+  }
+  return {
+    code: `// Section ${name}\nconst ${name} = {\n${lines.join('\n')}\n}\n`,
+    instruments,
+  };
+}
+
 const volume = () =>
   `.gain(slider(${VOLUME_SLIDER.value}, ${VOLUME_SLIDER.min}, ${VOLUME_SLIDER.max}))`;
-const color = (instrument: Instrument) => `.color("${INSTRUMENT_COLORS[instrument]}")`;
 
-/**
- * Renders a result in the Streusel code standard (#68): metadata header, `setcpm`, one named group per
- * instrument, then a mix with one line per instrument (fixed colour, volume slider) and a piano roll.
- * Commenting out a part's line in its group mutes that part; commenting out a mix line mutes the instrument.
- */
 export function render(result: ConversionResult, { bpm, compress }: RenderOptions): string {
   const header = `// @details ${HEADER_DETAILS.import}\nsetcpm(${bpm}/4)\n\n`;
-  const grid = makeGrid(result, bpm);
-  const groups: string[] = [];
-  const mix: string[] = [];
-
-  const drums = drumParts(result, grid, compress);
-  if (drums.length > 0) {
-    groups.push(
-      `// ${capitalize(INSTRUMENT_LABELS.drums)}: one part per line\nconst drums = {\n` +
-        drums.map((l) => `  ${l}\n`).join('') +
-        '}\n',
-    );
-    mix.push(`stack(...Object.values(drums))${color('drums')}${volume()},`);
-  }
-  for (const { stem, instrument, sound } of PITCHED) {
-    const pattern = pitchedPattern(result, stem, grid, compress);
-    if (pattern === null) continue;
-    groups.push(
-      `// ${capitalize(INSTRUMENT_LABELS[instrument])}\nconst ${instrument} = ${pattern}.s("${sound}")\n`,
-    );
-    mix.push(`${instrument}${color(instrument)}${volume()},`);
-  }
-
-  if (mix.length === 0) {
+  const notes = result.notes.filter((note) => note.kind === 'drum' || note.stem !== 'vocals');
+  if (notes.length === 0) {
     return (
       header +
       '// The conversion found no notes. Start writing your pattern here.\nsilence.pianoroll()\n'
     );
   }
+
+  const parts = songParts(result);
+  const occurrences = sectionOccurrences(result, bpm);
+  const signatures = occurrences.map((section) => sectionSignature(notes, section, bpm));
+  const names = sectionNames(occurrences, signatures);
+  const definitions = new Map<string, ReturnType<typeof renderSection>>();
+  occurrences.forEach((section, index) => {
+    const name = names[index]!;
+    if (!definitions.has(name))
+      definitions.set(name, renderSection(name, section, parts, bpm, compress));
+  });
+  const instruments = new Set<Instrument>();
+  for (const definition of definitions.values()) {
+    for (const instrument of definition.instruments) instruments.add(instrument);
+  }
+  if (instruments.size === 0) {
+    return (
+      header +
+      '// The conversion found no notes. Start writing your pattern here.\nsilence.pianoroll()\n'
+    );
+  }
+
+  const song = occurrences.map((section, index) => `[${section.bars}, ${names[index]}]`).join(', ');
+  const helper =
+    '// Arrangement: section, length in bars. To hear one section alone, replace song with [[bars, A]].\n' +
+    `const song = [${song}]\n` +
+    'const group = (g) => g === undefined ? silence : Object.getPrototypeOf(g) === Object.prototype ? stack(...Object.values(g)) : g\n' +
+    'const play = (part) => arrange(...song.map(([bars, section]) => [bars, group(part(section))]))\n';
+  const mix = INSTRUMENTS.filter((instrument) => instruments.has(instrument)).map(
+    (instrument) =>
+      `  play((section) => section.${instrument}).color("${INSTRUMENT_COLORS[instrument]}")${volume()},`,
+  );
   return (
     header +
-    groups.join('\n') +
-    '\n// Mix: one line per instrument. Comment a line out to mute that instrument.\n' +
-    'stack(\n' +
-    mix.map((l) => `  ${l}\n`).join('') +
-    ').pianoroll()\n'
+    [...definitions.values()].map((definition) => definition.code).join('\n') +
+    '\n' +
+    helper +
+    '\n// Mix: one line per instrument. Comment a line out to mute it everywhere.\n' +
+    `stack(\n${mix.join('\n')}\n).pianoroll()\n`
   );
 }
