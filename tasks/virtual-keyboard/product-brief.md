@@ -2,7 +2,7 @@
 title: "Create: Keys drawer, a virtual keyboard to play and record notes and chords as patterns"
 type: new-feature
 issue: 100
-status: ready-for-engineering
+status: complete
 ---
 
 # Product brief: Keys (virtual keyboard)
