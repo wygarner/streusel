@@ -419,8 +419,11 @@ function keyOn(msg: Extract<ParentToPlayer, { type: 'key-on' }>): void {
     post({ v: 1, type: 'error', code: 'unknown_sound', message: 'Unknown sound' });
     return;
   }
+  // jvbass is a finite Dirt sample, so loop it only for live held notes. Key-up and the normal
+  // 20-second lost-key safety cap still stop the source through KeysVoices.
+  const loop = msg.group === 'dirt-samples' && msg.name === 'jvbass';
   const play = () =>
-    keys.on(msg.voice, entry.name, msg.midi).catch(() => {
+    keys.on(msg.voice, entry.name, msg.midi, { loop }).catch(() => {
       console.warn('Keys note failed', { group: msg.group });
       return false;
     });
