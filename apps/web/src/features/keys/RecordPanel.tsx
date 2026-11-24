@@ -13,7 +13,7 @@ import {
 } from '@streusel/pattern-gen';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button';
-import type { PitchedGroupId } from '../../protocol/player';
+import type { KeysSound } from '../../protocol/player';
 import { position, type RecordedTake, type RecorderState } from './useRecorder';
 
 export const DEFAULT_BPM = 120;
@@ -26,12 +26,10 @@ export function defaultBpm(code: string): number {
 }
 
 /** What a take was recorded with (snapshotted when Record is pressed). */
-export interface TakeMeta {
-  group: PitchedGroupId;
-  name: string;
+export type TakeMeta = KeysSound & {
   root: Root;
   scale: ScaleId;
-}
+};
 
 export function codeFor(take: RecordedTake, meta: TakeMeta): string | null {
   return takeCode(take.take, {

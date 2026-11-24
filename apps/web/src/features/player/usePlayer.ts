@@ -6,7 +6,7 @@ import {
   type CatalogGroup,
   type GroupId,
   type HighlightRange,
-  type PitchedGroupId,
+  type KeysSound as KeysSoundTarget,
   type TakeMessage,
   type PLAYER_ERROR_CODES,
   type SliderId,
@@ -31,16 +31,15 @@ export interface PreviewTarget {
 const PREVIEW_ID = /^p\d+$/;
 
 /** The Keys sound most recently asked to load (#100), and how that went. */
-export interface KeysSound {
+export type KeysSound = KeysSoundTarget & {
   id: string;
-  group: PitchedGroupId;
-  name: string;
   state: 'loading' | 'ready' | 'error';
   code?: (typeof PLAYER_ERROR_CODES)[number];
-}
+};
 
 /** A Keys take to play once: numbers only; the player writes the code. */
-export type TakeToPlay = Omit<TakeMessage, 'v' | 'type' | 'id'>;
+export type TakeToPlay = Omit<TakeMessage, 'v' | 'type' | 'id' | 'group' | 'name'> &
+  KeysSoundTarget;
 
 /** The sliders in the code of one evaluation, and that code (to check positions before showing them). */
 export interface SliderSet {
@@ -221,19 +220,19 @@ export function usePlayer() {
   }, []);
 
   /** Keys: loads a pitched sound ahead of the first note (answer in `keysSound`). */
-  const loadKeysSound = useCallback((group: PitchedGroupId, name: string) => {
+  const loadKeysSound = useCallback((sound: KeysSoundTarget) => {
     const target = frameRef.current?.contentWindow;
     if (!target) return;
     const id = `k${++seq.current}`;
     keysLoadId.current = id;
-    setKeysSound({ id, group, name, state: 'loading' });
-    sendToPlayer(target, { v: 1, type: 'keys-load', id, group, name });
+    setKeysSound({ id, ...sound, state: 'loading' });
+    sendToPlayer(target, { v: 1, type: 'keys-load', id, ...sound });
   }, []);
 
   /** Keys: starts a held note on `voice`. Sent at once (no batching): latency matters here. */
-  const keyOn = useCallback((voice: number, group: PitchedGroupId, name: string, midi: number) => {
+  const keyOn = useCallback((voice: number, sound: KeysSoundTarget, midi: number) => {
     const target = frameRef.current?.contentWindow;
-    if (target) sendToPlayer(target, { v: 1, type: 'key-on', voice, group, name, midi });
+    if (target) sendToPlayer(target, { v: 1, type: 'key-on', voice, ...sound, midi });
   }, []);
 
   const keyOff = useCallback((voice: number) => {

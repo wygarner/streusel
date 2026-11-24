@@ -58,6 +58,7 @@ export const SOUND_MAPS = {
     {
       _base: BRANCH,
       casio: ['casio/high.wav', 'casio/low.wav', 'casio/noise.wav'],
+      jvbass: ['jvbass/000_01.wav', 'jvbass/001_02.wav', 'jvbass/002_03.wav'],
       bd: ['bd.wav'],
     },
   ],

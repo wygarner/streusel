@@ -144,6 +144,7 @@ const SOUNDS: [group: string, name: string][] = [
   ['piano', 'piano'],
   ['vcsl', 'glockenspiel'],
   ['gm', 'gm_acoustic_bass'],
+  ['dirt-samples', 'jvbass'],
 ];
 
 test('a held key sounds until release, for synths, samples and soundfonts', async ({ page }) => {
@@ -277,12 +278,14 @@ test('a take plays once from numbers the player turns into code, then stops', as
   expect((await audio(frame)).starts.length).toBeGreaterThanOrEqual(3);
 });
 
-test('a preview-only player refuses Keys sounds outside its catalog or pitched groups', async ({
+test('a preview-only player refuses Keys sounds outside its catalog or eligible pairs', async ({
   page,
 }) => {
   await openPlayer(page);
   await send(page, { type: 'keys-load', id: 'k11', group: 'piano', name: 'not_a_sound' });
   await send(page, { type: 'key-on', voice: 0, group: 'gm', name: 'gm_not_loaded', midi: 60 });
+  // Dirt is not a group-wide exception: any name except the curated jvbass fails the schema.
+  await send(page, { type: 'keys-load', id: 'k13', group: 'dirt-samples', name: 'casio' });
   // A drum group fails the schema in the player and gets no reply at all.
   await send(page, { type: 'keys-load', id: 'k12', group: 'drum-machines', name: 'RolandTR808' });
   await expect
@@ -295,12 +298,13 @@ test('a preview-only player refuses Keys sounds outside its catalog or pitched g
     ]);
   await page.waitForTimeout(300);
   expect((await messages(page)).some((m) => m.id === 'k12')).toBe(false);
+  expect((await messages(page)).some((m) => m.id === 'k13')).toBe(false);
 });
 
 // ---- The Keys drawer in Create (PR 3).
 
-async function openDrawer(page: Page) {
-  await routeSounds(page);
+async function openDrawer(page: Page, options: { missing?: string[] } = {}) {
+  await routeSounds(page, options);
   await instrument(page);
   await page.goto('/create');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
@@ -365,6 +369,13 @@ test('at phone width the drawer fits without sideways scrolling', async ({ page 
 test('record a take, insert it at the cursor, and it plays without an error', async ({ page }) => {
   test.setTimeout(60_000);
   await openDrawer(page);
+  await page.getByRole('button', { name: /^Sound:/ }).click();
+  const soundDialog = page.getByRole('dialog', { name: 'Choose a sound' });
+  await soundDialog.getByRole('searchbox', { name: 'Search pitched sounds' }).fill('jvbass');
+  await soundDialog.getByRole('button', { name: 'jvbass', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('jvbass', {
+    timeout: 15_000,
+  });
   // Clear the file so the take is the whole track; the default tempo then comes from no setcpm.
   await page.getByTestId('code-editor').locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+A');
@@ -398,7 +409,7 @@ test('record a take, insert it at the cursor, and it plays without an error', as
   await expect(take).toContainText('doesn’t set a tempo');
   const code = (await take.getByLabel('Take code').textContent())!;
   expect(code).toMatch(
-    /^\/\/ Keys: 1 bar, 240 BPM, 1\/4 grid, piano, C major\nnote\("[^"]+"\)\.s\("piano"\)$/,
+    /^\/\/ Keys: 1 bar, 240 BPM, 1\/4 grid, jvbass, C major\nnote\("[^"]+"\)\.s\("jvbass"\)$/,
   );
   // Exact snapping is covered headlessly (pattern-gen keys tests); here, real key timing can land a
   // step either way, so only check both notes are in the take.
@@ -430,10 +441,35 @@ test('the sound selector is a modal, fully on screen, and choosing loads the sou
   const viewport = page.viewportSize()!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-  await dialog.getByRole('searchbox', { name: 'Search pitched sounds' }).fill('bass');
-  await dialog.getByRole('button', { name: 'gm_acoustic_bass', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Synths' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(dialog.getByRole('button', { name: 'Piano' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await dialog.getByRole('searchbox', { name: 'Search pitched sounds' }).fill('jvbass');
+  await expect(dialog.getByRole('button', { name: 'Dirt samples' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(dialog.getByText('casio')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'jvbass', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('gm_acoustic_bass', {
+  await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('jvbass', {
     timeout: 15_000,
   });
+});
+
+test('a failed jvbass load keeps piano active and reports accessible text', async ({ page }) => {
+  await openDrawer(page, { missing: ['jvbass/'] });
+  await page.getByRole('button', { name: /^Sound:/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a sound' });
+  await dialog.getByRole('searchbox', { name: 'Search pitched sounds' }).fill('jvbass');
+  await dialog.getByRole('button', { name: 'jvbass', exact: true }).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Couldn’t load jvbass. Still using piano.' }),
+  ).toHaveText('Couldn’t load jvbass. Still using piano.', { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('piano');
 });

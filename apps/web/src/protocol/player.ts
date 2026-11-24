@@ -64,7 +64,7 @@ export const HighlightRange = z
   .refine(([from, to]) => from < to, { message: 'bad range' });
 export type HighlightRange = z.infer<typeof HighlightRange>;
 
-/** The groups whose sounds have pitch: Keys (#100) offers only these (the same set previews play as phrases). */
+/** Naturally pitched groups: Keys offers all of these, while curated sample exceptions live below. */
 export const PITCHED_GROUP_IDS = [
   'synths',
   'zzfx',
@@ -75,6 +75,23 @@ export const PITCHED_GROUP_IDS = [
 ] as const;
 export const PitchedGroupId = z.enum(PITCHED_GROUP_IDS);
 export type PitchedGroupId = z.infer<typeof PitchedGroupId>;
+
+/**
+ * An exact sound Keys may use: every bounded name in a naturally pitched group, plus explicitly
+ * curated sample instruments. Do not widen a whole sample group to add one instrument (#113).
+ */
+export const KeysSound = z.union([
+  z.object({ group: PitchedGroupId, name: SoundName }),
+  z.object({ group: z.literal('dirt-samples'), name: z.literal('jvbass') }),
+]);
+export type KeysSound = z.infer<typeof KeysSound>;
+export const KeysGroupId = z.enum([...PITCHED_GROUP_IDS, 'dirt-samples']);
+export type KeysGroupId = z.infer<typeof KeysGroupId>;
+
+/** Uses the wire-contract schema as the one eligibility source for the picker and player. */
+export function isKeysSound(sound: { group: GroupId; name: string }): sound is KeysSound {
+  return KeysSound.safeParse(sound).success;
+}
 
 /** Keys voices (one per held note) the player keeps at once; a new one beyond this steals the oldest. */
 export const MAX_KEYS_VOICES = 64;
@@ -98,7 +115,7 @@ export const TakeMessage = z
     v,
     type: z.literal('take'),
     id: keysId,
-    group: PitchedGroupId,
+    group: KeysGroupId,
     name: SoundName,
     bpm,
     grid: z.enum(GRIDS),
@@ -116,7 +133,8 @@ export const TakeMessage = z
       t.steps.length === t.bars * GRID_STEPS[t.grid] &&
       t.steps.every((slot, i) => slot.every((n) => i + n.len <= t.steps.length)),
     { message: 'bad take shape' },
-  );
+  )
+  .refine((t) => isKeysSound(t), { message: 'sound is not eligible for Keys' });
 export type TakeMessage = z.infer<typeof TakeMessage>;
 
 /** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
@@ -130,18 +148,22 @@ export const ParentToPlayer = z.discriminatedUnion('type', [
    * Keys (#100), sent only to a preview-only player. Start a held note: one catalog sound, one MIDI note.
    * The same `voice` again releases its previous note first.
    */
-  z.object({
-    v,
-    type: z.literal('key-on'),
-    voice: KeysVoice,
-    group: PitchedGroupId,
-    name: SoundName,
-    midi: Midi,
-  }),
+  z
+    .object({
+      v,
+      type: z.literal('key-on'),
+      voice: KeysVoice,
+      group: KeysGroupId,
+      name: SoundName,
+      midi: Midi,
+    })
+    .refine((m) => isKeysSound(m), { message: 'sound is not eligible for Keys' }),
   /** Release a held Keys note. */
   z.object({ v, type: z.literal('key-off'), voice: KeysVoice }),
   /** Load a Keys sound ahead of the first note. Answered by `loaded` or `error` with the same id. */
-  z.object({ v, type: z.literal('keys-load'), id: keysId, group: PitchedGroupId, name: SoundName }),
+  z
+    .object({ v, type: z.literal('keys-load'), id: keysId, group: KeysGroupId, name: SoundName })
+    .refine((m) => isKeysSound(m), { message: 'sound is not eligible for Keys' }),
   /**
    * Metronome clicks for a Keys recording: `beats` quarter notes at `bpm`, the first heard at `startAt`
    * (epoch ms, `performance.timeOrigin + performance.now()`), accenting each bar's first beat.

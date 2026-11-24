@@ -220,6 +220,12 @@ describe('Keys messages (#100)', () => {
       true,
     );
     expect(PlayerToParent.safeParse({ v: 1, type: 'loaded', id: 'k1' }).success).toBe(true);
+    expect(
+      ok({ v: 1, type: 'key-on', voice: 1, group: 'dirt-samples', name: 'jvbass', midi: 36 }),
+    ).toBe(true);
+    expect(ok({ v: 1, type: 'keys-load', id: 'k4', group: 'dirt-samples', name: 'jvbass' })).toBe(
+      true,
+    );
   });
 
   it('rejects drum groups, out-of-range numbers and non-Keys ids', () => {
@@ -241,6 +247,12 @@ describe('Keys messages (#100)', () => {
     expect(ok({ v: 1, type: 'keys-load', id: 'p1', group: 'piano', name: 'piano' })).toBe(false);
     expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1, bpm: 300, beats: 4 })).toBe(false);
     expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1, bpm: 120, beats: 37 })).toBe(false);
+    expect(
+      ok({ v: 1, type: 'key-on', voice: 0, group: 'dirt-samples', name: 'casio', midi: 60 }),
+    ).toBe(false);
+    expect(ok({ v: 1, type: 'keys-load', id: 'k3', group: 'dirt-samples', name: 'casio' })).toBe(
+      false,
+    );
   });
 
   it('accepts a take only with a consistent shape', () => {
@@ -250,6 +262,8 @@ describe('Keys messages (#100)', () => {
     expect(ok(take({ steps: [[], [], [], [{ midi: 60, len: 2 }]] }))).toBe(false); // past the end
     expect(ok(take({ scale: 'hungarian' }))).toBe(false);
     expect(ok(take({ group: 'mridangam' }))).toBe(false);
+    expect(ok(take({ group: 'dirt-samples', name: 'jvbass' }))).toBe(true);
+    expect(ok(take({ group: 'dirt-samples', name: 'casio' }))).toBe(false);
     expect(ok(take({ code: 'evil()' }))).toBe(true); // unknown keys are stripped
     expect(ParentToPlayer.parse(take({ code: 'evil()' }))).not.toHaveProperty('code');
   });

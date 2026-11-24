@@ -2,7 +2,7 @@
 title: "Keys: jvbass eligibility and grouped sound picker"
 type: enhancement
 issue: 113
-status: awaiting-human-approval
+status: approved
 ---
 
 # Task brief: `jvbass` on Keys
@@ -15,7 +15,7 @@ status: awaiting-human-approval
 
 ## Approval gate
 
-**Human approval: pending.** This plan must be approved and its planning PR merged before the implementation branch starts. Approval must be recorded here by changing the status to `approved` and replacing this paragraph with the approver and date. Merging a PR that still says approval is pending is not sufficient authorization for implementation.
+**Human approval:** approved by the operator on 2026-11-24 after merging planning PR #115, with the explicit instruction to implement.
 
 ## Outcome and scope
 
@@ -190,8 +190,8 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification | `enhancement/113-keys-jvbass` | `develop` | Refs #113 | Merged in [#114](https://github.com/wygarner/streusel/pull/114) |
-| Engineering plan | `docs/113-keys-jvbass-task-brief` | `develop` | Refs #113 | [#115](https://github.com/wygarner/streusel/pull/115); awaiting human approval |
-| Implementation | `enhancement/113-keys-jvbass-implementation` | `develop` | **Closes #113** | Starts only after this plan is approved and merged; implementation agent owns code and PR |
+| Engineering plan | `docs/113-keys-jvbass-task-brief` | `develop` | Refs #113 | Merged in [#115](https://github.com/wygarner/streusel/pull/115); approved by the operator 2026-11-24 |
+| Implementation | `enhancement/113-keys-jvbass-implementation` | `develop` | **Closes #113** | In progress; implementation agent owns code and PR |
 
 Only the implementation PR closes the Issue. Engineering reviews it against this brief and the product brief. Neither the planning PR nor implementation PR may be merged without explicit human approval, and red CI must never be approved or merged.
 

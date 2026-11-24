@@ -7,7 +7,6 @@ import { transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
 import { barMs, GRID_STEPS, takeCode, type Take } from '@streusel/pattern-gen';
 import {
-  PITCHED_GROUP_IDS,
   readFromParent,
   SoundName,
   truncate,
@@ -366,9 +365,7 @@ async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promi
 
 /** A pitched catalog entry Keys may play, or null. Only names this player registered pass. */
 function keysEntry(group: GroupId, name: string): CatalogEntry | null {
-  return (PITCHED_GROUP_IDS as readonly string[]).includes(group)
-    ? findCatalogEntry(group, name)
-    : null;
+  return findCatalogEntry(group, name);
 }
 /** Plays a Keys take once: the player writes its code from the validated numbers (#100). */
 async function take(msg: Extract<ParentToPlayer, { type: 'take' }>): Promise<void> {
