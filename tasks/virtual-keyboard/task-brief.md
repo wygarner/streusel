@@ -2,7 +2,7 @@
 title: "Create: Keys drawer, a virtual keyboard to play and record notes and chords as patterns"
 type: new-feature
 issue: 100
-status: proposed
+status: approved
 ---
 
 # Task brief: Keys (virtual keyboard)
@@ -214,8 +214,8 @@ No nested branches: every branch is cut from `develop` and targets `develop`.
 | PR | Branch | Contents | Issue link |
 |---|---|---|---|
 | [#101](https://github.com/wygarner/streusel/pull/101) | `new-feature/100-virtual-keyboard-product-brief` | product spec and brief | Refs #100 (**merged**) |
-| plan | `new-feature/100-virtual-keyboard-task-brief` | this task brief | Refs #100 |
-| 1 | `new-feature/100-keys-core` | `pattern-gen` keys module and tests | Refs #100 |
+| [#102](https://github.com/wygarner/streusel/pull/102) | `new-feature/100-virtual-keyboard-task-brief` | this task brief | Refs #100 (**merged**) |
+| [#103](https://github.com/wygarner/streusel/pull/103) | `new-feature/100-keys-core` | `pattern-gen` keys module and tests | Refs #100 |
 | 2 | `new-feature/100-keys-player` | spike, protocol, player Keys audio, latency e2e | Refs #100 |
 | 3 | `new-feature/100-keys-drawer` | drawer, playing, prefs | Refs #100 |
 | 4 | `new-feature/100-keys-recording` | recording, take, Insert, docs | **closes #100** |
