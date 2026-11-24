@@ -1,0 +1,492 @@
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { stepMs, takeCode, type TrackClock } from '@streusel/pattern-gen';
+import { useCallback, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CatalogGroup, KeysSound as KeysSoundTarget } from '../../protocol/player';
+import type { KeysSound as PlayerKeysSound, usePlayer } from '../player/usePlayer';
+import { CaptureBuffer, MAX_CAPTURE_EVENTS } from './captureBuffer';
+import { stepLabel } from './ClipEditor';
+import { KeysDrawer } from './KeysDrawer';
+import { defaultBpm, tempoNote } from './RecordPanel';
+import { useCapture, type ClipMeta } from './useCapture';
+import { DEFAULT_KEYS_SETTINGS, readKeysSettings, type KeysSettings } from './useKeysPrefs';
+
+const T0 = 1_700_000_000_000;
+const META: ClipMeta = { group: 'piano', name: 'piano', root: 'C', scale: 'major' };
+
+describe('tempo', () => {
+  it('defaults to the file’s stated tempo, clamped, else 120', () => {
+    expect(defaultBpm('setcpm(96/4)\nnote("c3")')).toBe(96);
+    expect(defaultBpm('setcpm(300/4)')).toBe(240);
+    expect(defaultBpm('note("c3")')).toBe(120);
+  });
+  it('notes a clip whose tempo differs from the file’s', () => {
+    expect(tempoNote('setcpm(120/4)', 120)).toBeNull();
+    expect(tempoNote('setcpm(96/4)', 120)).toBe(
+      'Your file is at 96 BPM; this clip is at 120 BPM and will play at the file’s tempo.',
+    );
+    expect(tempoNote('note("c3")', 120)).toMatch(/doesn’t set a tempo/);
+  });
+});
+
+describe('CaptureBuffer (#119)', () => {
+  it('keeps exactly the notes pressed in the last 30 seconds', () => {
+    const b = new CaptureBuffer();
+    for (let s = 0; s < 40; s++) {
+      b.noteOn(60, T0 + s * 1000, null);
+      b.noteOff(60, T0 + s * 1000 + 200);
+    }
+    const snap = b.snapshot(T0 + 40_000);
+    // Presses at 10 s … 39 s are within [10 s, 40 s].
+    expect(snap.events.map((e) => (e.on - T0) / 1000)).toEqual(
+      Array.from({ length: 30 }, (_, i) => i + 10),
+    );
+    expect(snap.from).toBe(T0 + 10_000);
+    expect(snap.to).toBe(T0 + 40_000);
+  });
+
+  it('drops a note pressed before the window even if it is still held', () => {
+    const b = new CaptureBuffer();
+    b.noteOn(48, T0, null);
+    b.noteOn(60, T0 + 20_000, null);
+    expect(b.snapshot(T0 + 31_000).events.map((e) => e.midi)).toEqual([60]);
+  });
+
+  it('holds at most MAX_CAPTURE_EVENTS, dropping the oldest', () => {
+    const b = new CaptureBuffer();
+    for (let i = 0; i < MAX_CAPTURE_EVENTS + 10; i++) b.noteOn(60 + (i % 2), T0 + i, null);
+    const events = b.snapshot(T0 + MAX_CAPTURE_EVENTS + 10).events;
+    expect(events).toHaveLength(MAX_CAPTURE_EVENTS);
+    expect(events[0]!.on).toBe(T0 + 10);
+  });
+
+  it('while paused keeps no new presses but still ends notes it kept; they still age out', () => {
+    const b = new CaptureBuffer();
+    b.noteOn(60, T0, null);
+    b.setPaused(true);
+    b.noteOn(64, T0 + 100, null);
+    b.noteOff(60, T0 + 500);
+    b.noteOff(64, T0 + 600);
+    const snap = b.snapshot(T0 + 1000);
+    expect(snap.events.map((e) => [e.midi, e.off! - T0])).toEqual([[60, 500]]);
+    expect(b.size(T0 + 31_000)).toBe(0);
+  });
+
+  it('clears, and a snapshot never changes with later playing; held notes end at the snapshot', () => {
+    const b = new CaptureBuffer();
+    const clock: TrackClock = { at: T0, cycle: 0, cps: 0.5 };
+    b.noteOn(60, T0, clock);
+    const snap = b.snapshot(T0 + 300);
+    expect(snap.events).toEqual([{ midi: 60, on: T0, off: T0 + 300, clock }]);
+    b.noteOff(60, T0 + 400);
+    b.noteOn(62, T0 + 500, null);
+    expect(snap.events).toHaveLength(1);
+    expect(snap.events[0]!.off).toBe(T0 + 300);
+    b.clear();
+    expect(b.size(T0 + 600)).toBe(0);
+    expect(b.filled(T0 + 600)).toBe(0);
+  });
+
+  it('leaves out presses stamped after the snapshot', () => {
+    const b = new CaptureBuffer();
+    b.noteOn(60, T0, null);
+    b.noteOn(62, T0 + 5_000, null);
+    expect(b.snapshot(T0 + 1_000).events.map((e) => e.midi)).toEqual([60]);
+  });
+
+  it('a note pressed again ends its earlier one', () => {
+    const b = new CaptureBuffer();
+    b.noteOn(60, T0, null);
+    b.noteOn(60, T0 + 250, null);
+    b.noteOff(60, T0 + 500);
+    expect(b.snapshot(T0 + 600).events.map((e) => [e.on - T0, e.off! - T0])).toEqual([
+      [0, 250],
+      [250, 500],
+    ]);
+  });
+});
+
+describe('useCapture (#119)', () => {
+  function hook(initialEnabled = true) {
+    let now = T0;
+    const view = renderHook(
+      ({ enabled }: { enabled: boolean }) => useCapture({ enabled, now: () => now }),
+      { initialProps: { enabled: initialEnabled } },
+    );
+    const play = (midi: number, on: number, off: number) => {
+      act(() => view.result.current.onNote({ midi, on: true, at: T0 + on }));
+      act(() => view.result.current.onNote({ midi, on: false, at: T0 + off }));
+    };
+    return { view, play, setNow: (t: number) => (now = T0 + t) };
+  }
+  const step = stepMs(120, '1/16'); // 125 ms
+
+  it('Record with nothing played gives no clip', () => {
+    const { view } = hook();
+    let ok = true;
+    act(() => {
+      ok = view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' });
+    });
+    expect(ok).toBe(false);
+    expect(view.result.current.clip).toBeNull();
+  });
+
+  it('Record opens a clip from the first note to the last release, at the fallback tempo', () => {
+    const { view, play, setNow } = hook();
+    play(60, 1000, 1000 + step);
+    play(64, 1000 + 2 * step, 1000 + 4 * step);
+    setNow(5000);
+    act(() => void view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' }));
+    const clip = view.result.current.clip!;
+    expect(clip.bounds.startAt).toBe(T0 + 1000);
+    expect(clip.length).toBe(4);
+    expect(clip.notes).toBe(2);
+    expect(clip.aligned).toBe(false);
+    expect(clip.code).toBe(
+      takeCode(clip.take, { sound: 'piano', bpm: 120, root: 'C', scale: 'major' }),
+    );
+    // Later playing doesn't change it.
+    play(67, 6000, 6100);
+    expect(view.result.current.clip!.notes).toBe(2);
+  });
+
+  it('moves the boundaries a step at a time, and re-snaps on tempo or grid keeping their times', () => {
+    const { view, play, setNow } = hook();
+    play(60, 1000, 1000 + step);
+    play(62, 1000 + step, 1000 + 2 * step);
+    play(64, 1000 + 2 * step, 1000 + 3 * step);
+    setNow(5000);
+    act(() => void view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' }));
+    act(() => view.result.current.moveBoundary('start', 1));
+    expect(view.result.current.clip!.notes).toBe(2);
+    expect(view.result.current.clip!.length).toBe(2);
+    act(() => view.result.current.moveBoundary('end', -1));
+    expect(view.result.current.clip!.notes).toBe(1);
+    // Can't close the gap.
+    act(() => view.result.current.moveBoundary('end', -1));
+    expect(view.result.current.clip!.length).toBe(1);
+    act(() => view.result.current.markInserted());
+    expect(view.result.current.clip!.inserted).toBe(true);
+    const startAt = view.result.current.clip!.bounds.startAt;
+    act(() => view.result.current.setClipGrid('1/8'));
+    expect(view.result.current.clip!.bounds.startAt).toBe(startAt);
+    expect(view.result.current.clip!.inserted).toBe(false);
+    act(() => view.result.current.setClipTempo(90));
+    expect(view.result.current.clip!.bpm).toBe(90);
+    expect(view.result.current.clip!.bounds.startAt).toBe(startAt);
+  });
+
+  it('Clear leaves an open clip alone; disabling drops the buffer, the clip and Pause', () => {
+    const { view, play, setNow } = hook();
+    play(60, 1000, 1100);
+    setNow(2000);
+    act(() => void view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' }));
+    act(() => view.result.current.clear());
+    expect(view.result.current.clip).not.toBeNull();
+    act(() => view.result.current.setPaused(true));
+    view.rerender({ enabled: false });
+    expect(view.result.current.clip).toBeNull();
+    expect(view.result.current.paused).toBe(false);
+    view.rerender({ enabled: true });
+    let ok = true;
+    act(() => {
+      ok = view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' });
+    });
+    expect(ok).toBe(false);
+  });
+
+  it('ignores notes while disabled', () => {
+    const { view, play, setNow } = hook(false);
+    play(60, 1000, 1100);
+    view.rerender({ enabled: true });
+    setNow(2000);
+    let ok = true;
+    act(() => {
+      ok = view.result.current.record(META, { fallbackBpm: 120, grid: '1/16' });
+    });
+    expect(ok).toBe(false);
+  });
+});
+
+describe('stepLabel', () => {
+  it('names bar, beat and step on the grid', () => {
+    expect(stepLabel(0, 16)).toBe('bar 1, beat 1, step 1');
+    expect(stepLabel(21, 16)).toBe('bar 2, beat 2, step 2');
+    expect(stepLabel(5, 4)).toBe('bar 2, beat 2');
+    expect(stepLabel(7, 12)).toBe('bar 1, beat 3, step 2');
+  });
+});
+
+describe('preferences (#119)', () => {
+  it('no longer stores bars, and the metronome defaults to off (a stored true is kept)', () => {
+    expect(DEFAULT_KEYS_SETTINGS).not.toHaveProperty('bars');
+    expect(DEFAULT_KEYS_SETTINGS.metronome).toBe(false);
+    const read = readKeysSettings(JSON.stringify({ bars: 4, metronome: true, grid: '1/8' }));
+    expect(read).not.toHaveProperty('bars');
+    expect(read.metronome).toBe(true);
+    expect(read.grid).toBe('1/8');
+  });
+});
+
+const CATALOG: CatalogGroup[] = [{ id: 'piano', status: 'ok', entries: [{ name: 'piano' }] }];
+
+/** The drawer with a stand-in player and a controllable clock (performance.now). */
+function drawer(opts: { code?: string; settings?: Partial<KeysSettings> } = {}) {
+  const calls: unknown[][] = [];
+  const insert = vi.fn();
+  const savePattern = vi.fn();
+  const pending = vi.fn();
+  let setStatus: (kind: string) => void = () => undefined;
+  function Harness() {
+    const [settings, setSettings] = useState<KeysSettings>({
+      ...DEFAULT_KEYS_SETTINGS,
+      ...opts.settings,
+    });
+    const [keysSound, setKeysSound] = useState<PlayerKeysSound | null>(null);
+    const [status, setStatusState] = useState<{ kind: string }>({ kind: 'ready' });
+    setStatus = (kind) => setStatusState({ kind });
+    const update = useCallback(
+      (patch: Partial<KeysSettings>) => setSettings((s) => ({ ...s, ...patch })),
+      [],
+    );
+    const startMetronome = useCallback((...a: unknown[]) => calls.push(['metronome', ...a]), []);
+    const stopMetronome = useCallback(() => calls.push(['metronome-off']), []);
+    const player = {
+      catalog: CATALOG,
+      status,
+      keysSound,
+      takeStart: null,
+      loadKeysSound: (sound: KeysSoundTarget) =>
+        setKeysSound({ id: 'k1', ...sound, state: 'ready' }),
+      keyOn: (voice: number, sound: KeysSoundTarget, midi: number) =>
+        calls.push(['on', voice, sound.group, sound.name, midi]),
+      keyOff: (...a: unknown[]) => calls.push(['off', ...a]),
+      startMetronome,
+      stopMetronome,
+      playTake: (take: unknown) => {
+        calls.push(['take', take]);
+        setStatusState({ kind: 'playing' });
+        return `k${calls.length}`;
+      },
+      stop: () => calls.push(['stop']),
+    } as unknown as ReturnType<typeof usePlayer>;
+    return (
+      <KeysDrawer
+        player={player}
+        settings={settings}
+        update={update}
+        active
+        code={opts.code ?? 'setcpm(120/4)'}
+        insert={insert}
+        savePattern={savePattern}
+        onPendingClip={pending}
+      />
+    );
+  }
+  render(<Harness />);
+  return { calls, insert, savePattern, pending, setStatus: (k: string) => act(() => setStatus(k)) };
+}
+
+let clock = 0;
+beforeEach(() => {
+  clock = 10_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+});
+afterEach(() => vi.restoreAllMocks());
+
+const keyboard = () => screen.getByRole('group', { name: /^Keyboard/ });
+const key = (label: RegExp) => within(keyboard()).getByRole('button', { name: label });
+/** Presses a key at `at` ms and releases it `len` ms later (performance.now time). */
+function tap(label: RegExp, at: number, len: number) {
+  const fire = (el: Element, type: 'pointerDown' | 'pointerUp', t: number) => {
+    clock = t;
+    const event = createEvent[type](el, { pointerId: 1 });
+    Object.defineProperty(event, 'timeStamp', { value: t });
+    fireEvent(el, event);
+  };
+  fire(key(label), 'pointerDown', at);
+  fire(keyboard(), 'pointerUp', at + len);
+}
+const clipRegion = () => screen.getByRole('region', { name: 'Clip' });
+
+describe('KeysDrawer capture and clips (#119)', () => {
+  it('shows capture on, with Pause and Clear, and Record says when nothing was played', async () => {
+    drawer();
+    const user = userEvent.setup({ advanceTimers: () => undefined });
+    expect(screen.getByText('Last 30 s')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pause capture' }));
+    expect(screen.getByText('Capture paused')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume capture' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Resume capture' }));
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    expect(screen.getByText('Nothing played in the last 30 seconds.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Clip' })).not.toBeInTheDocument();
+    // No Bars setting and no count-in any more.
+    expect(screen.queryByLabelText('Bars')).not.toBeInTheDocument();
+  });
+
+  it('Record turns what was played into a clip without stopping the file; handles trim it', async () => {
+    const { calls, pending } = drawer();
+    const user = userEvent.setup();
+    const step = stepMs(120, '1/16');
+    tap(/^C4/, 10_000, step);
+    tap(/^E4/, 10_000 + 4 * step, step);
+    tap(/^G4/, 10_000 + 8 * step, step);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const clip = clipRegion();
+    expect(within(clip).getByRole('status')).toHaveTextContent(
+      /1 bar · 120 BPM · 1\/16 grid · piano · 3 notes/,
+    );
+    expect(pending).toHaveBeenLastCalledWith(true);
+    expect(calls.some((c) => c[0] === 'stop')).toBe(false);
+    const code = within(clip).getByLabelText('Clip code');
+    expect(code).toHaveTextContent('c4');
+    expect(code).toHaveTextContent('g4');
+
+    const end = within(clip).getByRole('slider', { name: 'Clip end' });
+    end.focus();
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(end, { key: 'ArrowLeft' });
+    expect(within(clip).getByRole('status')).toHaveTextContent(/2 notes/);
+    const start = within(clip).getByRole('slider', { name: 'Clip start' });
+    fireEvent.keyDown(start, { key: 'ArrowRight' });
+    expect(within(clip).getByRole('status')).toHaveTextContent(/1 note\b/);
+    expect(start).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Start: bar 1/));
+    // Struck-through code isn't inserted.
+    expect(within(code).getByText('c4').className).toMatch(/line-through/);
+  });
+
+  it('plays the clip looping from the position, pauses, and stops (restarting the metronome)', async () => {
+    const { calls, setStatus } = drawer({ settings: { metronome: true } });
+    const user = userEvent.setup();
+    expect(calls.find((c) => c[0] === 'metronome')?.[2]).toBe(120);
+    tap(/^C4/, 10_000, 100);
+    tap(/^D4/, 10_500, 100);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    await user.click(screen.getByRole('button', { name: 'Play clip' }));
+    const take = calls.find((c) => c[0] === 'take')![1] as Record<string, unknown>;
+    expect(take).toMatchObject({ group: 'piano', name: 'piano', loop: true, from: 0, bpm: 120 });
+    const beforePause = calls.length;
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    // Pause stops the player, and the metronome (silenced by that stop) starts again.
+    expect(calls.slice(beforePause).map((c) => c[0])).toEqual([
+      'stop',
+      'metronome-off',
+      'metronome',
+    ]);
+    setStatus('ready');
+    // Loop off, from a clicked token.
+    await user.click(screen.getByRole('checkbox', { name: 'Loop' }));
+    await user.click(within(screen.getByLabelText('Clip code')).getByText('d4'));
+    await user.click(screen.getByRole('button', { name: 'Play clip' }));
+    const second = calls.filter((c) => c[0] === 'take').at(-1)![1] as Record<string, unknown>;
+    expect(second.loop).toBe(false);
+    expect(second.from).toBeGreaterThan(0);
+    // The metronome was restarted after the Pause's stop.
+    expect(calls.filter((c) => c[0] === 'metronome').length).toBeGreaterThan(1);
+  });
+
+  it('editing a playing clip restarts it with the new boundaries', async () => {
+    const { calls } = drawer();
+    const user = userEvent.setup();
+    tap(/^C4/, 10_000, 100);
+    tap(/^D4/, 10_500, 100);
+    tap(/^E4/, 11_000, 100);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    await user.click(screen.getByRole('button', { name: 'Play clip' }));
+    const takes = () => calls.filter((c) => c[0] === 'take');
+    expect(takes()).toHaveLength(1);
+    const before = (takes()[0]![1] as { steps: unknown[][] }).steps.flat().length;
+    fireEvent.keyDown(within(clipRegion()).getByRole('slider', { name: 'Clip end' }), {
+      key: 'ArrowLeft',
+    });
+    // The restart is throttled, then fires.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(takes()).toHaveLength(2);
+    const after = takes()[1]![1] as { loop: boolean; steps: unknown[][] };
+    expect(after.loop).toBe(true);
+    expect(after.steps.flat().length).toBeLessThan(before);
+  });
+
+  it('Insert puts in exactly the clip’s code; Save as pattern passes it and keeps the clip open', async () => {
+    const { insert, savePattern, pending } = drawer({ code: 'setcpm(96/4)' });
+    const user = userEvent.setup();
+    tap(/^C4/, 10_000, 200);
+    clock = 11_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const clip = clipRegion();
+    // The clip takes the file's tempo, so there's no tempo note.
+    expect(within(clip).queryByText(/Your file/)).toBeNull();
+    await user.click(within(clip).getByRole('button', { name: 'Save as pattern' }));
+    const [saved, options] = savePattern.mock.calls[0]!;
+    expect(saved).toMatch(/^\/\/ Keys: 1 bar, 96 BPM, 1\/16 grid, piano, C major\nnote\(/);
+    expect(options.description).toMatch(/Keys clip/);
+    act(() => options.onSaved());
+    expect(pending).toHaveBeenLastCalledWith(false);
+    expect(clipRegion()).toBeInTheDocument();
+    await user.click(within(clip).getByRole('button', { name: 'Insert' }));
+    expect(insert).toHaveBeenCalledWith(saved);
+  });
+
+  it('asks before replacing or discarding a clip that wasn’t inserted or saved; Escape discards', async () => {
+    drawer();
+    const user = userEvent.setup();
+    tap(/^C4/, 10_000, 200);
+    clock = 11_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    tap(/^E4/, 11_500, 200);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const ask = screen.getByRole('alertdialog');
+    expect(ask).toHaveTextContent('Replace this clip?');
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(within(clipRegion()).getByLabelText('Clip code')).not.toHaveTextContent('e4');
+    // Escape in the editor asks to discard; the buffer stays.
+    fireEvent.keyDown(within(clipRegion()).getByRole('slider', { name: 'Clip start' }), {
+      key: 'Escape',
+    });
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }),
+    );
+    expect(screen.queryByRole('region', { name: 'Clip' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    expect(within(clipRegion()).getByLabelText('Clip code')).toHaveTextContent('e4');
+  });
+
+  it('never stores, sends or logs what was played', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    drawer();
+    const user = userEvent.setup();
+    tap(/^C4/, 10_000, 200);
+    tap(/^E4/, 10_400, 200);
+    clock = 11_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    fireEvent.keyDown(within(clipRegion()).getByRole('slider', { name: 'Clip end' }), {
+      key: 'ArrowLeft',
+    });
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(setItem).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
