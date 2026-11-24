@@ -6,6 +6,7 @@ import {
   supportsChords,
   type Root,
   type ScaleId,
+  type TrackClock,
 } from '@streusel/pattern-gen';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
@@ -49,6 +50,7 @@ export function KeysDrawer({
   insert = () => undefined,
   stopCreate = () => undefined,
   savePattern,
+  trackClock,
   onPendingClip,
 }: {
   player: ReturnType<typeof usePlayer>;
@@ -64,12 +66,14 @@ export function KeysDrawer({
   stopCreate?(): void;
   /** Create's Save as pattern for exactly `code`; `onSaved` runs once it's saved. */
   savePattern?(code: string, options: { description: string; onSaved(): void }): void;
+  /** Where Create's playing track is (#119): clips played over it start on its bar line. */
+  trackClock?(): TrackClock | null;
   /** Told whether a clip is open that hasn't been inserted or saved (closing the drawer then asks). */
   onPendingClip?(pending: boolean): void;
 }) {
   const keys = useKeys(player, settings, active);
   const { confirm, dialog } = useConfirm();
-  const capture = useCapture({ enabled: active });
+  const capture = useCapture({ enabled: active, trackClock });
   const { listen } = keys;
   useEffect(() => {
     listen(capture.onNote);

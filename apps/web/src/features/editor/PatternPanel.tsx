@@ -1,3 +1,4 @@
+import type { TrackClock } from '@streusel/pattern-gen';
 import {
   useEffect,
   useRef,
@@ -38,6 +39,7 @@ export function PatternPanel({
   onSelectionChange,
   onPlay,
   stopRef,
+  clockRef,
   drawer,
   below,
   playDisabledReason,
@@ -62,6 +64,8 @@ export function PatternPanel({
   onPlay?: () => void;
   /** Filled with this player's stop, so a sound preview can stop it. */
   stopRef?: MutableRefObject<(() => void) | null>;
+  /** Set to a getter for where the playing track is (#119): Keys aligns clips to its bar line. */
+  clockRef?: MutableRefObject<(() => TrackClock | null) | null>;
   /**
    * A drawer under the editor (Keys, #100), resizable by dragging or the keyboard. The editor and the
    * drawer always share one resizable group, so opening the drawer never remounts the editor.
@@ -83,8 +87,17 @@ export function PatternPanel({
   /** When set, Play is disabled and this says why (e.g. while Keys records, #100). */
   playDisabledReason?: string;
 }) {
-  const { frameRef, status, play, stop, visual, sliders, setSlider, subscribeHighlights } =
-    usePlayer();
+  const {
+    frameRef,
+    status,
+    play,
+    stop,
+    visual,
+    sliders,
+    setSlider,
+    subscribeHighlights,
+    trackClock,
+  } = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const drawerPanel = useRef<PanelImperativeHandle>(null);
   const drawerOpen = drawer?.open ?? false;
@@ -101,6 +114,9 @@ export function PatternPanel({
   useEffect(() => {
     if (stopRef) stopRef.current = stop;
   }, [stopRef, stop]);
+  useEffect(() => {
+    if (clockRef) clockRef.current = trackClock;
+  }, [clockRef, trackClock]);
 
   // Stop only on leaving (active → inactive), not on mount: a page loaded elsewhere has nothing playing.
   const wasActive = useRef(active);
