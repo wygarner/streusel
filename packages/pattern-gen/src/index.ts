@@ -11,3 +11,4 @@ export {
   type StandardResult,
 } from './standard.js';
 export { FALLBACK_BPM } from './tempo.js';
+export * from './keys/index.js';
