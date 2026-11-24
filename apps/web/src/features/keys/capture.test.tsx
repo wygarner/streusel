@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogGroup, KeysSound as KeysSoundTarget } from '../../protocol/player';
 import type { KeysSound as PlayerKeysSound, usePlayer } from '../player/usePlayer';
 import { CaptureBuffer, MAX_CAPTURE_EVENTS } from './captureBuffer';
-import { stepLabel } from './ClipEditor';
+import { stepLabel } from './clipLabels';
 import { KeysDrawer } from './KeysDrawer';
 import { defaultBpm, tempoNote } from './RecordPanel';
 import { useCapture, type ClipMeta } from './useCapture';
@@ -240,7 +240,9 @@ describe('preferences (#119)', () => {
 const CATALOG: CatalogGroup[] = [{ id: 'piano', status: 'ok', entries: [{ name: 'piano' }] }];
 
 /** The drawer with a stand-in player and a controllable clock (performance.now). */
-function drawer(opts: { code?: string; settings?: Partial<KeysSettings> } = {}) {
+function drawer(
+  opts: { code?: string; settings?: Partial<KeysSettings>; trackClock?(): TrackClock | null } = {},
+) {
   const calls: unknown[][] = [];
   const insert = vi.fn();
   const savePattern = vi.fn();
@@ -288,6 +290,7 @@ function drawer(opts: { code?: string; settings?: Partial<KeysSettings> } = {}) 
         code={opts.code ?? 'setcpm(120/4)'}
         insert={insert}
         savePattern={savePattern}
+        trackClock={opts.trackClock}
         onPendingClip={pending}
       />
     );
@@ -363,7 +366,10 @@ describe('KeysDrawer capture and clips (#119)', () => {
     const start = within(clip).getByRole('slider', { name: 'Clip start' });
     fireEvent.keyDown(start, { key: 'ArrowRight' });
     expect(within(clip).getByRole('status')).toHaveTextContent(/1 note\b/);
-    expect(start).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Start: bar 1/));
+    expect(start).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/^Start: bar \d+, beat \d+, step \d+ of the capture$/),
+    );
     // Struck-through code isn't inserted.
     expect(within(code).getByText('c4').className).toMatch(/line-through/);
   });
@@ -488,5 +494,129 @@ describe('KeysDrawer capture and clips (#119)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     for (const log of logs) expect(log).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('clip timeline and track alignment (#119, PR C)', () => {
+  it('draws each played note as a named block, and its handles are the code’s boundaries', async () => {
+    drawer();
+    const user = userEvent.setup();
+    const step = stepMs(120, '1/16');
+    tap(/^C4/, 10_000, step);
+    tap(/^E4/, 10_000 + 4 * step, step);
+    tap(/^G4/, 10_000 + 8 * step, step);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const timeline = within(clipRegion()).getByRole('group', { name: 'Clip timeline' });
+    const blocks = within(timeline).getAllByRole('img');
+    expect(blocks.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'c4, bar 1, beat 1',
+      'e4, bar 1, beat 2',
+      'g4, bar 1, beat 3',
+    ]);
+    const codeEnd = within(clipRegion()).getByRole('slider', { name: 'Clip end' });
+    const lineEnd = within(timeline).getByRole('slider', { name: 'Clip end (timeline)' });
+    expect(lineEnd).toHaveAttribute('aria-valuenow', codeEnd.getAttribute('aria-valuenow'));
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(lineEnd, { key: 'ArrowLeft' });
+    // The code's handle moved with it; G is now outside, in both views.
+    expect(within(clipRegion()).getByRole('slider', { name: 'Clip end' })).toHaveAttribute(
+      'aria-valuenow',
+      lineEnd.getAttribute('aria-valuenow'),
+    );
+    expect(within(clipRegion()).getByRole('status')).toHaveTextContent(/2 notes/);
+    expect(within(timeline).getAllByRole('img')[2]).toHaveAttribute(
+      'aria-label',
+      'g4, bar 1, beat 3, outside the clip',
+    );
+    // And the other way: the code's start handle moves the timeline's.
+    fireEvent.keyDown(within(clipRegion()).getByRole('slider', { name: 'Clip start' }), {
+      key: 'ArrowRight',
+    });
+    expect(within(timeline).getByRole('slider', { name: 'Clip start (timeline)' })).toHaveAttribute(
+      'aria-valuenow',
+      within(clipRegion())
+        .getByRole('slider', { name: 'Clip start' })
+        .getAttribute('aria-valuenow'),
+    );
+    expect(within(timeline).getAllByRole('img')[0]).toHaveAttribute(
+      'aria-label',
+      expect.stringMatching(/outside the clip$/),
+    );
+  });
+
+  it('clicking inside the handles moves the position there; the playhead shows while paused', async () => {
+    const { calls } = drawer();
+    const user = userEvent.setup();
+    const step = stepMs(120, '1/16');
+    tap(/^C4/, 10_000, step);
+    tap(/^E4/, 10_000 + 8 * step, step);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const timeline = within(clipRegion()).getByRole('group', { name: 'Clip timeline' });
+    // One pixel per step across the whole view; the clip starts `before` steps in.
+    const startHandle = within(timeline).getByRole('slider', { name: 'Clip start (timeline)' });
+    const before = Number(startHandle.getAttribute('aria-valuenow'));
+    const steps = Number(startHandle.getAttribute('aria-valuemax'));
+    vi.spyOn(timeline, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      width: steps,
+      top: 0,
+      height: 96,
+      right: steps,
+      bottom: 96,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    await user.click(screen.getByRole('button', { name: 'Play clip' }));
+    fireEvent.click(timeline, { clientX: before + 8.5 }); // step 8.5 of the clip → 8
+    const take = calls.filter((c) => c[0] === 'take').at(-1)![1] as { from: number };
+    expect(take.from).toBe(8);
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(within(timeline).getByTestId('timeline-playhead')).toBeInTheDocument();
+  });
+
+  it('a clip played over the running track starts on the track’s bar line, at its tempo', async () => {
+    // The track (120 BPM: a bar is 2 s) had cycle 3 heard at performance time 9 000 ms.
+    const trackClock = () => ({ at: performance.timeOrigin + 9_000, cycle: 3, cps: 0.5 });
+    drawer({ code: 'setcpm(96/4)', trackClock });
+    const user = userEvent.setup();
+    const step = stepMs(120, '1/16');
+    // A pickup on beat 4 of the bar from 9 000 ms, then the downbeat at 11 000 ms.
+    tap(/^C4/, 10_500, step);
+    tap(/^E4/, 11_000, step);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const status = within(clipRegion()).getByRole('status');
+    expect(status).toHaveTextContent(/120 BPM/);
+    expect(status).toHaveTextContent(/starts on the track’s bar line/);
+    // The pickup keeps its place: bar 1, beat 4.
+    const blocks = within(
+      within(clipRegion()).getByRole('group', { name: 'Clip timeline' }),
+    ).getAllByRole('img');
+    expect(blocks[0]).toHaveAttribute('aria-label', 'c4, bar 1, beat 4');
+    expect(within(clipRegion()).getByLabelText('Clip code')).toHaveTextContent(/~@12 c4/);
+    // Changing the clip's tempo drops the alignment.
+    const tempo = within(clipRegion()).getByRole('spinbutton', { name: /Clip tempo/ });
+    await user.clear(tempo);
+    await user.type(tempo, '100{Enter}');
+    expect(within(clipRegion()).getByRole('status')).not.toHaveTextContent(/bar line/);
+  });
+
+  it('without the track playing, or at a tempo Keys can’t use, the clip starts on its first note', async () => {
+    const fast = () => ({ at: performance.timeOrigin + 9_000, cycle: 3, cps: 5 });
+    drawer({ code: 'setcpm(96/4)', trackClock: fast });
+    const user = userEvent.setup();
+    tap(/^C4/, 10_500, 100);
+    clock = 12_000;
+    await user.click(screen.getByRole('button', { name: 'Record' }));
+    const status = within(clipRegion()).getByRole('status');
+    expect(status).toHaveTextContent(/96 BPM/);
+    expect(status).not.toHaveTextContent(/bar line/);
+    expect(
+      within(within(clipRegion()).getByRole('group', { name: 'Clip timeline' })).getAllByRole(
+        'img',
+      )[0],
+    ).toHaveAttribute('aria-label', 'c4, bar 1, beat 1');
   });
 });

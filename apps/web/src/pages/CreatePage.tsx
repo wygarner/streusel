@@ -1,3 +1,4 @@
+import type { TrackClock } from '@streusel/pattern-gen';
 import { PanelRightClose, PanelRightOpen, Piano } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
@@ -118,6 +119,9 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const stopCreateRef = useRef<(() => void) | null>(null);
   const stopSoundsRef = useRef<(() => void) | null>(null);
   const stopCreate = useCallback(() => stopCreateRef.current?.(), []);
+  // Where Create's playing track is, for Keys' clip alignment (#119).
+  const createClockRef = useRef<(() => TrackClock | null) | null>(null);
+  const trackClock = useCallback(() => createClockRef.current?.() ?? null, []);
   const sidePanel = (
     <SidePanel
       tracks={tracks}
@@ -140,6 +144,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onSelectionChange={setHasSelection}
       onPlay={() => stopSoundsRef.current?.()}
       stopRef={stopCreateRef}
+      clockRef={createClockRef}
       drawer={{
         id: KEYS_ID,
         label: 'Keys drawer',
@@ -161,6 +166,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               insert={(text) => editor.current?.insert(text)}
               stopCreate={stopCreate}
               savePattern={tracks.savePattern}
+              trackClock={trackClock}
               onPendingClip={setKeysPendingClip}
             />
           </div>

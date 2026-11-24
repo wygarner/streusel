@@ -136,4 +136,4 @@ Play in the app sends `evaluate`. The player calls `AudioContext.resume()` and w
 
 - **Chromium:** resuming works from the parent's click (the `allow="autoplay"` delegation). Verified in headless Chromium by the e2e test.
 - **Other browsers:** if the context stays suspended, the player reports `audio_blocked`, the app shows the iframe, and the iframe shows **Click to start audio**. That click is a user action inside the frame, which starts audio and plays the pending pattern.
-- **Safari and Firefox:** not yet checked by hand. Record the result here after the manual check in the release verification checklist.
+- **Safari and Firefox:** not yet checked by hand. Record the result here after the manual check in the release verification checklist. The same check covers Keys' clip alignment (#119): `clock` adds the browser's reported `outputLatency`, which varies by browser, so confirm that a clip played over a track starts on the bar line heard (the product tolerance is one grid step; Chromium is covered by `e2e/keys.spec.ts`).

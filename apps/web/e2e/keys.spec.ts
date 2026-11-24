@@ -478,6 +478,61 @@ test('the drawer plays a held key over a playing track, without stopping it', as
   expect((await messages(page)).filter((m) => m.type === 'error')).toEqual([]);
 });
 
+test('a clip played over the track starts on the track’s bar line, at its tempo (#119)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await openDrawer(page);
+  const editor = page.getByTestId('code-editor').locator('.cm-content');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText('setcpm(100/4)\nnote("c2*4").s("triangle")');
+  const drawer = page.getByRole('region', { name: 'Keys' });
+  // The drawer's own tempo differs, so the clip's 100 BPM can only come from the track.
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).fill('160');
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).press('Enter');
+  await drawer.getByRole('combobox', { name: /^Grid/ }).selectOption('1/4');
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
+  await expect(status).toHaveText('Playing', { timeout: 15_000 });
+  type Clock = { type: string; at: number; cycle: number; cps: number };
+  const clocks = async () =>
+    (await messages(page)).filter((m) => m.type === 'clock') as unknown as Clock[];
+  await expect.poll(async () => (await clocks()).length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+  await drawer.getByRole('group', { name: /^Keyboard/ }).focus();
+  const pressedAt = await page.evaluate(() => performance.timeOrigin + performance.now());
+  await page.keyboard.down('KeyA');
+  await page.waitForTimeout(150);
+  await page.keyboard.up('KeyA');
+  await drawer.getByRole('button', { name: 'Record' }).click();
+  await expect(status).toHaveText('Playing'); // Record never stops the file
+
+  const clip = drawer.getByRole('region', { name: 'Clip' });
+  await expect(clip.getByRole('status').first()).toContainText('100 BPM');
+  await expect(clip.getByRole('status').first()).toContainText('starts on the track’s bar line');
+
+  // Where the note should sit, from the track's clock: steps (quarters) after the bar line at or
+  // before it (half a step early counts as on the line, as in initialClip).
+  const clock = (await clocks()).at(-1)!;
+  const beatMs = 60_000 / 100;
+  const cycleAt = (t: number) => clock.cycle + ((t - clock.at) * clock.cps) / 1000;
+  const barLine =
+    clock.at + ((Math.floor(cycleAt(pressedAt + beatMs / 2)) - clock.cycle) * 1000) / clock.cps;
+  const expected = Math.floor((pressedAt - barLine) / beatMs);
+  const label = (await clip
+    .getByRole('group', { name: 'Clip timeline' })
+    .getByRole('img')
+    .first()
+    .getAttribute('aria-label'))!;
+  const [, bar, beat] = /bar (-?\d+), beat (\d+)/.exec(label)!;
+  const position = (Number(bar) - 1) * 4 + (Number(beat) - 1);
+  // Within one grid step of the track's bar line.
+  expect(Math.abs(position - expected)).toBeLessThanOrEqual(1);
+});
+
 test('at phone width the drawer fits without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await openDrawer(page);
@@ -536,7 +591,7 @@ test('play, Record the last 30 seconds, trim, loop, insert, and it plays without
   await expect(view).toContainText('g3');
 
   // Trim G off with the end handle from the keyboard; it stays shown, struck through.
-  const end = clip.getByRole('slider', { name: 'Clip end' });
+  const end = clip.getByRole('slider', { name: 'Clip end', exact: true });
   await end.focus();
   for (let i = 0; i < 8; i++) {
     if (/2 notes/.test((await clip.getByRole('status').first().textContent()) ?? '')) break;

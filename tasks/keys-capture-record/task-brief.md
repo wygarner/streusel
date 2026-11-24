@@ -276,8 +276,8 @@ There are no nested branches. Each branch starts from the current `develop` and 
 | Product specification | `enhancement/119-keys-capture-record` | `develop` | Refs #119 | Merged in [#120](https://github.com/wygarner/streusel/pull/120) |
 | Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | Merged in [#121](https://github.com/wygarner/streusel/pull/121); approved by the operator 2026-11-24 |
 | PR A: clip model, protocol and player | `enhancement/119-keys-clip-contracts` | `develop` | Refs #119 | Merged in [#122](https://github.com/wygarner/streusel/pull/122) |
-| PR B: capture buffer and clip editor (code, transport, loop, save) | `enhancement/119-keys-capture-editor` | `develop` | Refs #119 | Awaiting engineering review in [#123](https://github.com/wygarner/streusel/pull/123) |
-| PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Planned |
+| PR B: capture buffer and clip editor (code, transport, loop, save) | `enhancement/119-keys-capture-editor` | `develop` | Refs #119 | Merged in [#123](https://github.com/wygarner/streusel/pull/123) |
+| PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Awaiting engineering review |
 
 Only PR C closes the Issue. Engineering reviews each PR against this brief and the product brief.
 

@@ -15,20 +15,12 @@ import { cn } from '../../lib/utils';
 import { KeysSound as KeysSoundSchema } from '../../protocol/player';
 import type { usePlayer } from '../player/usePlayer';
 import { tempoNote } from './RecordPanel';
+import { stepLabel } from './clipLabels';
+import { ClipTimeline } from './ClipTimeline';
 import type { ClipState } from './useCapture';
 
 const fieldClass =
   'h-8 rounded-md border border-border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50';
-
-/** "bar 2, beat 1, step 3" for a step counted from bar 1 of `stepsPerBar`-step bars. */
-export function stepLabel(step: number, stepsPerBar: number): string {
-  const perBeat = stepsPerBar / 4;
-  const bar = Math.floor(step / stepsPerBar) + 1;
-  const inBar = step - (bar - 1) * stepsPerBar;
-  const beat = Math.floor(inBar / perBeat) + 1;
-  const sub = Math.floor(inBar - (beat - 1) * perBeat) + 1;
-  return perBeat > 1 ? `bar ${bar}, beat ${beat}, step ${sub}` : `bar ${bar}, beat ${beat}`;
-}
 
 type Mode = 'stopped' | 'playing' | 'paused';
 
@@ -266,7 +258,7 @@ export function ClipCode({
           which="start"
           valueNow={view.stepsBefore}
           valueMax={total}
-          label={`Start: ${stepLabel(view.stepsBefore, stepsPerBar)}`}
+          label={`Start: ${stepLabel(view.stepsBefore, stepsPerBar)} of the capture`}
           onMove={onMoveStart}
           onDragTo={({ step }) => step !== 0 && onMoveStart(step)}
         />,
@@ -296,7 +288,7 @@ export function ClipCode({
           which="end"
           valueNow={view.stepsBefore + view.length}
           valueMax={total}
-          label={`End: ${stepLabel(view.stepsBefore + view.length, stepsPerBar)}`}
+          label={`End: ${stepLabel(view.stepsBefore + view.length, stepsPerBar)} of the capture`}
           onMove={onMoveEnd}
           onDragTo={({ step, len }) => {
             const delta = step + len - view.length;
@@ -408,6 +400,12 @@ export function ClipEditor({
         </span>
       </p>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      <ClipTimeline
+        clip={clip}
+        playStep={mode === 'stopped' ? null : position}
+        onMoveBoundary={onMoveBoundary}
+        onSeek={playback.seek}
+      />
       {view && (
         <ClipCode
           view={view}
