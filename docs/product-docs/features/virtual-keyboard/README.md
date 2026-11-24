@@ -1,6 +1,6 @@
 # Keys: a virtual keyboard for playing and recording patterns in Create
 
-> **Status:** Implemented ([#100](https://github.com/wygarner/streusel/issues/100)): music logic (#103), player audio (#104), the drawer with playing (#105), and recording, takes and Insert (#106). Open product points are listed in each PR: chord mode for pentatonic and blues, the phone sheet, and that Keys' tempo follows the file rather than being remembered.
+> **Status:** Implemented ([#100](https://github.com/wygarner/streusel/issues/100)): music logic (#103), player audio (#104), the drawer with playing (#105), and recording, takes and Insert (#106). Enhancement [#113](https://github.com/wygarner/streusel/issues/113) adds `jvbass` as a curated pitched sound. Open product points are listed in each PR: chord mode for pentatonic and blues, the phone sheet, and that Keys' tempo follows the file rather than being remembered.
 > **Brief:** [tasks/virtual-keyboard/product-brief.md](../../../../tasks/virtual-keyboard/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Sounds page and catalog](../strudel-sound-parity/README.md) (#41), [Code standard](../code-standard/README.md) (#68), [Playback highlighting](../playback-highlighting/README.md) (#97)
 
@@ -36,7 +36,9 @@ The operator writing tracks in Create on their own localhost Streusel, mainly on
 
 From left to right, or wrapped at narrow widths:
 
-- **Sound**: the selected sound's name, plus a control that opens a **dialog** (a modal, so the drawer never clips it; #107) with a searchable list of **pitched** sounds from the catalog. Escape or Cancel closes it, and focus returns to the control. That means synths, piano, General MIDI, VCSL instruments and wavetables. Drum-machine banks and one-shot sample sets aren't listed. *(Default: `piano`.)*
+- **Sound**: the selected sound's name, plus a control that opens a **dialog** (a modal, so the drawer never clips it; #107) with a searchable list of **pitched** sounds from the catalog. Escape or Cancel closes it, and focus returns to the control. That means synths, piano, General MIDI, VCSL instruments, wavetables, and the curated Dirt instrument `jvbass` (#113). `jvbass` appears under the Dirt samples group, so its source is clear. Drum-machine banks and other Dirt or one-shot sample sets aren't listed. *(Default: `piano`.)*
+  - The list uses the same grouped disclosure layout as the Create **Sounds** panel: groups stay in catalog order, each header shows its label and eligible-sound count, and its entries can be expanded or collapsed with an accessible control. Only the first eligible group starts expanded.
+  - Search continues across every eligible group. While searching, groups without matches disappear and groups with matches expand so results are immediately visible; the user may still collapse a matching group. Clearing search restores the non-search expansion state. The modal remains selection-only: it does not gain the Sounds panel's Preview, Copy or Insert actions.
 - **Key and scale**: a root note (C to B, with sharps or flats) and a scale. *(Default: C major.)*
 - **Chord mode** toggle, with a **Triads / 7ths** choice. *(Default: off, triads.)*
 - **Octave** down and up, showing the current range (for example "C3–B4").
@@ -68,6 +70,7 @@ From left to right, or wrapped at narrow widths:
   - The chord is voiced from the pressed key upward, in the current octave. Inversions and voicing options are non-goals.
 - **Latency:** a note must start quickly enough to feel immediate when played. Engineering sets a budget, measures it and records it. Recorded **timing** is taken from when the key was pressed, not when sound came out, so audio latency never shifts a recording.
 - **Sound loading:** the first note with a new sound may take a moment while it downloads, as with previews. The Sound control shows that it is loading. If the sound can't load, Keys says so in plain text and keeps working with the previously selected sound.
+- **Curated sample instruments:** `jvbass` behaves like every other Keys sound: it supports held notes, hand-played and chord-mode chords, recording, take playback and insertion. Its inclusion does not make the rest of the Dirt samples group available. Adding another sample-set exception is a separate product decision.
 - **Audio blocked:** if the browser needs a click to start audio, the same "Click to start audio" rule as Create applies.
 
 ### Playing alongside the track
@@ -159,7 +162,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Step entry**, editing a take note by note, a piano-roll editor, or turning existing code back into keys.
 - **Recording over the playing track** (in time with it), looping/overdub, multiple takes or layers, or several parts per recording.
 - Velocity, aftertouch, sustain pedal, pitch bend, or effects on the keyboard sound (filter, reverb, ADSR controls).
-- Drum pads, drum-machine banks or one-shot samples on the keys.
+- Drum pads, drum-machine banks, or unapproved one-shot and sample-set sounds on the keys. `jvbass` is the sole curated Dirt exception (#113).
 - Time signatures other than 4/4, swing, or tempo changes within a take.
 - Chord inversions, voicing choices, non-diatonic chord picking, or writing takes as `chord("…").voicing()` / scale degrees (`n(...).scale(...)`). See open questions.
 - Microtonal or custom scales, or tuning other than 12-TET.
@@ -177,7 +180,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 **Sound, scale and playing**
 
-4. The sound list shows only pitched catalog sounds and is searchable (case-insensitive, partial). Choosing one makes the keys play with it. A sound that fails to load is reported in text, and the previous sound keeps working.
+4. The sound list shows only pitched catalog sounds and is searchable (case-insensitive, partial). Sounds use collapsible, accessible group sections in catalog order, with the group label and eligible-sound count; only the first group starts expanded. Search hides empty groups and expands matching groups, and clearing it restores the prior non-search expansion state. Searching for `jvbass` finds it under Dirt samples; choosing it supports held notes, chords, recording, take playback and insertion like any other Keys sound. No other Dirt entry is shown or accepted. A sound that fails to load is reported in text, and the previous sound keeps working.
 5. Choosing a root and scale marks in-scale keys and the root distinctly, without relying on colour alone. It also writes the scale's notes as text. Every listed scale name is accepted by Strudel's `scale()` (checked by a test).
 6. Pressing and holding a key with the pointer, touch or the mapped computer key sounds that note until release, and lights the key. Several held keys sound together. Computer keys play notes only while the keyboard area has focus: typing in the editor, chat or any input never plays a note (checked by a test).
 7. In chord mode, each in-scale key plays its diatonic triad, or seventh chord with 7ths selected, and is labelled with the chord symbol. Out-of-scale keys are disabled and explain why. Chromatic disables chord mode. Unit tests cover the chord for every degree of at least major, natural minor, harmonic minor and dorian.
@@ -208,6 +211,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 - **Sandbox stays non-negotiable.** Every sound Keys makes, from live notes and chords to the metronome *(engineering's choice where the metronome sounds)* and take playback, comes from the opaque-origin player ([architecture.md § Running untrusted code](../../../system-docs/engineering/architecture.md); [player-sandbox.md](../../../system-docs/engineering/player-sandbox.md)). The parent app never evaluates pattern code. Live notes need a low-latency way to sound a note in the player. Whether that is a new protocol message, a dedicated Keys player frame, or something else is **engineering's decision**. It must keep the existing rules: Zod-validated, typed messages; a sound name validated against the trusted catalog; only numbers for notes and timing; nothing else from app state.
 - **No new external hosts.** Sounds come from the same pinned sample hosts the player already allows. The player's CSP is unchanged.
+- **Catalog validation remains mandatory.** `jvbass` must still be present in the trusted catalog before Keys can use it. The parent sends only its catalog group and name plus the existing bounded numbers; the opaque-origin player independently accepts or rejects it. How the curated exception is represented in shared schemas and player checks is **engineering's decision**.
 - **No server involvement.** Keys calls no Streusel API. Takes are kept only in the open app's memory and are never written to the server, browser storage or logs. Uploaded audio is unaffected and stays temporary.
 - **No AI involvement.** Nothing about Keys reaches the local AI endpoint or Anthropic. The provider key stays on the local server ([Server-managed Create AI](../server-managed-create-ai/README.md)). An inserted take is part of the file, so it reaches the agent only when the user sends a chat turn, like any other edit.
 - **New browser storage.** Only non-sensitive UI preferences: whether the drawer is open, its height, and *(assumption)* the last sound, root, scale, chord mode, octave, tempo, bars, grid and metronome settings. Engineering adds them to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md). No takes or played notes are stored.
@@ -219,6 +223,8 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Decision (operator, 2026-11-23):** patterns are made by **live recording** against a metronome and snapped to a grid, rather than by step entry.
 - **Decision (operator, 2026-11-23):** chords come from **chord mode based on the chosen scale**: one key plays that degree's diatonic chord. Holding several keys by hand also works.
 - **Decision (product):** inserted takes are written as exact note names with chord stacks, so they play exactly what was heard, and one bar is one cycle under `setcpm(<bpm>/4)`.
+- **Decision (operator, 2026-11-24, #113):** `jvbass` is a pitched Keys sound even though it comes from Dirt samples. It is a narrow curated exception: `piano` remains the default, and no other Dirt entry becomes available without a separate product decision.
+- **Decision (operator, 2026-11-24, #113):** the Keys sound dialog uses the Sounds panel's collapsible group presentation and search behavior, but remains a picker without Preview, Copy or Insert actions.
 - **Assumptions** are marked inline. The main ones are: drawer closed by default and remembered; 2 bars, 1/16 grid, 120 BPM (or the file's tempo), metronome on and C major by default; 4/4 only; one-bar count-in; one part per take; overlapping notes cut at the next onset; keys can sound over the playing track, but recording stops it; Play take plays once; settings remembered as UI preferences; DAW-style computer key map.
 - **For engineering, not product:**
   - how live notes reach the player with low latency, whether by protocol, a dedicated frame or a pre-warmed sound;
