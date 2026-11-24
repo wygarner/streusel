@@ -192,3 +192,65 @@ describe('player protocol', () => {
     expect(truncate('a'.repeat(600))).toHaveLength(500);
   });
 });
+
+describe('Keys messages (#100)', () => {
+  const ok = (m: unknown) => ParentToPlayer.safeParse(m).success;
+  const take = (over: Record<string, unknown> = {}) => ({
+    v: 1,
+    type: 'take',
+    id: 'k3',
+    group: 'piano',
+    name: 'piano',
+    bpm: 120,
+    grid: '1/4',
+    bars: 1,
+    root: 'D',
+    scale: 'minor',
+    steps: [[{ midi: 62, len: 2 }], [], [{ midi: 65, len: 1 }], []],
+    ...over,
+  });
+
+  it('accepts key-on, key-off, keys-load and metronome within bounds', () => {
+    expect(ok({ v: 1, type: 'key-on', voice: 0, group: 'gm', name: 'gm_epiano1', midi: 60 })).toBe(
+      true,
+    );
+    expect(ok({ v: 1, type: 'key-off', voice: 63 })).toBe(true);
+    expect(ok({ v: 1, type: 'keys-load', id: 'k1', group: 'synths', name: 'sawtooth' })).toBe(true);
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1.7e12, bpm: 120, beats: 36 })).toBe(
+      true,
+    );
+    expect(PlayerToParent.safeParse({ v: 1, type: 'loaded', id: 'k1' }).success).toBe(true);
+  });
+
+  it('rejects drum groups, out-of-range numbers and non-Keys ids', () => {
+    expect(
+      ok({ v: 1, type: 'key-on', voice: 0, group: 'drum-machines', name: 'bd', midi: 60 }),
+    ).toBe(false);
+    expect(ok({ v: 1, type: 'key-on', voice: 64, group: 'piano', name: 'piano', midi: 60 })).toBe(
+      false,
+    );
+    expect(ok({ v: 1, type: 'key-on', voice: 0, group: 'piano', name: 'piano', midi: 128 })).toBe(
+      false,
+    );
+    expect(ok({ v: 1, type: 'key-on', voice: 0.5, group: 'piano', name: 'piano', midi: 60 })).toBe(
+      false,
+    );
+    expect(ok({ v: 1, type: 'key-on', voice: 0, group: 'piano', name: 'pi"ano', midi: 60 })).toBe(
+      false,
+    );
+    expect(ok({ v: 1, type: 'keys-load', id: 'p1', group: 'piano', name: 'piano' })).toBe(false);
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1, bpm: 300, beats: 4 })).toBe(false);
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1, bpm: 120, beats: 37 })).toBe(false);
+  });
+
+  it('accepts a take only with a consistent shape', () => {
+    expect(ok(take())).toBe(true);
+    expect(ok(take({ steps: [[], [], []] }))).toBe(false); // 3 steps for one 1/4 bar
+    expect(ok(take({ bars: 3 }))).toBe(false);
+    expect(ok(take({ steps: [[], [], [], [{ midi: 60, len: 2 }]] }))).toBe(false); // past the end
+    expect(ok(take({ scale: 'hungarian' }))).toBe(false);
+    expect(ok(take({ group: 'mridangam' }))).toBe(false);
+    expect(ok(take({ code: 'evil()' }))).toBe(true); // unknown keys are stripped
+    expect(ParentToPlayer.parse(take({ code: 'evil()' }))).not.toHaveProperty('code');
+  });
+});

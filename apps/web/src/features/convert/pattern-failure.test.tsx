@@ -5,7 +5,9 @@ import { App, STARTER_CODE } from '../../App';
 import { created, FAST, fakeApi, job, json, RESULT } from '../../test/fake-api';
 import { FAILURE_MESSAGES } from './messages';
 
-vi.mock('@streusel/pattern-gen', () => ({
+vi.mock('@streusel/pattern-gen', async (importOriginal) => ({
+  // The rest of the module (e.g. the Keys constants the player protocol uses) stays real.
+  ...(await importOriginal<typeof import('@streusel/pattern-gen')>()),
   generatePattern: () => {
     throw new Error('internal detail that must not be shown');
   },

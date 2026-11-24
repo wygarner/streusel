@@ -1,5 +1,14 @@
 // The typed postMessage protocol between the app (parent) and the sandboxed player iframe.
 // Shared by both sides; imports nothing that can evaluate code. See player-sandbox.md.
+import {
+  GRID_STEPS,
+  GRIDS,
+  MAX_BPM,
+  MIN_BPM,
+  ROOTS,
+  SCALE_IDS,
+  TAKE_BARS,
+} from '@streusel/pattern-gen';
 import { z } from 'zod';
 import { GROUP_IDS } from '../sounds/sources';
 
@@ -55,6 +64,61 @@ export const HighlightRange = z
   .refine(([from, to]) => from < to, { message: 'bad range' });
 export type HighlightRange = z.infer<typeof HighlightRange>;
 
+/** The groups whose sounds have pitch: Keys (#100) offers only these (the same set previews play as phrases). */
+export const PITCHED_GROUP_IDS = [
+  'synths',
+  'zzfx',
+  'piano',
+  'vcsl',
+  'uzu-wavetables',
+  'gm',
+] as const;
+export const PitchedGroupId = z.enum(PITCHED_GROUP_IDS);
+export type PitchedGroupId = z.infer<typeof PitchedGroupId>;
+
+/** Keys voices (one per held note) the player keeps at once; a new one beyond this steals the oldest. */
+export const MAX_KEYS_VOICES = 64;
+export const KeysVoice = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_KEYS_VOICES - 1);
+export const Midi = z.number().int().min(0).max(127);
+/** Ids of Keys requests that get a reply (`keys-load`, `take`), like previews' `p…`. */
+export const KEYS_ID = /^k\d{1,12}$/;
+const keysId = z.string().regex(KEYS_ID);
+/** Count-in plus the longest take: 4 + 8 bars × 4 beats. */
+export const MAX_METRONOME_BEATS = 36;
+const MAX_TAKE_STEPS = Math.max(...TAKE_BARS) * Math.max(...Object.values(GRID_STEPS));
+const bpm = z.number().finite().min(MIN_BPM).max(MAX_BPM);
+
+/** A Keys take as numbers only: the player writes its code itself (`takeCode`), as it does for previews. */
+export const TakeMessage = z
+  .object({
+    v,
+    type: z.literal('take'),
+    id: keysId,
+    group: PitchedGroupId,
+    name: SoundName,
+    bpm,
+    grid: z.enum(GRIDS),
+    bars: z.literal(TAKE_BARS),
+    root: z.enum(ROOTS),
+    scale: z.enum(SCALE_IDS),
+    steps: z
+      .array(
+        z.array(z.object({ midi: Midi, len: z.number().int().min(1).max(MAX_TAKE_STEPS) })).max(8),
+      )
+      .max(MAX_TAKE_STEPS),
+  })
+  .refine(
+    (t) =>
+      t.steps.length === t.bars * GRID_STEPS[t.grid] &&
+      t.steps.every((slot, i) => slot.every((n) => i + n.len <= t.steps.length)),
+    { message: 'bad take shape' },
+  );
+export type TakeMessage = z.infer<typeof TakeMessage>;
+
 /** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(MAX_CODE_CHARS) }),
@@ -62,6 +126,36 @@ export const ParentToPlayer = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('stop') }),
   /** A dragged slider's new value. Create's player only; the preview players ignore it. */
   z.object({ v, type: z.literal('slider'), sliderId: SliderId, value: finite }),
+  /**
+   * Keys (#100), sent only to a preview-only player. Start a held note: one catalog sound, one MIDI note.
+   * The same `voice` again releases its previous note first.
+   */
+  z.object({
+    v,
+    type: z.literal('key-on'),
+    voice: KeysVoice,
+    group: PitchedGroupId,
+    name: SoundName,
+    midi: Midi,
+  }),
+  /** Release a held Keys note. */
+  z.object({ v, type: z.literal('key-off'), voice: KeysVoice }),
+  /** Load a Keys sound ahead of the first note. Answered by `loaded` or `error` with the same id. */
+  z.object({ v, type: z.literal('keys-load'), id: keysId, group: PitchedGroupId, name: SoundName }),
+  /**
+   * Metronome clicks for a Keys recording: `beats` quarter notes at `bpm`, the first heard at `startAt`
+   * (epoch ms, `performance.timeOrigin + performance.now()`), accenting each bar's first beat.
+   */
+  z.object({
+    v,
+    type: z.literal('metronome'),
+    id: keysId,
+    startAt: z.number().finite().positive(),
+    bpm,
+    beats: z.number().int().min(1).max(MAX_METRONOME_BEATS),
+  }),
+  /** Play a recorded take once (answered by `playing`, then `stopped` with the same id). */
+  TakeMessage,
 ]);
 export type ParentToPlayer = z.infer<typeof ParentToPlayer>;
 
@@ -97,6 +191,8 @@ export const PlayerToParent = z.discriminatedUnion('type', [
     ranges: z.array(HighlightRange).max(MAX_HIGHLIGHTS),
   }),
   z.object({ v, type: z.literal('stopped'), id: id.optional() }),
+  /** A `keys-load` finished: the sound is ready to play without a wait (#100). */
+  z.object({ v, type: z.literal('loaded'), id: keysId }),
   z.object({
     v,
     type: z.literal('error'),

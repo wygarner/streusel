@@ -74,6 +74,26 @@ declare module '@strudel/webaudio' {
   ): Promise<void>;
   export function aliasBank(aliases: Record<string, string | string[]>): Promise<void>;
   export const soundMap: { get(): Record<string, SoundRegistration> };
+  /** superdough's sound lookup (lower-cased name). Keys (#100) starts held notes through `onTrigger`. */
+  export function getSound(name: string):
+    | {
+        onTrigger: (
+          t: number,
+          value: Record<string, unknown>,
+          onended: () => void,
+          cps: number,
+        ) => Promise<
+          | {
+              node: AudioNode;
+              stop?: (time: number) => void;
+              nodes?: { source?: (AudioScheduledSourceNode | undefined)[] };
+            }
+          | undefined
+        >;
+      }
+    | undefined;
+  /** Connects a node to superdough's output, where patterns' sounds go. */
+  export function connectToDestination(input: AudioNode, channels?: number[]): void;
   export function loadBuffer(
     url: string,
     context: AudioContext,
