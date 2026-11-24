@@ -2,7 +2,7 @@
 title: "Keys: always-on 30-second capture and trimmable clips"
 type: enhancement
 issue: 119
-status: approved
+status: done
 ---
 
 # Task brief: always-on capture and trimmable clips in Keys
@@ -277,7 +277,7 @@ There are no nested branches. Each branch starts from the current `develop` and 
 | Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | Merged in [#121](https://github.com/wygarner/streusel/pull/121); approved by the operator 2026-11-24 |
 | PR A: clip model, protocol and player | `enhancement/119-keys-clip-contracts` | `develop` | Refs #119 | Merged in [#122](https://github.com/wygarner/streusel/pull/122) |
 | PR B: capture buffer and clip editor (code, transport, loop, save) | `enhancement/119-keys-capture-editor` | `develop` | Refs #119 | Merged in [#123](https://github.com/wygarner/streusel/pull/123) |
-| PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Awaiting engineering review in [#124](https://github.com/wygarner/streusel/pull/124) |
+| PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Merged in [#124](https://github.com/wygarner/streusel/pull/124); Issue closed |
 
 Only PR C closes the Issue. Engineering reviews each PR against this brief and the product brief.
 
