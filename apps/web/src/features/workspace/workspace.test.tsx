@@ -549,7 +549,7 @@ describe('Keys drawer (#100)', () => {
     expect(doc()).toBe('note("c3 e3")');
   });
 
-  it('disables Create’s Play while Keys records, and enables it again after', async () => {
+  it('keeps Create’s Play enabled while Keys captures, and Record never stops the file (#119)', async () => {
     fakeApi({});
     const user = renderApp();
     await user.click(toggle());
@@ -575,13 +575,14 @@ describe('Keys drawer (#100)', () => {
     const play = within(screen.getByRole('toolbar', { name: 'Track' })).getByRole('button', {
       name: 'Play',
     });
-    // Record is enabled once the sound has loaded.
     const record = await screen.findByRole('button', { name: 'Record' });
     await waitFor(() => expect(record).toBeEnabled());
+    expect(screen.getByText('Last 30 s')).toBeInTheDocument();
+    posted.mockClear();
     await user.click(record);
-    expect(play).toBeDisabled();
-    expect(play).toHaveAttribute('title', 'Recording on Keys');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    // Nothing was played, so there's no clip; nothing was stopped and Play is untouched.
+    expect(screen.getByText('Nothing played in the last 30 seconds.')).toBeInTheDocument();
+    expect(posted).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'stop' }), '*');
     expect(play).not.toHaveAttribute('title');
   });
 });

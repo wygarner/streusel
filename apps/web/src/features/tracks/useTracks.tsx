@@ -188,13 +188,18 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     [confirmDiscard, loaded],
   );
 
-  /** Saves `selection` (exact text) as a new pattern. Patterns are write-once: no overwrite (C2). */
+  /**
+   * Saves `selection` (exact text) as a new pattern. Patterns are write-once: no overwrite (C2).
+   * Keys clips (#119) pass their own `description` and an `onSaved` told once the pattern exists.
+   */
   const savePattern = useCallback(
-    (selection: string) => {
+    (selection: string, options: { description?: string; onSaved?(): void } = {}) => {
       if (!selection) return;
       setNameRequest({
         title: 'Save as pattern',
-        description: 'Saves the selected code to Patterns, so you can insert it into any track.',
+        description:
+          options.description ??
+          'Saves the selected code to Patterns, so you can insert it into any track.',
         submitLabel: 'Save pattern',
         initialName: suggestPatternName(selection),
         onSubmit: async (name) => {
@@ -202,6 +207,7 @@ export function useTracks({ starterCode }: { starterCode: string }) {
             const pattern = await createPattern(name, selection);
             setStatus({ text: `Saved pattern “${pattern.name}”.`, error: false });
             bump();
+            options.onSaved?.();
             return null;
           } catch (e) {
             return fail('create', e);

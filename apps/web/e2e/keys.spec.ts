@@ -487,7 +487,9 @@ test('at phone width the drawer fits without sideways scrolling', async ({ page 
 
 // ---- Recording, take and Insert (PR 4).
 
-test('record a take, insert it at the cursor, and it plays without an error', async ({ page }) => {
+test('play, Record the last 30 seconds, trim, loop, insert, and it plays without an error (#119)', async ({
+  page,
+}) => {
   test.setTimeout(60_000);
   await openDrawer(page);
   await page.getByRole('button', { name: /^Sound:/ }).click();
@@ -497,55 +499,73 @@ test('record a take, insert it at the cursor, and it plays without an error', as
   await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('jvbass', {
     timeout: 15_000,
   });
-  // Clear the file so the take is the whole track; the default tempo then comes from no setcpm.
+  // Clear the file so the clip is the whole track; the default tempo then comes from no setcpm.
   await page.getByTestId('code-editor').locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Delete');
 
   const drawer = page.getByRole('region', { name: 'Keys' });
-  await drawer.getByRole('spinbutton', { name: /Tempo/ }).fill('240');
-  await drawer.getByRole('spinbutton', { name: /Tempo/ }).press('Enter');
-  await drawer.getByLabel('Bars').selectOption('1');
-  await drawer.getByLabel('Grid').selectOption('1/4');
-  await drawer.getByRole('checkbox', { name: 'Metronome' }).uncheck();
+  await expect(drawer.getByTestId('capture-indicator')).toContainText('Last 30 s');
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).fill('240');
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).press('Enter');
+  await drawer.getByRole('combobox', { name: /^Grid/ }).selectOption('1/4');
 
-  await drawer.getByRole('button', { name: 'Record' }).click();
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
-  await expect(drawer.getByText(/Count-in/)).toBeVisible();
+  // Just play: no count-in, Play stays available. At 240 BPM a quarter note is 250 ms: C, a rest, E,
+  // then G a beat later.
   const keyboard = drawer.getByRole('group', { name: /^Keyboard/ });
   await keyboard.focus();
-  await expect(drawer.getByText(/Recording · bar 1 of 1/)).toBeVisible({ timeout: 5_000 });
-  // At 240 BPM a quarter note is 250 ms: C, then E held for two beats.
-  await page.keyboard.down('KeyA');
-  await page.waitForTimeout(150);
-  await page.keyboard.up('KeyA');
-  await page.waitForTimeout(100);
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(450);
-  await page.keyboard.up('KeyD');
+  for (const [key, hold, gap] of [
+    ['KeyA', 150, 350],
+    ['KeyD', 150, 100],
+    ['KeyG', 150, 100],
+  ] as const) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(hold);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(gap);
+  }
+  await drawer.getByRole('button', { name: 'Record' }).click();
 
-  const take = drawer.getByRole('region', { name: 'Take' });
-  await expect(take).toBeVisible({ timeout: 5_000 });
-  await expect(take.getByRole('status')).toContainText('1 bar · 240 BPM · 1/4 grid · 2 notes');
-  await expect(take).toContainText('doesn’t set a tempo');
-  const code = (await take.getByLabel('Take code').textContent())!;
-  expect(code).toMatch(
+  const clip = drawer.getByRole('region', { name: 'Clip' });
+  await expect(clip).toBeVisible();
+  await expect(clip.getByRole('status').first()).toContainText(
+    /240 BPM · 1\/4 grid · jvbass · 3 notes/,
+  );
+  const view = clip.getByLabel('Clip code');
+  await expect(view).toContainText('c3');
+  await expect(view).toContainText('g3');
+
+  // Trim G off with the end handle from the keyboard; it stays shown, struck through.
+  const end = clip.getByRole('slider', { name: 'Clip end' });
+  await end.focus();
+  for (let i = 0; i < 8; i++) {
+    if (/2 notes/.test((await clip.getByRole('status').first().textContent()) ?? '')) break;
+    await page.keyboard.press('ArrowLeft');
+  }
+  await expect(clip.getByRole('status').first()).toContainText('2 notes');
+  await expect(view).toContainText('g3');
+
+  // Loop: still playing after more than one pass, until Pause.
+  await clip.getByRole('button', { name: 'Play clip' }).click();
+  await expect(clip.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1_500);
+  await expect(clip.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(view.locator('[aria-current="true"]')).toHaveCount(1);
+  await clip.getByRole('button', { name: 'Pause' }).click();
+  await expect(clip.getByRole('button', { name: 'Play clip' })).toBeVisible();
+
+  await expect(clip).toContainText('doesn’t set a tempo');
+  await clip.getByRole('button', { name: 'Insert' }).click();
+  const text = (await page.getByTestId('code-editor').locator('.cm-content').innerText()).trim();
+  expect(text).toMatch(
     /^\/\/ Keys: 1 bar, 240 BPM, 1\/4 grid, jvbass, C major\nnote\("[^"]+"\)\.s\("jvbass"\)$/,
   );
-  // Exact snapping is covered headlessly (pattern-gen keys tests); here, real key timing can land a
-  // step either way, so only check both notes are in the take.
-  expect(code).toMatch(/\bc3\b/);
-  expect(code).toMatch(/\be3\b/);
-
-  await take.getByRole('button', { name: 'Insert' }).click();
-  const text = await page.getByTestId('code-editor').locator('.cm-content').innerText();
-  expect(text.trim()).toBe(code);
+  expect(text).toMatch(/\bc3\b/);
+  expect(text).toMatch(/\be3\b/);
+  expect(text).not.toMatch(/\bg3\b/);
   // Insert never plays.
   const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
   await expect(status).not.toHaveText('Playing');
-  // Recording is over and the file now has code: Play is back.
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
-
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(status).toHaveText('Playing', { timeout: 15_000 });
   await expect(page.getByText('The pattern has an error.')).toHaveCount(0);

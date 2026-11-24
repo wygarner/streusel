@@ -84,15 +84,15 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const { waitForCatalog, markNeeded } = sounds;
   // The Keys drawer (#100) plays through the preview-only sound player, so opening it mounts that.
   const keysPrefs = useKeysPrefs();
-  const [keysRecording, setKeysRecording] = useState(false);
-  const [keysPendingTake, setKeysPendingTake] = useState(false);
+  const [keysPendingClip, setKeysPendingClip] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  /** Closes the drawer, asking first if a take hasn't been inserted. Resolves whether it closed. */
+  /** Closes the drawer, asking first about a clip not inserted or saved. Resolves whether it closed. */
   const closeKeys = async () => {
-    if (keysPendingTake) {
+    if (keysPendingClip) {
       const ok = await confirm({
-        title: 'Close Keys and discard the take?',
-        description: 'The take hasn’t been inserted into the file, so it will be lost.',
+        title: 'Close Keys and discard the clip?',
+        description:
+          'The clip hasn’t been inserted into the file or saved as a pattern, so it will be lost.',
         confirmLabel: 'Discard and close',
         destructive: true,
       });
@@ -140,7 +140,6 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onSelectionChange={setHasSelection}
       onPlay={() => stopSoundsRef.current?.()}
       stopRef={stopCreateRef}
-      playDisabledReason={keysRecording ? 'Recording on Keys' : undefined}
       drawer={{
         id: KEYS_ID,
         label: 'Keys drawer',
@@ -161,8 +160,8 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               code={code}
               insert={(text) => editor.current?.insert(text)}
               stopCreate={stopCreate}
-              onRecordingChange={setKeysRecording}
-              onPendingTake={setKeysPendingTake}
+              savePattern={tracks.savePattern}
+              onPendingClip={setKeysPendingClip}
             />
           </div>
         ),
