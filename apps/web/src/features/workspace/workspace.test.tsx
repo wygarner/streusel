@@ -490,3 +490,62 @@ describe('Reference tab (#88)', () => {
     expect(within(panel()).getByRole('status')).toHaveTextContent('Copied the example');
   });
 });
+
+describe('Keys drawer (#100)', () => {
+  const toggle = () => screen.getByRole('button', { name: 'Keys' });
+
+  it('opens from the toolbar, mounts the preview-only player, loads a sound and is remembered', async () => {
+    fakeApi({});
+    const user = renderApp();
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Keys' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Panel sound player')).not.toBeInTheDocument(); // lazy
+
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(localStorage.getItem(STORAGE_KEYS.keysOpen)).toBe('1');
+    expect(screen.getByRole('region', { name: 'Keys' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Resize Keys drawer' })).toBeInTheDocument();
+    const frame = screen.getByTitle('Panel sound player') as HTMLIFrameElement;
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+    const player = frame.contentWindow!;
+    const posted = vi.spyOn(player, 'postMessage');
+    act(() => {
+      for (const data of [
+        {
+          v: 1,
+          type: 'catalog',
+          groups: [{ id: 'piano', status: 'ok', entries: [{ name: 'piano' }] }],
+        },
+        { v: 1, type: 'ready' },
+      ])
+        window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: player }));
+    });
+    await waitFor(() =>
+      expect(posted).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'keys-load', group: 'piano', name: 'piano' }),
+        '*',
+      ),
+    );
+    // Keys never sends code: nothing it posts is an evaluate.
+    expect(posted.mock.calls.some(([m]) => (m as { type: string }).type === 'evaluate')).toBe(
+      false,
+    );
+
+    await user.click(toggle());
+    expect(localStorage.getItem(STORAGE_KEYS.keysOpen)).toBe('0');
+    expect(screen.queryByRole('region', { name: 'Keys' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator', { name: 'Resize Keys drawer' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the editor (and its contents) when the drawer opens and closes', async () => {
+    fakeApi({});
+    const user = renderApp();
+    setDoc('note("c3 e3")');
+    const before = view();
+    await user.click(toggle());
+    await user.click(toggle());
+    expect(view()).toBe(before);
+    expect(doc()).toBe('note("c3 e3")');
+  });
+});

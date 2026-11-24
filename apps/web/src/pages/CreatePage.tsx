@@ -1,4 +1,4 @@
-import { PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen, Piano } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
 import {
@@ -11,6 +11,14 @@ import { ChatTab } from '../features/ai/chat/ChatTab';
 import { useChat } from '../features/ai/chat/useChat';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { PatternPanel } from '../features/editor/PatternPanel';
+import { KeysDrawer } from '../features/keys/KeysDrawer';
+import {
+  KEYS_HEIGHT_MAX,
+  KEYS_HEIGHT_MIN,
+  phoneKeysHeight,
+  useKeysPrefs,
+} from '../features/keys/useKeysPrefs';
+import { PlayerFrame } from '../features/player/PlayerFrame';
 import { SoundCatalogProvider, useSoundCatalog } from '../features/sounds/useSoundCatalog';
 import type { Tracks } from '../features/tracks/useTracks';
 import { PanelSheet } from '../features/workspace/PanelSheet';
@@ -20,6 +28,7 @@ import { PANEL_MAX, usePanelPrefs } from '../features/workspace/usePanelPrefs';
 import { PageHeading } from './PageHeading';
 
 const PANEL_ID = 'create-side-panel';
+const KEYS_ID = 'create-keys-drawer';
 
 function trackLabel(current: Tracks['current']): string {
   if (current.kind === 'library') return current.name;
@@ -70,7 +79,13 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const codeRef = useRef(code);
   codeRef.current = code;
   const getCode = useCallback(() => codeRef.current, []);
-  const { waitForCatalog } = useSoundCatalog();
+  const sounds = useSoundCatalog();
+  const { waitForCatalog, markNeeded } = sounds;
+  // The Keys drawer (#100) plays through the preview-only sound player, so opening it mounts that.
+  const keysPrefs = useKeysPrefs();
+  useEffect(() => {
+    if (keysPrefs.open) markNeeded();
+  }, [keysPrefs.open, markNeeded]);
   const conversation = useChat({ editor, getCode, catalog: waitForCatalog });
   const clearChat = conversation.clear;
   const firstLoad = useRef(tracks.loadId);
@@ -106,6 +121,42 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onSelectionChange={setHasSelection}
       onPlay={() => stopSoundsRef.current?.()}
       stopRef={stopCreateRef}
+      drawer={{
+        id: KEYS_ID,
+        label: 'Keys drawer',
+        open: keysPrefs.open,
+        // At phone width the drawer is a bottom sheet over most of the editor (not stored).
+        height: desktop ? keysPrefs.height : phoneKeysHeight(window.innerHeight),
+        minHeight: KEYS_HEIGHT_MIN,
+        maxHeight: desktop ? KEYS_HEIGHT_MAX : Math.round(window.innerHeight * 0.8),
+        onOpenChange: keysPrefs.setOpen,
+        onHeightChange: desktop ? keysPrefs.setHeight : () => undefined,
+        content: (
+          <div id={KEYS_ID} className="h-full min-h-0">
+            <KeysDrawer
+              player={sounds.player}
+              settings={keysPrefs.settings}
+              update={keysPrefs.update}
+              active={active && keysPrefs.open}
+            />
+          </div>
+        ),
+      }}
+      below={
+        // Create's preview-only sound player (Sounds tab, Keys, the agent's sound search). It lives
+        // here, under the editor, so its "Click to start audio" bar is reachable whichever panel tab
+        // is open or whether the panel is shown. It mounts the first time it's needed.
+        sounds.needed && (
+          <div className="shrink-0">
+            <PlayerFrame
+              frameRef={sounds.player.frameRef}
+              title="Panel sound player"
+              blocked={sounds.player.status.kind === 'audio_blocked'}
+              spacing={sounds.player.status.kind === 'audio_blocked' ? 'my-2 px-3' : ''}
+            />
+          </div>
+        )
+      }
       leading={
         <p className="mr-2 min-w-0 text-sm" aria-live="polite">
           <span className="sr-only">Track: </span>
@@ -149,6 +200,16 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               ? 'Saves the selected code to Patterns.'
               : 'Select code in the editor first.'}
           </span>
+          <Button
+            size="sm"
+            variant={keysPrefs.open ? 'default' : 'outline'}
+            aria-expanded={keysPrefs.open}
+            aria-controls={KEYS_ID}
+            onClick={() => keysPrefs.setOpen(!keysPrefs.open)}
+          >
+            <Piano className="size-4" aria-hidden />
+            Keys
+          </Button>
           <Button
             ref={toggleRef}
             size="sm"

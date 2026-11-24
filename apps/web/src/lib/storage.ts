@@ -8,6 +8,15 @@ export const STORAGE_KEYS = {
   createPanelSize: 'streusel.createPanelSize',
   /** Create's side panel shown ('1') or hidden ('0'). A UI preference: not sensitive (#46). */
   createPanelOpen: 'streusel.createPanelOpen',
+  /** Create's Keys drawer shown ('1') or hidden ('0'). A UI preference: not sensitive (#100). */
+  keysOpen: 'streusel.keysOpen',
+  /** The Keys drawer's height in px (clamped on read). A UI preference: not sensitive (#100). */
+  keysHeight: 'streusel.keysHeight',
+  /**
+   * Keys settings as JSON: sound, root, scale, chord mode, octave (and, from PR 4, recording settings).
+   * UI preferences only: never notes, takes or code (#100).
+   */
+  keysSettings: 'streusel.keysSettings',
 } as const;
 
 /**

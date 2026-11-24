@@ -296,3 +296,66 @@ test('a preview-only player refuses Keys sounds outside its catalog or pitched g
   await page.waitForTimeout(300);
   expect((await messages(page)).some((m) => m.id === 'k12')).toBe(false);
 });
+
+// ---- The Keys drawer in Create (PR 3).
+
+async function openDrawer(page: Page) {
+  await routeSounds(page);
+  await instrument(page);
+  await page.goto('/create');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Keys' }).click();
+  await expect(page.getByRole('region', { name: 'Keys' })).toBeVisible();
+  await expect
+    .poll(async () => (await messages(page)).some((m) => m.type === 'loaded'), { timeout: 20_000 })
+    .toBe(true);
+  const handle = await page.locator('iframe[title="Panel sound player"]').elementHandle();
+  const frame = await handle?.contentFrame();
+  if (!frame) throw new Error('panel player frame not found');
+  return frame;
+}
+
+const noPageScroll = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.scrollingElement!;
+    return el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth;
+  });
+
+test('the drawer plays a held key over a playing track, without stopping it', async ({ page }) => {
+  const frame = await openDrawer(page);
+  expect(await noPageScroll(page)).toBe(true);
+  await page.getByRole('button', { name: 'Play' }).click();
+  const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
+  await expect(status).toHaveText('Playing', { timeout: 15_000 });
+
+  await resetAudio(frame);
+  const key = page
+    .getByRole('group', { name: /^Keyboard/ })
+    .getByRole('button', { name: /^E3, in scale/ });
+  await key.hover();
+  await page.mouse.down();
+  await expect
+    .poll(async () => (await audio(frame)).starts.filter((s) => !s.timer).length)
+    .toBeGreaterThan(0);
+  await expect(key).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.up();
+  await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
+  await expect(status).toHaveText('Playing');
+
+  // Computer keys play only with the keyboard focused.
+  await resetAudio(frame);
+  await page.getByRole('group', { name: /^Keyboard/ }).focus();
+  await page.keyboard.down('KeyD');
+  await expect
+    .poll(async () => (await audio(frame)).starts.filter((s) => !s.timer).length)
+    .toBeGreaterThan(0);
+  await page.keyboard.up('KeyD');
+  expect((await messages(page)).filter((m) => m.type === 'error')).toEqual([]);
+});
+
+test('at phone width the drawer fits without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await openDrawer(page);
+  expect(await noPageScroll(page)).toBe(true);
+  await expect(page.getByRole('group', { name: /^Keyboard/ })).toBeVisible();
+});
