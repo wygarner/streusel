@@ -69,4 +69,4 @@ Strudel tags every event with `context.locations: {start, end}[]`, given as offs
 | Branch | Into | Status |
 |---|---|---|
 | `enhancement/97-playback-highlighting-spec` (product docs) | `develop` | Merged in [#98](https://github.com/wygarner/streusel/pull/98) |
-| `enhancement/97-playback-highlighting` (this brief + implementation) | `develop` | Open |
+| `enhancement/97-playback-highlighting` (this brief + implementation) | `develop` | Merged in [#99](https://github.com/wygarner/streusel/pull/99) |

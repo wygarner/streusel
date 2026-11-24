@@ -1,7 +1,7 @@
 # Playback highlighting: the code lights up as it plays
 
 **Issue:** [#97](https://github.com/wygarner/streusel/issues/97)  
-**Status:** Implemented in the `enhancement/97-playback-highlighting` PR (editor marks follow edits made while playing; see [player-sandbox.md § Playback highlighting](../../../system-docs/engineering/player-sandbox.md#playback-highlighting-97)). Product brief: [tasks/playback-highlighting/product-brief.md](../../../../tasks/playback-highlighting/product-brief.md)  
+**Status:** Implemented in [#99](https://github.com/wygarner/streusel/pull/99) (editor marks follow edits made while playing; see [player-sandbox.md § Playback highlighting](../../../system-docs/engineering/player-sandbox.md#playback-highlighting-97)). Product brief: [tasks/playback-highlighting/product-brief.md](../../../../tasks/playback-highlighting/product-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Code standard](../code-standard/README.md) §8–9 (visuals and sliders), [Player sandbox](../../../system-docs/engineering/player-sandbox.md)
 
 ## User problem and outcome

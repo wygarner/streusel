@@ -2,7 +2,7 @@
 title: Highlight notes and chords in the code while a pattern plays
 type: enhancement
 issue: 97
-status: draft
+status: approved
 ---
 
 # Product brief: playback highlighting
