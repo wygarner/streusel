@@ -78,7 +78,7 @@ Images: API and worker run as uid 10001 and share the `uploads` volume at `/data
 | `streusel.createPanelOpen` | `'1'` (Create's side panel shown) or `'0'` (hidden). A UI preference, not secret | The user hides or shows the panel (#46). Ignored at phone width, where the panel is a sheet |
 | `streusel.keysOpen` | `'1'` (Create's Keys drawer shown) or `'0'` (hidden). A UI preference, not secret | The user toggles the drawer (#100) |
 | `streusel.keysHeight` | The Keys drawer's height in px, clamped to 200–520. A UI preference, not secret | The user finishes resizing the drawer on a desktop-width screen (#100). Phone width uses a fixed sheet height and stores nothing |
-| `streusel.keysSettings` | JSON: the Keys sound (`{ group, name }` from the catalog), root, scale, chord mode, triads or 7ths, and octave. Each field is validated on read and replaced by its default if invalid. UI preferences, never notes, takes or code | The user changes one of those settings (#100) |
+| `streusel.keysSettings` | JSON: the Keys sound (`{ group, name }` from the catalog), root, scale, chord mode, triads or 7ths, octave, and the recording's bars, grid and metronome on/off. The tempo isn't stored: it follows the file's `setcpm`. Each field is validated on read and replaced by its default if invalid. UI preferences, never notes, takes or code | The user changes one of those settings (#100) |
 
 Nothing else is stored in the browser: no filenames, upload history, track files or current-track state, AI prompts, or completions. The Create agent (#54) adds no keys: its lookups, activity lines, the docs package and fetched example songs are kept in the open app's memory only.
 

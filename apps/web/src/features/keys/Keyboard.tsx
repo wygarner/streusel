@@ -13,6 +13,7 @@ import {
   octavesFor,
   type KeyModel,
 } from './keyboard-model';
+import { eventEpoch } from './useKeys';
 import type { KeysSettings } from './useKeysPrefs';
 
 export interface KeyboardProps {
@@ -20,8 +21,8 @@ export interface KeyboardProps {
   /** Keys can't play yet (no sound loaded). */
   disabled: boolean;
   pressed: ReadonlySet<number>;
-  press(id: string, midi: number): boolean;
-  release(id: string): void;
+  press(id: string, midi: number, at?: number): boolean;
+  release(id: string, at?: number): void;
   releaseAll(): void;
   setOctave(octave: number): void;
   /** How many octaves fit, and its setter (the drawer shows the range). */
@@ -109,21 +110,22 @@ export function Keyboard({
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const midi = Number(target.dataset.midi);
     pointerKey.current.set(e.pointerId, midi);
-    press(`p${e.pointerId}`, midi);
+    press(`p${e.pointerId}`, midi, eventEpoch(e.timeStamp));
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const current = pointerKey.current.get(e.pointerId);
     if (current === undefined) return;
     const midi = keyAt(e.clientX, e.clientY);
     if (midi === null || midi === current) return;
-    release(`p${e.pointerId}`);
+    const at = eventEpoch(e.timeStamp);
+    release(`p${e.pointerId}`, at);
     pointerKey.current.set(e.pointerId, midi);
-    press(`p${e.pointerId}`, midi);
+    press(`p${e.pointerId}`, midi, at);
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (!pointerKey.current.has(e.pointerId)) return;
     pointerKey.current.delete(e.pointerId);
-    release(`p${e.pointerId}`);
+    release(`p${e.pointerId}`, eventEpoch(e.timeStamp));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -139,10 +141,10 @@ export function Keyboard({
     if (offset === undefined) return;
     e.preventDefault();
     if (e.repeat || disabled) return;
-    press(`k${e.code}`, octaveStart(settings.octave) + offset);
+    press(`k${e.code}`, octaveStart(settings.octave) + offset, eventEpoch(e.timeStamp));
   };
   const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (KEY_CODES[e.code] !== undefined) release(`k${e.code}`);
+    if (KEY_CODES[e.code] !== undefined) release(`k${e.code}`, eventEpoch(e.timeStamp));
   };
 
   const whiteWidth = 100 / whites;

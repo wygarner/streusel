@@ -172,7 +172,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 ### Keys drawer
 
-*Planned 2026-11-23 (Wyatt), #100.* A **Keys** toggle in the editor toolbar opens a drawer under the editor with a virtual keyboard: pick a sound and a scale, play notes or scale chords, record a take live, and insert it at the cursor. Spec: [Keys](../virtual-keyboard/README.md).
+*Added 2026-11-23 (Wyatt), #100 (implemented in #103–#106).* A **Keys** toggle in the editor toolbar opens a drawer under the editor with a virtual keyboard: pick a sound and a scale, play notes or scale chords, record a take live, and insert it at the cursor. Spec: [Keys](../virtual-keyboard/README.md).
 
 ## Non-goals
 

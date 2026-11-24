@@ -359,3 +359,62 @@ test('at phone width the drawer fits without sideways scrolling', async ({ page 
   expect(await noPageScroll(page)).toBe(true);
   await expect(page.getByRole('group', { name: /^Keyboard/ })).toBeVisible();
 });
+
+// ---- Recording, take and Insert (PR 4).
+
+test('record a take, insert it at the cursor, and it plays without an error', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openDrawer(page);
+  // Clear the file so the take is the whole track; the default tempo then comes from no setcpm.
+  await page.getByTestId('code-editor').locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+
+  const drawer = page.getByRole('region', { name: 'Keys' });
+  await drawer.getByRole('spinbutton', { name: /Tempo/ }).fill('240');
+  await drawer.getByRole('spinbutton', { name: /Tempo/ }).press('Enter');
+  await drawer.getByLabel('Bars').selectOption('1');
+  await drawer.getByLabel('Grid').selectOption('1/4');
+  await drawer.getByRole('checkbox', { name: 'Metronome' }).uncheck();
+
+  await drawer.getByRole('button', { name: 'Record' }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+  await expect(drawer.getByText(/Count-in/)).toBeVisible();
+  const keyboard = drawer.getByRole('group', { name: /^Keyboard/ });
+  await keyboard.focus();
+  await expect(drawer.getByText(/Recording · bar 1 of 1/)).toBeVisible({ timeout: 5_000 });
+  // At 240 BPM a quarter note is 250 ms: C, then E held for two beats.
+  await page.keyboard.down('KeyA');
+  await page.waitForTimeout(150);
+  await page.keyboard.up('KeyA');
+  await page.waitForTimeout(100);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('KeyD');
+
+  const take = drawer.getByRole('region', { name: 'Take' });
+  await expect(take).toBeVisible({ timeout: 5_000 });
+  await expect(take.getByRole('status')).toContainText('1 bar · 240 BPM · 1/4 grid · 2 notes');
+  await expect(take).toContainText('doesn’t set a tempo');
+  const code = (await take.getByLabel('Take code').textContent())!;
+  expect(code).toMatch(
+    /^\/\/ Keys: 1 bar, 240 BPM, 1\/4 grid, piano, C major\nnote\("[^"]+"\)\.s\("piano"\)$/,
+  );
+  // Exact snapping is covered headlessly (pattern-gen keys tests); here, real key timing can land a
+  // step either way, so only check both notes are in the take.
+  expect(code).toMatch(/\bc3\b/);
+  expect(code).toMatch(/\be3\b/);
+
+  await take.getByRole('button', { name: 'Insert' }).click();
+  const text = await page.getByTestId('code-editor').locator('.cm-content').innerText();
+  expect(text.trim()).toBe(code);
+  // Insert never plays.
+  const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
+  await expect(status).not.toHaveText('Playing');
+  // Recording is over and the file now has code: Play is back.
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(status).toHaveText('Playing', { timeout: 15_000 });
+  await expect(page.getByText('The pattern has an error.')).toHaveCount(0);
+});

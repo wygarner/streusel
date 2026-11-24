@@ -5,6 +5,19 @@ import type { usePlayer } from '../player/usePlayer';
 import type { KeysSettings } from './useKeysPrefs';
 
 type Player = ReturnType<typeof usePlayer>;
+/** A note starting or ending, stamped with the key event's time (epoch ms), for recording. */
+export interface NoteEvent {
+  midi: number;
+  on: boolean;
+  at: number;
+}
+export type NoteListener = (event: NoteEvent) => void;
+
+/** Epoch ms of a DOM event: the same clock the player's metronome uses. */
+export function eventEpoch(timeStamp: number): number {
+  return performance.timeOrigin + timeStamp;
+}
+
 export interface KeysSound {
   group: PitchedGroupId;
   name: string;
@@ -39,6 +52,11 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
   const presses = useRef(new Map<string, { voices: number[]; notes: number[] }>());
   const requested = useRef<string | null>(null);
+  // The recorder's listener (PR 4): told about every note that starts or ends.
+  const listener = useRef<NoteListener | null>(null);
+  const listen = useCallback((fn: NoteListener | null) => {
+    listener.current = fn;
+  }, []);
 
   const ready = status.kind !== 'loading' && catalog !== null;
 
@@ -81,9 +99,12 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
     return null;
   }, []);
 
-  /** Starts a press. Returns false when the key can't play (chord mode, outside the scale). */
+  /**
+   * Starts a press. `at` is the key event's time (epoch ms); recording uses it, never audio time.
+   * Returns false when the key can't play (chord mode, outside the scale).
+   */
   const press = useCallback(
-    (id: string, midi: number): boolean => {
+    (id: string, midi: number, at: number = eventEpoch(performance.now())): boolean => {
       if (!active || presses.current.has(id)) return false;
       const notes = notesFor(midi, settings);
       if (!notes) return false;
@@ -97,6 +118,7 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
         keyOn(voice, active.group, active.name, note);
       }
       presses.current.set(id, { voices, notes });
+      for (const note of notes) listener.current?.({ midi: note, on: true, at });
       lit();
       return true;
     },
@@ -104,11 +126,12 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
   );
 
   const release = useCallback(
-    (id: string) => {
+    (id: string, at: number = eventEpoch(performance.now())) => {
       const held = presses.current.get(id);
       if (!held) return;
       presses.current.delete(id);
       for (const voice of held.voices) keyOff(voice);
+      for (const note of held.notes) listener.current?.({ midi: note, on: false, at });
       lit();
     },
     [keyOff, lit],
@@ -117,6 +140,7 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
   const releaseAll = useCallback(() => {
     for (const id of [...presses.current.keys()]) release(id);
   }, [release]);
+  const heldNotes = useCallback(() => [...presses.current.values()].flatMap((p) => p.notes), []);
 
   const isPressed = useCallback((id: string) => presses.current.has(id), []);
 
@@ -127,5 +151,17 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
   useEffect(() => releaseAll, [releaseAll]);
 
   const loading = keysSound?.state === 'loading';
-  return { ready, active, failed, loading, pressed, press, release, releaseAll, isPressed };
+  return {
+    ready,
+    active,
+    failed,
+    loading,
+    pressed,
+    press,
+    release,
+    releaseAll,
+    isPressed,
+    listen,
+    heldNotes,
+  };
 }
