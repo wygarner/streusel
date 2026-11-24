@@ -11,6 +11,7 @@ import {
   formatSliderValue,
   placeSliders,
   setSliders,
+  sliderEdit,
   sliderField,
   stepDecimals,
 } from './slider-widgets';
@@ -118,8 +119,10 @@ function setup() {
 }
 
 describe('slider controls in the editor', () => {
-  it('shows a range control after the slider value, with the slider bounds', () => {
-    const { input } = setup();
+  it('shows a range control before the slider value, with the slider bounds', () => {
+    const { view, input } = setup();
+    // Before the literal, so a literal that changes length never moves the control under the pointer (#109).
+    expect(view.posAtDOM(input().parentElement!)).toBe(SPEC.from);
     expect(input()).toBeTruthy();
     expect([input().min, input().max, input().step, input().value]).toEqual([
       '0',
@@ -148,6 +151,29 @@ describe('slider controls in the editor', () => {
     expect(input()).toBeTruthy();
     drag(0.75);
     expect(view.state.doc.toString()).toBe(CODE.replace('0.8', '0.75'));
+  });
+
+  it('keeps the same control through a whole gesture and leaves its thumb on the final value (#109)', () => {
+    const { view, drag, input } = setup();
+    const before = input();
+    drag(0.5, 0.123, 0.3);
+    expect(input()).toBe(before);
+    expect(view.state.doc.toString()).toBe(CODE.replace('0.8', '0.3'));
+    expect(input().value).toBe('0.3');
+  });
+
+  it('moves the thumb when the number changes without a drag (#109)', () => {
+    const { view, input } = setup();
+    const before = input();
+    // Our own rewrite of the literal, as at the end of a gesture, with a value the input doesn't have.
+    act(() => {
+      view.dispatch({
+        changes: { from: SPEC.from, to: SPEC.to, insert: '0.25' },
+        annotations: sliderEdit.of(SPEC.sliderId),
+      });
+    });
+    expect(input()).toBe(before);
+    expect(input().value).toBe('0.25');
   });
 
   it('is disabled while an AI change is streaming', () => {

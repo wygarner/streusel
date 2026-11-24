@@ -225,3 +225,44 @@ test('a chord symbol is highlighted while its chord plays (#97)', async ({ page 
     .poll(async () => (await notes(page)).join(','), { timeout: 10_000 })
     .toMatch(/^(Am|C)$/);
 });
+
+test('with many sliders, a drag follows the pointer and the thumb ends on the number in the code (#109)', async ({
+  page,
+}) => {
+  // Twenty sliders while playing; each literal changes length as it is dragged (`0` → `1010` …).
+  const lines = Array.from(
+    { length: 20 },
+    (_, i) => `  s("bd*4").gain(slider(0.5, 0, 1)).hpf(slider(${i === 4 ? 0 : 20}, 0, 2000)),`,
+  );
+  await setEditor(page, `stack(\n${lines.join('\n')}\n)`);
+  await play(page);
+
+  const sliders = page.locator('.cm-strudel-slider input');
+  await expect(sliders).toHaveCount(40);
+  const slider = sliders.nth(9); // line 5's hpf, starting at `0`
+  await slider.scrollIntoViewIfNeeded();
+  const box = (await slider.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const literal = async () => {
+    const line = await slider.evaluate((el) => el.closest('.cm-line')!.textContent!);
+    return Number(/hpf\(slider\(([^,]+)/.exec(line)![1]);
+  };
+
+  // Pointer at fractions of the control's width: the value must follow it, never jumping back.
+  await page.mouse.move(box.x + box.width * 0.5, y);
+  await page.mouse.down();
+  const seen: number[] = [];
+  for (const f of [0.5, 0.6, 0.7, 0.8, 0.9]) {
+    await page.mouse.move(box.x + box.width * f, y, { steps: 2 });
+    seen.push(await literal());
+  }
+  await page.mouse.up();
+  for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThan(seen[i - 1]!);
+  expect(seen[0]!).toBeGreaterThan(800);
+  expect(seen[0]!).toBeLessThan(1200);
+
+  // After release, the thumb sits on the number the code now holds.
+  const final = await literal();
+  expect(final).toBe(seen.at(-1));
+  expect(Number(await slider.inputValue())).toBe(final);
+});

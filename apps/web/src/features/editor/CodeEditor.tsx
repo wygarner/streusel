@@ -119,17 +119,22 @@ export function CodeEditor({
   const onSliderRef = useRef(onSlider);
   onSliderRef.current = onSlider;
   /**
-   * A slider drag in progress. Intermediate rewrites skip history; at the end the starting state is put
-   * back and the final value applied once, so a whole gesture is one undo step (same approach as AI).
+   * A slider drag in progress. Intermediate rewrites skip history; at the end the starting literal is put
+   * back and the final value applied once, so a whole gesture is one undo step.
    */
   const sliderGesture = useRef<{ state: EditorState; sliderId: SliderId } | null>(null);
 
   useEffect(() => {
     if (!host.current) return;
-    const rewrite = (v: EditorView, sliderId: SliderId, value: number, history: boolean) => {
+    const rewrite = (
+      v: EditorView,
+      sliderId: SliderId,
+      value: number | string,
+      history: boolean,
+    ) => {
       const placed = v.state.field(sliderField).find((s) => s.spec.sliderId === sliderId);
       if (!placed) return null;
-      const text = formatSliderValue(value, placed.spec);
+      const text = typeof value === 'string' ? value : formatSliderValue(value, placed.spec);
       if (v.state.sliceDoc(placed.from, placed.to) !== text)
         v.dispatch({
           changes: { from: placed.from, to: placed.to, insert: text },
@@ -157,10 +162,13 @@ export function CodeEditor({
         }
         sliderGesture.current = null;
         const placed = v.state.field(sliderField).find((s) => s.spec.sliderId === sliderId);
-        if (!placed) return;
-        const final = Number(v.state.sliceDoc(placed.from, placed.to));
+        const started = gesture.state.field(sliderField).find((s) => s.spec.sliderId === sliderId);
+        if (!placed || !started) return;
+        const final = v.state.sliceDoc(placed.from, placed.to);
         if (gesture.state.doc.eq(v.state.doc)) return;
-        restore(v, gesture.state);
+        // One undo step per gesture: put the starting literal back outside history, then apply the final
+        // one with history. Plain transactions, not setState, so the editor isn't rebuilt (#109).
+        rewrite(v, sliderId, gesture.state.sliceDoc(started.from, started.to), false);
         rewrite(v, sliderId, final, true);
       },
     };
