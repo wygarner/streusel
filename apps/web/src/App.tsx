@@ -14,7 +14,8 @@ import { SoundsPage } from './pages/SoundsPage';
 
 /**
  * What a new track starts from (first load and New, #93): the Streusel code standard (#68) with labels
- * (#84): a four-on-the-floor groove, a volume slider each for the kick and hats (#95), and a labelled piano roll.
+ * (#84): a four-on-the-floor groove on a TR-909 kick and D-70 hats with a jvbass line (#111), each part with a
+ * full set of sliders that start inside their ranges, and a labelled piano roll.
  */
 export const STARTER_CODE = `// @details Written with Streusel Create.
 setcpm(120/4)
@@ -22,13 +23,45 @@ setcpm(120/4)
 // Drums: a four-on-the-floor kick with offbeat hats.
 // Write your own pattern here, or convert audio on Imports.
 const drums = {
-  kick: s("bd*4").gain(slider(0.8, 0, 1)),
-  hats: s("[~ hh]*4").gain(slider(0.6, 0, 1)),
+  kick: s("bd*4").bank("RolandTR909")
+    .gain(slider(1, 0, 1))
+    .speed(slider(0.5, 0.5, 2))
+    .pan(slider(0.6, 0, 1))
+    .lpf(slider(20000, 100, 20000))
+    .hpf(slider(20, 20, 2000))
+    .room(slider(0.07, 0, 1))
+    .delay(slider(0, 0, 1))
+    .shape(slider(0, 0, 0.9))
+    .crush(slider(16, 1, 16)),
+  hats: s("[~ hh]*4").bank("RolandD70")
+    .gain(slider(0.75, 0, 1))
+    .speed(slider(1, 0.5, 2))
+    .pan(slider(0.5, 0, 1))
+    .lpf(slider(20000, 100, 20000))
+    .hpf(slider(191.45, 20, 8000))
+    .room(slider(0.0, 0, 1))
+    .delay(slider(0, 0, 1))
+    .shape(slider(0.14, 0, 0.9))
+    .crush(slider(12.31, 1, 16)),
 }
+
+// Bass
+const bass = note("<[a1 ~ ~ ~ ~ ~ ~ ~]>")
+  .s("jvbass")
+  .gain(slider(0.71, 0, 1))
+  .pan(slider(0.5, 0, 1))
+  .lpf(slider(1500, 100, 8000))
+  .lpq(slider(1, 0, 20))
+  .hpf(slider(20, 20, 500))
+  .room(slider(0, 0, 1))
+  .delay(slider(0, 0, 1))
+  .shape(slider(0, 0, 0.9))
+  .crush(slider(16, 1, 16))
 
 // Mix: one line per instrument. Comment a line out to mute it.
 stack(
   stack(...Object.values(drums)).color("orange").label("drums"),
+  bass.color("dodgerblue").label("bass"),
 ).pianoroll({ labels: 1 })
 `;
 

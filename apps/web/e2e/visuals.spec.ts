@@ -171,14 +171,37 @@ test('a generated import plays with its piano roll and one volume slider per ins
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
 });
 
-test('a new track plays its four-on-the-floor starter with kick and hats sliders and a piano roll (#93, #95)', async ({
+test('a new track plays its starter: 27 sliders on their numbers, a piano roll, and bd, hh and a1 highlighted (#93, #111)', async ({
   page,
 }) => {
   // The editor holds the starter code on first load.
-  await expect(page.locator('.cm-content')).toContainText('kick: s("bd*4")');
+  await expect(page.locator('.cm-content')).toContainText('kick: s("bd*4").bank("RolandTR909")');
   await expect(page.locator('.cm-strudel-slider input')).toHaveCount(0); // ranges come after a run
   await play(page);
-  await expect(page.locator('.cm-strudel-slider input')).toHaveCount(2); // kick and hats (#95)
+  const sliders = page.locator('.cm-strudel-slider input');
+  await expect(sliders).toHaveCount(27); // nine each for the kick, hats and bass
+  // Every starting value is inside its range, so every thumb sits on its number (#109).
+  const pairs = await sliders.evaluateAll((inputs) =>
+    (inputs as HTMLInputElement[]).map((input) => {
+      // The number is the text right after the control (#109 puts the control before its literal).
+      let text = '';
+      for (let n = input.parentElement!.nextSibling; n && text.length < 12; n = n.nextSibling)
+        text += n.textContent ?? '';
+      return [Number(input.value), Number(/^[-\d.]+/.exec(text)?.[0])];
+    }),
+  );
+  for (const [thumb, literal] of pairs) expect(thumb).toBe(literal);
+  // Playback highlighting (#97): the kick, the hats and the bass note all light up.
+  const lit = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        for (const t of await highlighted(page)) lit.add(t);
+        return ['bd', 'hh', 'a1'].every((t) => lit.has(t));
+      },
+      { timeout: 10_000, intervals: [50] },
+    )
+    .toBe(true);
   const frame = page.locator(PLAYER);
   await expect(frame).not.toHaveClass(/h-0/);
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
