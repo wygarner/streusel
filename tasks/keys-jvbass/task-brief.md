@@ -192,7 +192,8 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 | Product specification | `enhancement/113-keys-jvbass` | `develop` | Refs #113 | Merged in [#114](https://github.com/wygarner/streusel/pull/114) |
 | Engineering plan | `docs/113-keys-jvbass-task-brief` | `develop` | Refs #113 | Merged in [#115](https://github.com/wygarner/streusel/pull/115); approved by the operator 2026-11-24 |
 | Implementation | `enhancement/113-keys-jvbass-implementation` | `develop` | **Closes #113** | Merged in [#116](https://github.com/wygarner/streusel/pull/116) |
-| Held-note sustain fix | `bug-fix/113-jvbass-sustain` | `develop` | Refs #113 | Awaiting engineering review in [#117](https://github.com/wygarner/streusel/pull/117) |
+| Held-note sustain fix | `bug-fix/113-jvbass-sustain` | `develop` | Refs #113 | Merged in [#117](https://github.com/wygarner/streusel/pull/117) |
+| Sustain-tail correction | `bug-fix/113-jvbass-sustain-tail` | `develop` | Refs #113 | Awaiting engineering review in [#118](https://github.com/wygarner/streusel/pull/118) |
 
 Only the implementation PR closes the Issue. Engineering reviews it against this brief and the product brief. Neither the planning PR nor implementation PR may be merged without explicit human approval, and red CI must never be approved or merged.
 
