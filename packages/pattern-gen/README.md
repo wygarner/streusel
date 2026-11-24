@@ -8,7 +8,7 @@ Product behaviour: [docs/product-docs/features/pattern-gen](../../docs/product-d
 
 | Import | What | Where it may run |
 |---|---|---|
-| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES`, `checkStandard(code, { kind, labels? })` | Browser (parent app) and Node. Never executes code |
+| `@streusel/pattern-gen` | `generatePattern(result) → { code, bpm, tempoSource }`, `PatternGenError`, `DRUM_SAMPLES`, `checkStandard(code, { kind, labels? })`, and the [Keys](#keys-virtual-keyboard-100) music logic | Browser (parent app) and Node. Never executes code |
 | `@streusel/pattern-gen/headless` | `evaluateHeadless(code, { cycles }) → { cps, events }`, `HeadlessEvalError` | **Node only** (tests, CI, eval harness) |
 
 ### Headless trust boundary
@@ -86,6 +86,23 @@ stack(
 | `label` | `labels: true` only: every mix line has a non-empty `.label("…")`, and the piano roll passes `labels: 1` |
 
 `detail` names instruments and colours only, never a copy of the code. Every non-empty generated import passes `checkStandard(kind: 'import')` (tested per fixture). An empty one has no instruments to group or mix.
+
+## Keys (virtual keyboard, #100)
+
+`src/keys/` holds the pure music logic for Create's Keys drawer. The web app and the sandboxed player import it from the main entry. It never executes code.
+
+| Module | What |
+|---|---|
+| `scales.ts` | 13 scales (`SCALES`, `SCALE_IDS`), 12 roots (`ROOTS`, one spelling each), `scalePitchClasses`, `inScale`, display spelling (`spellScale`, `pitchName`, `describeScale`), `noteName(midi, root, scale)` (e.g. `bb3`, with the letter's octave, so `e#4` is MIDI 65), and `strudelScaleName` (`D:harmonic:minor`) |
+| `chords.ts` | `diatonicChord(midi, root, scale, 'triad' \| 'seventh') → { notes, symbol, numeral, degree }` or `null` outside the scale. `supportsChords(scale)` is true only for seven-note scales: pentatonic, blues and chromatic have no chord mode |
+| `quantize.ts` | `quantizeTake(events, { bpm, bars, grid, startAt, endAt })`. Events are key presses and releases in epoch ms, never audio times. Onsets round to the nearest step (up to half a step early counts as the downbeat), same-step onsets stack, lengths round to whole steps (at least 1) and are cut at the next onset or the end. Grids: `1/4`, `1/8`, `1/16`, `1/8t` (12 per bar), `1/16t` (24 per bar); 4/4 only |
+| `take-code.ts` | `takeCode(take, { sound, bpm, root, scale })`: a `// Keys: …` comment, then `note("…").s("<sound>")` with one bar per cycle, `~` rests, `@n` lengths and `[a, b, c]` stacks (a shorter note in a stack becomes `a@2 ~@2` inside it). Multi-bar takes use `<[bar] [bar] …>`. If a note is held across a bar line, the whole take is one sequence with `.slow(bars)` instead, so that note stays one note. Returns `null` for a take with no notes, and throws for a sound name outside the player protocol's `SoundName` rule |
+| `tempo.ts` | `statedBpm(code)`: the BPM in a top-level `setcpm(<n>/4)`, read as text (comments stripped), or `null` |
+
+Tests in `keys.test.ts` cover the following against Strudel itself (headless):
+- every root × scale matches `scale()`;
+- every spelled note reads back as the same MIDI note;
+- inserted takes produce exactly the snapped events, including chords, triplets, 8 bars and a note held across a bar line.
 
 ## Tempo
 
