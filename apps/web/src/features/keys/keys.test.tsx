@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../../lib/storage';
-import type { CatalogGroup } from '../../protocol/player';
+import type { CatalogGroup, KeysSound as KeysSoundTarget } from '../../protocol/player';
 import type { KeysSound as PlayerKeysSound, usePlayer } from '../player/usePlayer';
 import { keyRange, octavesFor, KEY_CODES } from './keyboard-model';
 import { chordModeUnavailable, KeysDrawer } from './KeysDrawer';
@@ -28,7 +28,7 @@ const CATALOG: CatalogGroup[] = [
   { id: 'drum-machines', status: 'ok', entries: [{ name: 'RolandTR808', drums: ['bd'] }] },
   { id: 'piano', status: 'ok', entries: [{ name: 'piano' }] },
   { id: 'gm', status: 'ok', entries: [{ name: 'gm_epiano1' }] },
-  { id: 'dirt-samples', status: 'ok', entries: [{ name: 'casio' }] },
+  { id: 'dirt-samples', status: 'ok', entries: [{ name: 'casio' }, { name: 'jvbass' }] },
 ];
 
 describe('preferences', () => {
@@ -45,6 +45,22 @@ describe('preferences', () => {
         }),
       ),
     ).toEqual({ ...DEFAULT_KEYS_SETTINGS, root: 'D', scale: 'minor' });
+    expect(
+      readKeysSettings(
+        JSON.stringify({
+          ...DEFAULT_KEYS_SETTINGS,
+          sound: { group: 'dirt-samples', name: 'jvbass' },
+        }),
+      ).sound,
+    ).toEqual({ group: 'dirt-samples', name: 'jvbass' });
+    expect(
+      readKeysSettings(
+        JSON.stringify({
+          ...DEFAULT_KEYS_SETTINGS,
+          sound: { group: 'dirt-samples', name: 'casio' },
+        }),
+      ).sound,
+    ).toEqual(DEFAULT_KEYS_SETTINGS.sound);
   });
   it('clamps the drawer height', () => {
     expect(readKeysHeight(null)).toBe(KEYS_HEIGHT_DEFAULT);
@@ -109,16 +125,16 @@ function setup(opts: { settings?: Partial<KeysSettings>; failLoad?: string } = {
       catalog: CATALOG,
       status: { kind: 'ready' },
       keysSound,
-      loadKeysSound: (group: string, name: string) => {
-        sent.push(['load', group, name]);
+      loadKeysSound: (sound: KeysSoundTarget) => {
+        sent.push(['load', sound.group, sound.name]);
         setKeysSound({
           id: `k${sent.length}`,
-          group: group as PlayerKeysSound['group'],
-          name,
-          state: name === opts.failLoad ? 'error' : 'ready',
+          ...sound,
+          state: sound.name === opts.failLoad ? 'error' : 'ready',
         });
       },
-      keyOn: (...args: unknown[]) => sent.push(['on', ...args]),
+      keyOn: (voice: number, sound: KeysSoundTarget, midi: number) =>
+        sent.push(['on', voice, sound.group, sound.name, midi]),
       keyOff: (...args: unknown[]) => sent.push(['off', ...args]),
     } as unknown as ReturnType<typeof usePlayer>;
     return (
@@ -212,12 +228,45 @@ describe('KeysDrawer', () => {
     expect(screen.getByRole('region', { name: 'Keys' })).not.toContainElement(list);
     expect(within(list).queryByText('RolandTR808')).toBeNull();
     expect(within(list).queryByText('casio')).toBeNull();
-    await user.type(screen.getByRole('searchbox', { name: 'Search pitched sounds' }), 'EPIANO');
-    await user.click(within(list).getByRole('button', { name: 'gm_epiano1' }));
-    expect(sent.at(-1)).toEqual(['load', 'gm', 'gm_epiano1']);
+    expect(within(list).getByRole('button', { name: 'Synths' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(within(list).getByRole('button', { name: 'Piano' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await user.type(screen.getByRole('searchbox', { name: 'Search pitched sounds' }), 'JVBASS');
+    const dirt = within(list).getByRole('button', { name: 'Dirt samples' });
+    expect(dirt).toHaveAttribute('aria-expanded', 'true');
+    expect(dirt).toHaveTextContent(/Dirt samples\s*1/);
+    expect(within(list).queryByRole('button', { name: /Preview|Copy|Insert/ })).toBeNull();
+    await user.click(within(list).getByRole('button', { name: 'jvbass' }));
+    expect(sent.at(-1)).toEqual(['load', 'dirt-samples', 'jvbass']);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.pointerDown(key(/^C3/), { pointerId: 4 });
-    expect(sent.at(-1)).toEqual(['on', 0, 'gm', 'gm_epiano1', 48]);
+    expect(sent.at(-1)).toEqual(['on', 0, 'dirt-samples', 'jvbass', 48]);
+  });
+
+  it('keeps normal expansion state separate from search-time collapse', async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Sound:/ }));
+    const list = screen.getByRole('dialog', { name: 'Choose a sound' });
+    const piano = within(list).getByRole('button', { name: 'Piano' });
+    await user.click(piano);
+    expect(piano).toHaveAttribute('aria-expanded', 'true');
+    const search = within(list).getByRole('searchbox', { name: 'Search pitched sounds' });
+    await user.type(search, 'jvbass');
+    const dirt = within(list).getByRole('button', { name: 'Dirt samples' });
+    expect(dirt).toHaveAttribute('aria-expanded', 'true');
+    await user.click(dirt);
+    expect(dirt).toHaveAttribute('aria-expanded', 'false');
+    await user.clear(search);
+    expect(within(list).getByRole('button', { name: 'Piano' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('closes the sound dialog with Escape and returns focus to the Sound button', async () => {
@@ -235,13 +284,12 @@ describe('KeysDrawer', () => {
   });
 
   it('keeps the previous sound when a new one fails to load, and says so', async () => {
-    const { sent } = setup({ failLoad: 'sawtooth' });
+    const { sent } = setup({ failLoad: 'jvbass' });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Sound:/ }));
-    await user.click(screen.getByRole('button', { name: 'sawtooth' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Couldn’t load sawtooth. Still using piano.',
-    );
+    await user.type(screen.getByRole('searchbox', { name: 'Search pitched sounds' }), 'jvbass');
+    await user.click(screen.getByRole('button', { name: 'jvbass' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load jvbass. Still using piano.');
     fireEvent.pointerDown(key(/^C3/), { pointerId: 5 });
     expect(sent.filter((m) => m[0] === 'on').at(-1)).toEqual(['on', 0, 'piano', 'piano', 48]);
   });

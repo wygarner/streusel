@@ -2,7 +2,7 @@ import { GRIDS, ROOTS, SCALE_IDS, TAKE_BARS } from '@streusel/pattern-gen';
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { readStored, STORAGE_KEYS, writeStored } from '../../lib/storage';
-import { PitchedGroupId, SoundName } from '../../protocol/player';
+import { KeysSound } from '../../protocol/player';
 import { DEFAULT_OCTAVE, MAX_OCTAVE, MIN_OCTAVE } from './keyboard-model';
 
 export const KEYS_HEIGHT_MIN = 200;
@@ -15,7 +15,7 @@ export function phoneKeysHeight(viewportHeight: number): number {
 
 /** The Keys settings remembered in this browser. UI preferences only (configuration-and-secrets.md). */
 export const KeysSettings = z.object({
-  sound: z.object({ group: PitchedGroupId, name: SoundName }),
+  sound: KeysSound,
   root: z.enum(ROOTS),
   scale: z.enum(SCALE_IDS),
   chordMode: z.boolean(),

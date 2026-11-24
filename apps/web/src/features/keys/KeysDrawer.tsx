@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
+import { KeysSound as KeysSoundSchema } from '../../protocol/player';
 import { useConfirm } from '../tracks/useConfirm';
 import { codeFor, defaultBpm, RecordPanel, type TakeMeta } from './RecordPanel';
 import { useRecorder } from './useRecorder';
@@ -126,9 +127,9 @@ export function KeysDrawer({
     if (!t || !meta) return;
     stopCreate();
     setPlayingTake(true);
+    const sound = KeysSoundSchema.parse(meta);
     player.playTake({
-      group: meta.group,
-      name: meta.name,
+      ...sound,
       bpm: t.bpm,
       grid: t.take.grid,
       bars: t.take.bars as (typeof settings)['bars'],

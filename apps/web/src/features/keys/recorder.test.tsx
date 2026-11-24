@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { barMs } from '@streusel/pattern-gen';
 import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CatalogGroup } from '../../protocol/player';
+import type { CatalogGroup, KeysSound as KeysSoundTarget } from '../../protocol/player';
 import type { KeysSound as PlayerKeysSound, usePlayer } from '../player/usePlayer';
 import { KeysDrawer } from './KeysDrawer';
 import { defaultBpm, tempoNote } from './RecordPanel';
@@ -140,9 +140,10 @@ function drawer(opts: { code?: string } = {}) {
       catalog: CATALOG,
       status: { kind: 'ready' },
       keysSound,
-      loadKeysSound: (group: string, name: string) =>
-        setKeysSound({ id: 'k1', group: group as 'piano', name, state: 'ready' }),
-      keyOn: (...a: unknown[]) => calls.push(['on', ...a]),
+      loadKeysSound: (sound: KeysSoundTarget) =>
+        setKeysSound({ id: 'k1', ...sound, state: 'ready' }),
+      keyOn: (voice: number, sound: KeysSoundTarget, midi: number) =>
+        calls.push(['on', voice, sound.group, sound.name, midi]),
       keyOff: (...a: unknown[]) => calls.push(['off', ...a]),
       startMetronome: (...a: unknown[]) => calls.push(['metronome', ...a]),
       playTake: (...a: unknown[]) => calls.push(['take', ...a]),

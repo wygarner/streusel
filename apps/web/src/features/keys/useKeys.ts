@@ -1,6 +1,11 @@
 import { diatonicChord, supportsChords } from '@streusel/pattern-gen';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_KEYS_VOICES, type CatalogGroup, type PitchedGroupId } from '../../protocol/player';
+import {
+  KeysSound as KeysSoundSchema,
+  MAX_KEYS_VOICES,
+  type CatalogGroup,
+  type KeysSound,
+} from '../../protocol/player';
 import type { usePlayer } from '../player/usePlayer';
 import type { KeysSettings } from './useKeysPrefs';
 
@@ -18,10 +23,7 @@ export function eventEpoch(timeStamp: number): number {
   return performance.timeOrigin + timeStamp;
 }
 
-export interface KeysSound {
-  group: PitchedGroupId;
-  name: string;
-}
+export type { KeysSound } from '../../protocol/player';
 
 /** Sounds tried, in order, when the remembered one isn't in this player's catalog. */
 const FALLBACKS: KeysSound[] = [
@@ -72,12 +74,12 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
     requested.current = wantedKey;
     // Reloading the sound in use after a failure keeps the failure message up.
     if (!active || active.group !== wanted.group || active.name !== wanted.name) setFailed(null);
-    loadKeysSound(wanted.group, wanted.name);
+    loadKeysSound(wanted);
   }, [enabled, wanted, wantedKey, active, loadKeysSound]);
 
   useEffect(() => {
     if (!keysSound) return;
-    const sound = { group: keysSound.group, name: keysSound.name };
+    const sound = KeysSoundSchema.parse(keysSound);
     if (keysSound.state === 'ready') setActive(sound);
     if (keysSound.state === 'error') {
       setFailed(sound);
@@ -115,7 +117,7 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
         if (voice === null) break;
         taken.add(voice);
         voices.push(voice);
-        keyOn(voice, active.group, active.name, note);
+        keyOn(voice, active, note);
       }
       presses.current.set(id, { voices, notes });
       for (const note of notes) listener.current?.({ midi: note, on: true, at });
