@@ -5,7 +5,9 @@ import * as tonal from '@strudel/tonal';
 import { getFontBufferSource, registerSoundfonts, setSoundfontUrl } from '@strudel/soundfonts';
 import { transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
+import { barMs, GRID_STEPS, takeCode, type Take } from '@streusel/pattern-gen';
 import {
+  PITCHED_GROUP_IDS,
   readFromParent,
   SoundName,
   truncate,
@@ -35,6 +37,7 @@ import {
   setupVisuals,
 } from './visuals';
 import { activeRanges, rangesKey } from './highlights';
+import { KeysVoices, Metronome } from './keys';
 
 type SoundData = {
   type?: string;
@@ -207,8 +210,15 @@ const repl = webaudio.webaudioRepl({
   },
 });
 const ctx = webaudio.getAudioContext();
+const keys = new KeysVoices({
+  ctx,
+  getSound: (name) => webaudio.getSound(name),
+  connectToDestination: (node) => webaudio.connectToDestination(node, [0, 1]),
+});
+const metronome = new Metronome(ctx);
 let audioReady: Promise<void> | null = null;
-let pending: Extract<ParentToPlayer, { type: 'evaluate' | 'preview' }> | null = null;
+type Pending = Extract<ParentToPlayer, { type: 'evaluate' | 'preview' | 'take' | 'keys-load' }>;
+let pending: Pending | null = null;
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
 function cancelPreview(): void {
@@ -224,9 +234,7 @@ async function startAudio(): Promise<boolean> {
   await audioReady;
   return true;
 }
-async function withAudio(
-  msg: Extract<ParentToPlayer, { type: 'evaluate' | 'preview' }>,
-): Promise<boolean> {
+async function withAudio(msg: Pending): Promise<boolean> {
   if (await startAudio()) return true;
   pending = msg;
   document.body.classList.add('blocked');
@@ -288,25 +296,38 @@ async function preload(group: GroupId, entry: CatalogEntry): Promise<void> {
   if (!url) throw new Error('sample missing');
   await webaudio.loadBuffer(url, ctx, key, 0);
 }
-async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promise<void> {
+/** Loads one pitched or preview catalog sound, within 10 s. Rejects when it can't. */
+function preloadWithin(group: GroupId, entry: CatalogEntry): Promise<void> {
+  return Promise.race([
+    preload(group, entry),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
+  ]);
+}
+/**
+ * Plays fixed code the player wrote itself (a preview phrase or a Keys take) for `durationMs`, then
+ * stops. `label` names the kind in the safe console lines.
+ */
+async function playFixed(
+  msg: Extract<ParentToPlayer, { type: 'preview' | 'take' }>,
+  entry: CatalogEntry | null,
+  code: () => string,
+  durationMs: number,
+  label: 'Sound preview' | 'Keys take',
+): Promise<void> {
   cancelPreview();
   repl.stop();
   clearVisuals();
   clearHighlights();
-  const entry = findCatalogEntry(msg.group, msg.name);
   if (!entry) {
-    console.warn('Sound preview rejected', { group: msg.group, name: msg.name });
+    console.warn(`${label} rejected`, { group: msg.group, name: msg.name });
     post({ v: 1, type: 'error', id: msg.id, code: 'unknown_sound', message: 'Unknown sound' });
     return;
   }
   if (!(await withAudio(msg))) return;
   try {
-    await Promise.race([
-      preload(msg.group, entry),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
-    ]);
+    await preloadWithin(msg.group, entry);
   } catch {
-    console.warn('Sound preview preload failed', { group: msg.group, name: msg.name });
+    console.warn(`${label} preload failed`, { group: msg.group, name: msg.name });
     post({
       v: 1,
       type: 'error',
@@ -317,9 +338,69 @@ async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promi
     return;
   }
   lastEvalError = null;
-  await repl.evaluate(previewCode(msg.group, entry));
+  await repl.evaluate(code());
   if (lastEvalError) {
-    console.warn('Sound preview evaluation failed', { group: msg.group, name: msg.name });
+    console.warn(`${label} evaluation failed`, { group: msg.group, name: msg.name });
+    post({
+      v: 1,
+      type: 'error',
+      id: msg.id,
+      code: label === 'Keys take' ? 'internal' : 'sound_unavailable',
+      message: label === 'Keys take' ? 'Couldn’t play this take' : 'Sound unavailable',
+    });
+    return;
+  }
+  post({ v: 1, type: 'playing', id: msg.id });
+  previewTimer = setTimeout(() => {
+    previewTimer = null;
+    repl.stop();
+    post({ v: 1, type: 'stopped', id: msg.id });
+  }, durationMs);
+}
+async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promise<void> {
+  const entry = findCatalogEntry(msg.group, msg.name);
+  await playFixed(msg, entry, () => previewCode(msg.group, entry!), 2500, 'Sound preview');
+}
+
+/** A pitched catalog entry Keys may play, or null. Only names this player registered pass. */
+function keysEntry(group: GroupId, name: string): CatalogEntry | null {
+  return (PITCHED_GROUP_IDS as readonly string[]).includes(group)
+    ? findCatalogEntry(group, name)
+    : null;
+}
+/** Plays a Keys take once: the player writes its code from the validated numbers (#100). */
+async function take(msg: Extract<ParentToPlayer, { type: 'take' }>): Promise<void> {
+  const entry = keysEntry(msg.group, msg.name);
+  const shape: Take = {
+    bars: msg.bars,
+    grid: msg.grid,
+    stepsPerBar: GRID_STEPS[msg.grid],
+    steps: msg.steps,
+  };
+  const code = () =>
+    `setcpm(${msg.bpm}/4)\n${
+      takeCode(shape, {
+        sound: entry!.name,
+        bpm: msg.bpm,
+        root: msg.root,
+        scale: msg.scale,
+      }) ?? 'silence'
+    }`;
+  await playFixed(msg, entry, code, msg.bars * barMs(msg.bpm) + 500, 'Keys take');
+}
+/** Loads a Keys sound so the first note doesn't wait. Answers `loaded` or `error`. */
+async function keysLoad(msg: Extract<ParentToPlayer, { type: 'keys-load' }>): Promise<void> {
+  const entry = keysEntry(msg.group, msg.name);
+  if (!entry) {
+    console.warn('Keys sound rejected', { group: msg.group });
+    post({ v: 1, type: 'error', id: msg.id, code: 'unknown_sound', message: 'Unknown sound' });
+    return;
+  }
+  if (!(await withAudio(msg))) return;
+  try {
+    await preloadWithin(msg.group, entry);
+  } catch {
+    console.warn('Keys sound preload failed', { group: msg.group, name: msg.name });
     post({
       v: 1,
       type: 'error',
@@ -329,12 +410,37 @@ async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promi
     });
     return;
   }
-  post({ v: 1, type: 'playing', id: msg.id });
-  previewTimer = setTimeout(() => {
-    previewTimer = null;
-    repl.stop();
-    post({ v: 1, type: 'stopped', id: msg.id });
-  }, 2500);
+  post({ v: 1, type: 'loaded', id: msg.id });
+}
+/** Starts a held note. Needs a running audio context (the drawer loads its sound first). */
+function keyOn(msg: Extract<ParentToPlayer, { type: 'key-on' }>): void {
+  const entry = keysEntry(msg.group, msg.name);
+  if (!entry) {
+    console.warn('Keys sound rejected', { group: msg.group });
+    post({ v: 1, type: 'error', code: 'unknown_sound', message: 'Unknown sound' });
+    return;
+  }
+  const play = () =>
+    keys.on(msg.voice, entry.name, msg.midi).catch(() => {
+      console.warn('Keys note failed', { group: msg.group });
+      return false;
+    });
+  if (ctx.state === 'running') {
+    void play();
+    return;
+  }
+  // Only before audio has started (normally `keys-load` already started it).
+  void startAudio().then((started) => {
+    if (started) return play();
+    document.body.classList.add('blocked');
+    post({
+      v: 1,
+      type: 'error',
+      code: 'audio_blocked',
+      message: 'Click the player to start audio',
+    });
+    return false;
+  });
 }
 
 document.getElementById('start')?.addEventListener('click', () => {
@@ -342,11 +448,22 @@ document.getElementById('start')?.addEventListener('click', () => {
   const next = pending;
   pending = null;
   if (!next) return;
-  const action = next.type === 'evaluate' ? evaluate(next) : preview(next);
-  void action.catch(() =>
+  void run(next).catch(() =>
     post({ v: 1, type: 'error', id: next.id, code: 'internal', message: 'Player error' }),
   );
 });
+function run(msg: Pending): Promise<void> {
+  switch (msg.type) {
+    case 'evaluate':
+      return evaluate(msg);
+    case 'preview':
+      return preview(msg);
+    case 'take':
+      return take(msg);
+    case 'keys-load':
+      return keysLoad(msg);
+  }
+}
 window.addEventListener('message', (event) => {
   const msg = readFromParent(event, window.parent);
   if (!msg) return;
@@ -354,8 +471,23 @@ window.addEventListener('message', (event) => {
     setSlider(msg.sliderId, msg.value);
     return;
   }
+  if (msg.type === 'key-on') {
+    keyOn(msg);
+    return;
+  }
+  if (msg.type === 'key-off') {
+    keys.off(msg.voice);
+    return;
+  }
+  if (msg.type === 'metronome') {
+    if (ctx.state !== 'running' || !metronome.start(msg.startAt, msg.bpm, msg.beats))
+      console.warn('Keys metronome rejected');
+    return;
+  }
   if (msg.type === 'stop') {
     pending = null;
+    keys.allOff();
+    metronome.stop();
     cancelPreview();
     document.body.classList.remove('blocked');
     repl.stop();
@@ -364,8 +496,7 @@ window.addEventListener('message', (event) => {
     post({ v: 1, type: 'stopped' });
     return;
   }
-  const action = msg.type === 'evaluate' ? evaluate(msg) : preview(msg);
-  void action.catch(() =>
+  void run(msg).catch(() =>
     post({ v: 1, type: 'error', id: msg.id, code: 'internal', message: 'Player error' }),
   );
 });
