@@ -1,0 +1,131 @@
+import { diatonicChord, supportsChords } from '@streusel/pattern-gen';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MAX_KEYS_VOICES, type CatalogGroup, type PitchedGroupId } from '../../protocol/player';
+import type { usePlayer } from '../player/usePlayer';
+import type { KeysSettings } from './useKeysPrefs';
+
+type Player = ReturnType<typeof usePlayer>;
+export interface KeysSound {
+  group: PitchedGroupId;
+  name: string;
+}
+
+/** Sounds tried, in order, when the remembered one isn't in this player's catalog. */
+const FALLBACKS: KeysSound[] = [
+  { group: 'piano', name: 'piano' },
+  { group: 'synths', name: 'triangle' },
+];
+
+export function inCatalog(catalog: readonly CatalogGroup[] | null, sound: KeysSound): boolean {
+  const group = catalog?.find((g) => g.id === sound.group);
+  return group?.status === 'ok' && group.entries.some((e) => e.name === sound.name);
+}
+
+/** The notes one key press sounds: the key, or (chord mode, in-scale key) its diatonic chord. */
+export function notesFor(midi: number, settings: KeysSettings): number[] | null {
+  if (!settings.chordMode || !supportsChords(settings.scale)) return [midi];
+  return diatonicChord(midi, settings.root, settings.scale, settings.chordSize)?.notes ?? null;
+}
+
+/**
+ * Plays the Keys drawer through the preview-only sound player (#100). Each press (a pointer or a
+ * computer key) holds one or more voices until its release. The sound in use (`active`) changes only
+ * once a newly chosen sound has loaded; until then, and if it fails, the previous one keeps playing.
+ */
+export function useKeys(player: Player, settings: KeysSettings, enabled: boolean) {
+  const { catalog, status, keysSound, loadKeysSound, keyOn, keyOff } = player;
+  const [active, setActive] = useState<KeysSound | null>(null);
+  const [failed, setFailed] = useState<KeysSound | null>(null);
+  const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
+  const presses = useRef(new Map<string, { voices: number[]; notes: number[] }>());
+  const requested = useRef<string | null>(null);
+
+  const ready = status.kind !== 'loading' && catalog !== null;
+
+  // Load the chosen sound (or a fallback the catalog has) once the drawer is open and the player ready.
+  const wanted: KeysSound | null = !ready
+    ? null
+    : inCatalog(catalog, settings.sound)
+      ? settings.sound
+      : (FALLBACKS.find((s) => inCatalog(catalog, s)) ?? null);
+  const wantedKey = wanted ? `${wanted.group}/${wanted.name}` : null;
+  useEffect(() => {
+    if (!enabled || !wanted || wantedKey === requested.current) return;
+    requested.current = wantedKey;
+    // Reloading the sound in use after a failure keeps the failure message up.
+    if (!active || active.group !== wanted.group || active.name !== wanted.name) setFailed(null);
+    loadKeysSound(wanted.group, wanted.name);
+  }, [enabled, wanted, wantedKey, active, loadKeysSound]);
+
+  useEffect(() => {
+    if (!keysSound) return;
+    const sound = { group: keysSound.group, name: keysSound.name };
+    if (keysSound.state === 'ready') setActive(sound);
+    if (keysSound.state === 'error') {
+      setFailed(sound);
+      // Let the same sound be chosen again later.
+      requested.current = null;
+    }
+  }, [keysSound]);
+
+  const lit = useCallback(() => {
+    const notes = new Set<number>();
+    for (const press of presses.current.values()) for (const n of press.notes) notes.add(n);
+    setPressed(notes);
+  }, []);
+
+  const freeVoice = useCallback((taken: Set<number>): number | null => {
+    const used = new Set<number>(taken);
+    for (const press of presses.current.values()) for (const v of press.voices) used.add(v);
+    for (let v = 0; v < MAX_KEYS_VOICES; v++) if (!used.has(v)) return v;
+    return null;
+  }, []);
+
+  /** Starts a press. Returns false when the key can't play (chord mode, outside the scale). */
+  const press = useCallback(
+    (id: string, midi: number): boolean => {
+      if (!active || presses.current.has(id)) return false;
+      const notes = notesFor(midi, settings);
+      if (!notes) return false;
+      const voices: number[] = [];
+      const taken = new Set<number>();
+      for (const note of notes) {
+        const voice = freeVoice(taken);
+        if (voice === null) break;
+        taken.add(voice);
+        voices.push(voice);
+        keyOn(voice, active.group, active.name, note);
+      }
+      presses.current.set(id, { voices, notes });
+      lit();
+      return true;
+    },
+    [active, settings, freeVoice, keyOn, lit],
+  );
+
+  const release = useCallback(
+    (id: string) => {
+      const held = presses.current.get(id);
+      if (!held) return;
+      presses.current.delete(id);
+      for (const voice of held.voices) keyOff(voice);
+      lit();
+    },
+    [keyOff, lit],
+  );
+
+  const releaseAll = useCallback(() => {
+    for (const id of [...presses.current.keys()]) release(id);
+  }, [release]);
+
+  const isPressed = useCallback((id: string) => presses.current.has(id), []);
+
+  // Leaving Create releases everything held; so does closing the drawer (which unmounts it).
+  useEffect(() => {
+    if (!enabled) releaseAll();
+  }, [enabled, releaseAll]);
+  useEffect(() => releaseAll, [releaseAll]);
+
+  const loading = keysSound?.state === 'loading';
+  return { ready, active, failed, loading, pressed, press, release, releaseAll, isPressed };
+}

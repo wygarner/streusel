@@ -8,6 +8,12 @@ import {
 } from 'react';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
+import {
+  ResizableGroup,
+  ResizableHandle,
+  ResizablePanel,
+  type PanelImperativeHandle,
+} from '../../components/ui/resizable';
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
 import { usePlayer } from '../player/usePlayer';
@@ -32,6 +38,8 @@ export function PatternPanel({
   onSelectionChange,
   onPlay,
   stopRef,
+  drawer,
+  below,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -53,10 +61,38 @@ export function PatternPanel({
   onPlay?: () => void;
   /** Filled with this player's stop, so a sound preview can stop it. */
   stopRef?: MutableRefObject<(() => void) | null>;
+  /**
+   * A drawer under the editor (Keys, #100), resizable by dragging or the keyboard. The editor and the
+   * drawer always share one resizable group, so opening the drawer never remounts the editor.
+   */
+  drawer?: {
+    id: string;
+    label: string;
+    open: boolean;
+    height: number;
+    minHeight: number;
+    maxHeight: number;
+    onOpenChange(open: boolean): void;
+    onHeightChange(height: number): void;
+    content: ReactNode;
+  };
+  /** Shown under the editor (and drawer), above this player: e.g. another player's frame. */
+  below?: ReactNode;
 }) {
   const { frameRef, status, play, stop, visual, sliders, setSlider, subscribeHighlights } =
     usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
+  const drawerPanel = useRef<PanelImperativeHandle>(null);
+  const drawerOpen = drawer?.open ?? false;
+  const drawerHeight = drawer?.height ?? 0;
+  // Keep the drawer's panel in step with its open state (the toolbar toggle sets it).
+  useEffect(() => {
+    const p = drawerPanel.current;
+    if (!p) return;
+    if (drawerOpen && p.isCollapsed()) p.resize(drawerHeight);
+    if (!drawerOpen && !p.isCollapsed()) p.collapse();
+    // Height changes come from the panel itself; only opening re-applies the stored height.
+  }, [drawerOpen]);
   const empty = code.trim().length === 0;
   useEffect(() => {
     if (stopRef) stopRef.current = stop;
@@ -86,6 +122,24 @@ export function PatternPanel({
     audio_blocked: 'Your browser needs a click inside the player to start audio.',
     error: 'The pattern has an error.',
   };
+
+  const editor = (
+    <CodeEditor
+      ref={editorRef}
+      value={code}
+      onChange={(next) => {
+        setNotice(null);
+        onCodeChange(next);
+      }}
+      label="Strudel pattern code"
+      resetKey={resetKey}
+      onSelectionChange={onSelectionChange}
+      className="min-h-0 flex-1 overflow-hidden"
+      sliders={sliders}
+      onSlider={setSlider}
+      highlights={subscribeHighlights}
+    />
+  );
 
   return (
     <section aria-label="Editor" className="flex h-full min-h-0 min-w-0 flex-col">
@@ -127,21 +181,42 @@ export function PatternPanel({
           {status.message}
         </Alert>
       )}
-      <CodeEditor
-        ref={editorRef}
-        value={code}
-        onChange={(next) => {
-          setNotice(null);
-          onCodeChange(next);
-        }}
-        label="Strudel pattern code"
-        resetKey={resetKey}
-        onSelectionChange={onSelectionChange}
-        className="min-h-0 flex-1 overflow-hidden"
-        sliders={sliders}
-        onSlider={setSlider}
-        highlights={subscribeHighlights}
-      />
+      {drawer ? (
+        <ResizableGroup
+          orientation="vertical"
+          className="min-h-0 flex-1"
+          onLayoutChanged={(_layout, meta) => {
+            const p = drawerPanel.current;
+            if (!meta.isUserInteraction || !p) return;
+            const px = p.isCollapsed() ? 0 : p.getSize().inPixels;
+            if (px > 0) drawer.onHeightChange(px);
+            if (px > 0 !== drawer.open) drawer.onOpenChange(px > 0);
+          }}
+        >
+          <ResizablePanel id="code" minSize={96}>
+            <div className="flex h-full min-h-0 flex-col">{editor}</div>
+          </ResizablePanel>
+          {/* Only while open; the `false` placeholder keeps both panels where they are (no remount). */}
+          {drawer.open && (
+            <ResizableHandle aria-label={`Resize ${drawer.label}`} className="h-1.5 w-full" />
+          )}
+          <ResizablePanel
+            id={drawer.id}
+            panelRef={drawerPanel}
+            collapsible
+            collapsedSize={0}
+            defaultSize={drawer.open ? drawer.height : 0}
+            minSize={drawer.minHeight}
+            maxSize={drawer.maxHeight}
+            className="border-t border-border"
+          >
+            {drawer.open && drawer.content}
+          </ResizablePanel>
+        </ResizableGroup>
+      ) : (
+        editor
+      )}
+      {below}
 
       <div className="shrink-0">
         <PlayerFrame

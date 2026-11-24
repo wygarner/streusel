@@ -84,7 +84,7 @@ describe('AI availability (#57)', () => {
     renderApp();
     expect(await screen.findByLabelText('Message')).toBeInTheDocument();
     expect(screen.queryByLabelText(/api key/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /key/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /\bkey\b/i })).not.toBeInTheDocument();
     expect(screen.getByText(/go through your Streusel server to Anthropic/)).toBeInTheDocument();
     expect(requests.some((r) => r.method === 'GET' && r.url === '/api/ai/status')).toBe(true);
   });

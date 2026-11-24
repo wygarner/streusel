@@ -1,6 +1,6 @@
 # Keys: a virtual keyboard for playing and recording patterns in Create
 
-> **Status:** Planned ([#100](https://github.com/wygarner/streusel/issues/100)). Not yet implemented.
+> **Status:** In progress ([#100](https://github.com/wygarner/streusel/issues/100)). Music logic (#103), player audio (#104) and the drawer with playing (#105) are implemented; recording, takes and Insert follow in PR 4.
 > **Brief:** [tasks/virtual-keyboard/product-brief.md](../../../../tasks/virtual-keyboard/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Sounds page and catalog](../strudel-sound-parity/README.md) (#41), [Code standard](../code-standard/README.md) (#68), [Playback highlighting](../playback-highlighting/README.md) (#97)
 

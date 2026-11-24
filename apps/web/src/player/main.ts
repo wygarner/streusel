@@ -315,6 +315,8 @@ async function playFixed(
   label: 'Sound preview' | 'Keys take',
 ): Promise<void> {
   cancelPreview();
+  // One sound at a time: a preview or a take also ends notes held on Keys (#100).
+  keys.allOff();
   repl.stop();
   clearVisuals();
   clearHighlights();
