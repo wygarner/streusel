@@ -27,11 +27,12 @@ After this enhancement, the user simply plays. Keys quietly keeps the last 30 se
 
 ## Scope
 
-- **Always-on capture:** an in-memory rolling buffer of the last 30 seconds of Keys note events (pitch, press and release time), running while the drawer is open, including over the playing track, with a visible capture indicator.
-- **Record:** snapshots the buffer into a single clip, initially trimmed to the first note's start and the last note's release, without stopping the file. It replaces the count-in, the Bars setting and the fixed-length recording.
+- **Always-on capture:** an in-memory rolling buffer of the last 30 seconds of Keys note events (pitch, press and release time), running while the drawer is open, including over the playing track, with a visible capture indicator. **Pause capture** and **Clear** controls sit beside the indicator.
+- **Record:** snapshots the buffer into a single clip without stopping the file. The start boundary defaults to the **track's bar line** when the first note was played while the file was playing, and to the first note's start otherwise. The end boundary is the last note's release. It replaces the count-in, the Bars setting and the fixed-length recording.
 - **Clip editor:**
   - the clip's summary and its read-only code, with draggable and keyboard-operable start and end handles placed on the code, moving one grid step at a time;
-  - Play / Pause / Stop, plus a scrub position shown as token highlighting and set by clicking a token or using a scrub control;
+  - a **note timeline** of the whole snapshot (pitch × time, with bar and beat lines) that has its own handles. They are the same two boundaries as the code's, and the timeline also shows a playhead. It is for viewing, trimming and seeking only, with no note editing;
+  - Play / Pause / Stop / **Loop** (on by default; loops the whole-bar clip length), plus a scrub position shown as token highlighting and the timeline playhead;
   - Tempo and Grid, which re-snap the clip live.
 - **Insert:** unchanged rules (cursor or selection, one undo step, never plays, no `setcpm` change, tempo-mismatch note).
 - **Save as pattern:** the trimmed clip's code goes through the existing Patterns flow.
@@ -39,10 +40,10 @@ After this enhancement, the user simply plays. Keys quietly keeps the last 30 se
 
 ## Non-goals
 
-- Syncing captures to the playing track's cycle position, loop/overdub, layers, or several clips at once.
-- A capture length other than 30 seconds, a setting for it, pausing capture, or keeping the buffer or clips across reloads or in browser storage.
-- Editing individual notes in a clip, splitting a clip, several regions per clip, or audible scrubbing while dragging.
-- Audio or microphone capture, MIDI hardware, or a visual piano-roll or waveform editor.
+- Looping or overdubbing in time with the playing track, any alignment to the track beyond the default start bar line, layers, or several clips at once.
+- A capture length other than 30 seconds, a setting for it, remembering a paused state, or keeping the buffer or clips across reloads or in browser storage.
+- Editing individual notes in a clip (the timeline is not an editable piano roll), splitting a clip, several regions per clip, or audible scrubbing while dragging.
+- Audio or microphone capture, MIDI hardware, or a waveform view.
 - Changing how inserted code is written (note names, chord stacks, one bar is one cycle) or the Patterns feature itself.
 
 ## User-visible requirements and acceptance criteria
@@ -57,6 +58,7 @@ These are the durable doc's criteria, listed in full there:
 - **Criterion 14:** snapping is measured from the start boundary. Notes are cut at the end boundary, and the length rounds up to whole bars. Tempo and grid changes re-snap from raw timings. Unit tests cover every grid choice.
 - **Criterion 15:** timing comes from key-press times, not audio output.
 - **Criterion 16:** Save as pattern saves exactly the trimmed code through the existing flow and leaves the clip open. Discard and Escape leave the buffer intact.
+- **Criteria 10–13 also cover:** Pause and Clear, the default start on the track's bar line, the shared timeline and code handles, and Loop.
 - **Criteria 17–23:** Insert, sandbox, privacy, accessibility and startup budget still hold, as renumbered in the durable doc.
 
 ## Decisions already made
@@ -64,37 +66,37 @@ These are the durable doc's criteria, listed in full there:
 - **Operator (2026-11-24):** Keys always captures the previous 30 seconds. Record prepares the capture as a clip to save or insert. Before inserting, the user trims by scrubbing, pausing, playing and sliding boundaries **on the clip's code**. This replaces count-in recording.
 - **Product (carried over):** inserted clips use exact note names and chord stacks, one part, one bar per cycle under `setcpm(<bpm>/4)`. Insert follows Create's shared insert rules.
 - **Product:** "saved" means Create's existing **Save as pattern**. There is no new storage.
+- **Operator (2026-11-24, answers to the open questions):** (1) add a note timeline alongside the code; (2) clip playback loops; (3) a clip played over the running track defaults its start to the track's bar line; (4) capture can be paused and cleared.
 
 ## Assumptions (marked inline in the durable doc)
 
 1. The buffer is **memory only** and cleared when the drawer closes, the user leaves Create or the page reloads. It is never written to browser storage. "Store the previous 30 seconds" is read as keeping them in the open app.
-2. There is no capture on/off switch. The indicator and closing the drawer are the controls.
+2. Pause isn't remembered: capture is on every time the drawer opens. Clear has no confirmation and doesn't touch an open clip. Paused buffer contents still age out after 30 seconds.
 3. The metronome now defaults to **off** and clicks continuously at the tempo when on. There is no count-in.
-4. The **start boundary is the downbeat**. A note within half a grid step before it counts as on it. Clips round **up** to whole bars, padded with rests.
-5. The initial clip is trimmed to the first note's start and the last note's release.
-6. Clip playback plays once from the scrub position to the end boundary (no loop) and stops Create playback.
+4. With the track playing, the track's cycle start is its bar line, and the tempo defaults to the file's playing tempo. Changing the clip's tempo drops the track alignment. The **start boundary is the downbeat**. A note within half a grid step before it counts as on it. Clips round **up** to whole bars, padded with rests.
+5. Without the track playing, the initial clip is trimmed to the first note's start and the last note's release.
+6. Loop is a toggle, on by default, and the loop length is the clip's rounded whole-bar length. Boundary edits apply by the next pass. Clip playback stops Create playback.
 7. A clip keeps the sound it was captured with. The **Bars** setting is retired from Keys' UI and remembered settings.
 
 ## Open questions
 
-1. Should the clip editor also show a **visual timeline** (note blocks), with the handles mirrored on it, or is trimming on the code alone enough? The spec currently places handles, playhead and scrubbing on the code only.
-2. Should clip playback **loop** between the boundaries while trimming? Many users trim against a loop.
-3. When the file is playing, should the default start boundary snap to the **track's bar line** rather than the first note? This is a step toward syncing with the track.
-4. Should Keys offer a way to **pause or clear** capture, for example a "Clear" button, for people who don't want their noodling kept even in memory?
+None open. The operator answered all four on 2026-11-24 (see Decisions). Some smaller defaults are recorded as assumptions above.
 
 ## Risks
 
 1. **Player protocol limits:** today's `metronome` message is bounded to 36 beats, and `take` plays a fixed number of bars from the beginning. A continuous metronome, playing from a scrub position, and stopping at a boundary may need protocol changes that keep the numbers-only, Zod-validated rules. This is engineering's decision.
 2. **Token highlighting for clip playback:** Keys plays through the preview-only Panel sound player with structured messages, not code. Mapping playback position to tokens in the clip code is new work. It must not route clip code through an evaluating frame unless engineering decides that is safe.
 3. **Handles on code text** can be fiddly, and re-snapping moves tokens under them. Usability needs a real-browser check.
-4. **Always-on capture may surprise users.** The mitigation relies on the indicator, memory-only storage and clearing on close.
+4. **Track alignment needs the playing file's cycle position.** That comes from Create's user-code player, which Keys doesn't use today. It must cross as numbers only, and getting it is engineering's decision.
 5. **Long held notes and buffer edges:** a note pressed before the 30-second window but still held, or a buffer full of continuous playing, needs well-defined clipping and test coverage.
 
 ## For engineering to decide (not product)
 
 - the buffer's data structure and timing source (it must stay memory-only);
 - player protocol changes for a continuous metronome, scrub-position playback and stopping at a boundary;
-- how token highlighting is driven for clip playback;
+- how token highlighting and the timeline playhead are driven for clip playback, including looping;
+- how the playing track's bar position is obtained for start alignment;
+- the timeline's rendering;
 - the handle component and how it maps to code tokens;
 - updating `streusel.keysSettings` (removing `bars`) in configuration-and-secrets.md;
 - removing or migrating the existing count-in code and tests;

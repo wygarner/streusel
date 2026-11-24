@@ -76,7 +76,7 @@ From left to right, or wrapped at narrow widths:
 ### Playing alongside the track
 
 - *(Assumption)* The user can play keys freely **while** the current file is playing from Create, to try ideas over the track. Keys sound on top of it; they don't stop it.
-- Capture runs whether or not the file is playing, so ideas played over the track are captured too (#119). The clip is snapped against its own start boundary and tempo, **not** synced to the track's cycle position. Syncing to the track is an open question ([Open product questions](#open-product-questions)). Playing a clip in the clip editor stops the file's playback.
+- Capture runs whether or not the file is playing, so ideas played over the track are captured too (#119). When a clip's notes were played while the file was playing, the clip's default start boundary snaps to the **track's bar line** (see [Pressing Record](#pressing-record)). Looping or overdubbing in time with the track stays a non-goal. Playing a clip in the clip editor stops the file's playback.
 - Previews in the Sounds tab follow their existing "one sound at a time" rule against both Create playback and Keys.
 
 ### Recording
@@ -89,7 +89,11 @@ From left to right, or wrapped at narrow widths:
 - The buffer holds **note events only**, never audio. Keys never uses the microphone.
 - Capture continues whether or not the file is playing, while the metronome is on or off, and while a clip is open (see below). Playing over the track doesn't stop it.
 - The buffer lives **only in the open app's memory**. It is never sent to the server, written to browser storage or logged. It is cleared when the drawer closes, when the user leaves Create, at phone-width dismissal, and on reload.
-- A small, always-visible **capture indicator** in the drawer (for example "● Last 30 s") shows that capture is on and how much of the buffer is filled. It is announced once when the drawer opens, not on every note. *(Assumption)* There is no switch to turn capture off. Closing the drawer stops and clears it.
+- A small, always-visible **capture indicator** in the drawer (for example "● Last 30 s") shows that capture is on and how much of the buffer is filled. It is announced once when the drawer opens, not on every note. 
+- **Pause capture and Clear** (operator, 2026-11-24):
+  - **Pause capture** is a toggle beside the indicator. While capture is paused, nothing new is added to the buffer, the indicator reads "Capture paused" without relying on colour alone, and the change is announced. Notes already in the buffer stay there, but they still age out after 30 seconds, so a buffer paused for 30 seconds or more ends up empty. Resuming starts capturing again.
+  - **Clear** empties the buffer immediately, with no confirmation, and is announced. It doesn't affect an open clip.
+  - *(Assumption)* Pause isn't remembered: capture is on every time the drawer opens. Closing the drawer still stops and clears the buffer.
 - **Settings** stay in the drawer, but they no longer have to be chosen before playing:
 
 | Setting | Choices | Default |
@@ -103,7 +107,11 @@ The **Bars** setting and the count-in are removed. *(Assumption: 4/4 only.)* Tem
 #### Pressing Record
 
 - **Record** takes a snapshot of the buffer as it is at that moment and opens the **clip editor** in the drawer. Keys never stops the file's playback when Record is pressed.
-- The new clip's **initial boundaries** are the first note's start and the last note's release in the snapshot. Leading and trailing silence is left out.
+- The new clip's **initial boundaries** depend on the track:
+  - **If the file was playing when the clip's first note was played** (operator, 2026-11-24), the start boundary snaps to the **track's bar line** at or before that note. Bar 1 of the clip then lines up with a bar of the track, and notes keep their position within the bar, so a pickup lands where it was played. The tempo defaults to the file's playing tempo. *(Assumption: the start of a track cycle is its bar line, consistent with one bar being one cycle under `setcpm(<bpm>/4)`.)* The end boundary is still the last note's release.
+  - **Otherwise**, the boundaries are the first note's start and the last note's release. Leading and trailing silence is left out.
+  - Either way, the user can then move both handles freely. Moving the start boundary off the bar line makes it the new downbeat.
+  - *(Assumption)* Changing the tempo in the clip editor drops the alignment with the track, and the clip then snaps from its start boundary.
 - If nothing was played in the last 30 seconds, Record shows "Nothing played in the last 30 seconds" and doesn't open an editor.
 - Record is a single press. Keys and the computer key map keep playing (and keep feeding the buffer) while the clip editor is open, but **the open clip doesn't change**. To capture newer playing, the user presses Record again, which replaces the open clip and asks first if it hasn't been inserted or saved.
 - The sound, scale, chord mode and octave can be changed at any time. A clip keeps the sound it was captured with. *(Assumption)* Changing the sound picker while a clip is open doesn't change the clip.
@@ -113,8 +121,9 @@ The **Bars** setting and the count-in are removed. *(Assumption: 4/4 only.)* Tem
 The clip editor shows:
 
 - a **summary**, for example "4 bars · 120 BPM · 1/16 grid · piano · 14 notes";
-- the clip's **code** (the "recording syntax"), read-only and written in the same form as an inserted clip (see [Inserting a take](#inserting-a-take)), with a **start handle** and an **end handle** placed on it;
-- **transport** controls: **Play / Pause**, **Stop** (return to the start boundary), and a **scrub** position;
+- a **note timeline** (operator, 2026-11-24): the whole 30-second snapshot drawn as note blocks, with pitch going up and time going right, bar and beat lines at the editor's tempo, and the region outside the boundaries dimmed. It has its own **start and end handles** and a **playhead**. It is for viewing, trimming and seeking only: notes can't be moved, resized, added or deleted there. Each block shows its note name to assistive technology on focus or hover. Pitch is not shown by colour alone;
+- the clip's **code** (the "recording syntax"), read-only and written in the same form as an inserted clip (see [Inserting a take](#inserting-a-take)), with a **start handle** and an **end handle** placed on it. The code's handles and the timeline's handles are **the same two boundaries**: moving one moves the other;
+- **transport** controls: **Play / Pause**, **Stop** (return to the start boundary), **Loop** (on by default), and a **scrub** position;
 - the **Tempo** and **Grid** settings, so they can be adjusted for this clip;
 - **Insert**, **Save as pattern** and **Discard**.
 
@@ -130,10 +139,11 @@ The clip editor shows:
 
 **Play, pause and scrub:**
 
-- **Play** plays the trimmed clip from the scrub position to the end boundary through the sandboxed player, in the clip's sound at the editor's tempo, then stops at the end boundary and returns to the start boundary. *(Assumption: it doesn't loop.)* Play stops Create's playback, as Play take did before.
+- **Play** plays the trimmed clip from the scrub position through the sandboxed player, in the clip's sound at the editor's tempo. With **Loop** on (operator, 2026-11-24, the default), playback wraps from the end boundary back to the start boundary until Pause or Stop. The loop length is the clip's rounded length in whole bars, so it loops exactly as the inserted code will repeat. With Loop off, playback stops at the end boundary and returns to the start boundary. Play stops Create's playback, as Play take did before.
 - **Pause** holds the position. **Play** resumes from it.
 - The **scrub** position is shown on the code as the currently playing token is highlighted, matching Create's [playback highlighting](../playback-highlighting/README.md) (#97). The user moves it by clicking a token in the code, or with a scrub control (a slider spanning start to end boundary) from the pointer or keyboard. Scrubbing while paused doesn't play sound. *(Assumption: no audible "scrub" while dragging.)*
-- Moving a boundary while playing takes effect on the current pass. Moving the start boundary past the scrub position moves the scrub position with it.
+- Moving a boundary while looping takes effect from the next pass at the latest, without stopping playback. *(Engineering may apply it sooner.)*
+- On the timeline, the playhead shows the position, and clicking anywhere inside the boundaries moves it there. Moving the start boundary past the scrub position moves the scrub position with it.
 
 **Snapping to the grid** (unchanged rules, applied to the trimmed clip):
 
@@ -186,9 +196,9 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 ## Non-goals
 
 - **MIDI hardware** input (Web MIDI), MIDI file import/export, or audio input.
-- **Step entry**, editing a take note by note, a piano-roll editor, or turning existing code back into keys.
-- **Syncing a capture to the playing track's cycle position**, looping/overdub, multiple clips or layers, or several parts per clip.
-- A capture window other than 30 seconds, a user setting for its length, pausing capture, or keeping the buffer across reloads (#119).
+- **Step entry**, editing a take note by note, an editable piano roll (the clip timeline is view, trim and seek only), or turning existing code back into keys.
+- Looping or overdubbing **in time with the playing track**, aligning to the track beyond the clip's default start bar line, multiple clips or layers, or several parts per clip.
+- A capture window other than 30 seconds, a user setting for its length, remembering a paused state, or keeping the buffer across reloads (#119).
 - Editing a clip note by note, splitting it, or keeping more than one boundary pair (one contiguous region per clip). Audible scrubbing while dragging.
 - Velocity, aftertouch, sustain pedal, pitch bend, or effects on the keyboard sound (filter, reverb, ADSR controls).
 - Drum pads, drum-machine banks, or unapproved one-shot and sample-set sounds on the keys. `jvbass` is the sole curated Dirt exception (#113).
@@ -218,10 +228,10 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 **Capture and clips (#119)**
 
-10. While the drawer is open, every note and chord played (pointer, touch, computer keys, chord mode) is kept in an in-memory rolling buffer of the last 30 seconds, including while the file is playing. Notes older than 30 seconds are dropped. A capture indicator is visible the whole time. A scripted test that plays for over 30 seconds shows the buffer holds exactly the last 30 seconds, and a test confirms nothing from it reaches browser storage, the network or logs.
-11. Record snapshots the buffer and opens the clip editor without stopping the file, with boundaries at the first note's start and the last note's release. With nothing played in the last 30 seconds, it shows "Nothing played in the last 30 seconds" and opens nothing. Notes played after Record don't change the open clip. Pressing Record again replaces the clip after confirming when it hasn't been inserted or saved.
-12. The clip editor shows the clip's code with start and end handles on it. Dragging a handle, or moving it with the arrow keys, moves the boundary one grid step at a time. Excluded tokens are visibly dimmed, handles can't cross, and the summary (bars, BPM, grid, sound, notes) updates live.
-13. Play plays the trimmed clip from the scrub position to the end boundary through the sandboxed player, in the clip's sound at the editor's tempo, stopping Create playback first. Pause holds the position and Play resumes from it. Clicking a token or using the scrub control moves the position, and the playing token is highlighted. Playback stops at the end boundary.
+10. While the drawer is open, every note and chord played (pointer, touch, computer keys, chord mode) is kept in an in-memory rolling buffer of the last 30 seconds, including while the file is playing. Notes older than 30 seconds are dropped. A capture indicator is visible the whole time. A scripted test that plays for over 30 seconds shows the buffer holds exactly the last 30 seconds, and a test confirms nothing from it reaches browser storage, the network or logs. Pause capture stops new notes from entering the buffer (existing notes still age out), and the indicator says so in text. Clear empties the buffer at once without touching an open clip. Reopening the drawer starts with capture on and an empty buffer.
+11. Record snapshots the buffer and opens the clip editor without stopping the file, with boundaries at the first note's start and the last note's release. With nothing played in the last 30 seconds, it shows "Nothing played in the last 30 seconds" and opens nothing. Notes played after Record don't change the open clip. Pressing Record again replaces the clip after confirming when it hasn't been inserted or saved. When the clip's first note was played while the file was playing, the start boundary defaults to the track's bar line at or before that note, and a test with a known track position checks it. Otherwise it defaults to the first note.
+12. The clip editor shows the clip's code with start and end handles on it. Dragging a handle, or moving it with the arrow keys, moves the boundary one grid step at a time. Excluded tokens are visibly dimmed, handles can't cross, and the summary (bars, BPM, grid, sound, notes) updates live. A note timeline shows the whole snapshot as note blocks with bar and beat lines, the dimmed outside region, the playhead, and handles that are the same boundaries as the code's: moving either moves both. The timeline can't edit notes.
+13. Play plays the trimmed clip from the scrub position to the end boundary through the sandboxed player, in the clip's sound at the editor's tempo, stopping Create playback first. Pause holds the position and Play resumes from it. Clicking a token or using the scrub control moves the position, and the playing token is highlighted. Loop is on by default: playback wraps from the end boundary to the start boundary at the clip's whole-bar length until Pause or Stop, and boundary changes apply by the next pass without stopping. With Loop off, playback stops at the end boundary.
 14. Given a scripted sequence of key presses and releases with known timings and chosen boundaries, the clip snaps starts and lengths to the chosen grid **measured from the start boundary**: same-step onsets become a chord, held notes become longer notes, gaps become rests, overlapping notes are cut at the next onset, notes are cut at the end boundary, and the length rounds up to whole bars. Unit tests cover each grid choice, including triplets, and changing tempo or grid re-snaps from raw timings.
 15. Captured timing comes from key-press times, so adding artificial audio latency in a test doesn't change the clip.
 16. Save as pattern saves exactly the trimmed clip's code through the existing Patterns flow and its validation, without closing the clip. Discard or Escape closes the clip and leaves the buffer intact.
@@ -257,8 +267,9 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Decision (product):** inserted takes are written as exact note names with chord stacks, so they play exactly what was heard, and one bar is one cycle under `setcpm(<bpm>/4)`.
 - **Decision (operator, 2026-11-24, #113):** `jvbass` is a pitched Keys sound even though it comes from Dirt samples. It is a narrow curated exception: `piano` remains the default, and no other Dirt entry becomes available without a separate product decision.
 - **Decision (operator, 2026-11-24, #119):** Keys **always captures the last 30 seconds** of playing. **Record** turns the capture into a clip that can be inserted or saved. Before inserting, the user trims the clip by scrubbing, pausing, playing and sliding its start and end boundaries **on the clip's code**. This replaces the count-in and fixed-bar flow.
+- **Decision (operator, 2026-11-24, #119 follow-up):** the clip editor also shows a **note timeline**, with the same boundaries as the code. Clip playback **loops** between the boundaries. A clip played over the running track defaults its start to the **track's bar line**. Capture can be **paused** and **cleared**.
 - **Decision (operator, 2026-11-24, #113):** the Keys sound dialog uses the Sounds panel's collapsible group presentation and search behavior, but remains a picker without Preview, Copy or Insert actions.
-- **Assumptions** are marked inline. The main ones are: drawer closed by default and remembered; 1/16 grid, 120 BPM (or the file's tempo), metronome off and C major by default; 4/4 only; one part per clip; overlapping notes cut at the next onset; capture is memory-only and can't be switched off except by closing the drawer; the clip starts trimmed to its first and last notes; the start boundary is the downbeat; clips round up to whole bars; clip playback plays once and stops Create playback; Save as pattern reuses the existing flow; settings remembered as UI preferences; DAW-style computer key map.
+- **Assumptions** are marked inline. The main ones are: drawer closed by default and remembered; 1/16 grid, 120 BPM (or the file's tempo), metronome off and C major by default; 4/4 only; one part per clip; overlapping notes cut at the next onset; capture is memory-only, can be paused or cleared, and is on again every time the drawer opens; without the track playing, the clip starts trimmed to its first and last notes; the start boundary is the downbeat; clips round up to whole bars; clip playback stops Create playback; changing a clip's tempo drops its alignment with the track; Save as pattern reuses the existing flow; settings remembered as UI preferences; DAW-style computer key map.
 - **For engineering, not product:**
   - how live notes reach the player with low latency, whether by protocol, a dedicated frame or a pre-warmed sound;
   - where the metronome sounds;
@@ -271,7 +282,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 ## Open product questions
 
-1. Should a later version **sync captures to the playing track's cycle position** (and loop/overdub), instead of snapping from the clip's start boundary?
+1. Should a later version **loop or overdub in time with the playing track**? (#119 already aligns a clip's default start to the track's bar line.)
 2. Should chord-mode takes be written as chord names (`chord("<Dm G>").voicing()`, the code standard's preferred harmony form) or scale degrees (`n(...).scale("D:minor")`), at the cost of not reproducing the exact voicing?
 3. Should **MIDI keyboards** (Web MIDI) be supported later? That adds a browser permission prompt.
 4. Should the Create agent be able to read the current key/scale from Keys, for example "write a bassline for what I just recorded"?
@@ -281,7 +292,8 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 - **Latency through the sandbox.** Live playing needs sound in milliseconds. Today the player only receives whole evaluations and previews. If the sandboxed path can't sound a note fast enough, the feature feels broken. Engineering should spike this first.
 - **Trimming on code.** Handles on code text can be fiddly, and re-snapping (tempo or grid changes) moves tokens around under them. Usability needs a real-browser check (#119).
-- **Always-on capture is unexpected.** Users may not realise playing is being kept. The indicator, memory-only storage and clearing on close are the mitigation (#119).
+- **Always-on capture is unexpected.** Users may not realise playing is being kept. The indicator, Pause and Clear, memory-only storage and clearing on close are the mitigation (#119).
+- **Track alignment needs the track's position.** Aligning to the track's bar line needs the playing file's cycle timing from the user-code player, which Keys doesn't use today. Engineering decides how to get it safely (numbers only) (#119).
 - **Timing accuracy.** Main-thread jank (CodeMirror, chat streaming) can delay key events and skew the snapped take. The capture timing source needs care and tests.
 - **Chord and scale correctness.** Wrong diatonic chords, or scale names that Strudel spells differently, would teach users wrong music. They need test coverage against Strudel's own `scale()`.
 - **Keyboard capture conflicts.** Mis-scoped key handling could play notes while the user types code, or block editor shortcuts.
