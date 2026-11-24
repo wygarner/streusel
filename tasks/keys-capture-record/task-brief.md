@@ -160,7 +160,7 @@ PR A leaves the current recorder UI working. The widened `bars` still accepts 1/
 | `apps/web/src/features/keys/recorder.test.tsx` → `capture.test.tsx`, `keys.test.tsx` | Fake-clock tests: the 30-s window, the 2 048 cap, Pause (releases still close notes; contents age out), Clear (open clip untouched), the snapshot not changing after Record, the empty message, the replace and close confirmations, handles by keyboard and pointer (can't cross; minimum one step), dimming, summary updates, tempo/grid re-snap keeping handle times, Save as pattern passing exactly the insert code and keeping the clip open, Discard/Escape keeping the buffer, and no writes from the buffer to storage, network or console (spied). |
 | `apps/web/e2e/keys.spec.ts` | The record → trim → loop → insert flow replaces "record a take, insert it at the cursor…". The inserted code evaluates without error, and its events match the trimmed clip. |
 
-**PR C: note timeline and track bar alignment** (closes #119):
+**PR C: note timeline and track bar alignment** (the closing PR for the Issue):
 
 | Module | Planned change |
 |---|---|
@@ -274,7 +274,7 @@ There are no nested branches. Each branch starts from the current `develop` and 
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification | `enhancement/119-keys-capture-record` | `develop` | Refs #119 | Merged in [#120](https://github.com/wygarner/streusel/pull/120) |
-| Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | This PR, awaiting approval |
+| Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | [#121](https://github.com/wygarner/streusel/pull/121), awaiting approval |
 | PR A: clip model, protocol and player | `enhancement/119-keys-clip-contracts` | `develop` | Refs #119 | Planned |
 | PR B: capture buffer and clip editor (code, transport, loop, save) | `enhancement/119-keys-capture-editor` | `develop` | Refs #119 | Planned |
 | PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Planned |
