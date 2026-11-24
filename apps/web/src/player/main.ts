@@ -34,6 +34,7 @@ import {
   setSlider,
   setupVisuals,
 } from './visuals';
+import { activeRanges, rangesKey } from './highlights';
 
 type SoundData = {
   type?: string;
@@ -167,7 +168,30 @@ const fallbackCatalog = (): CatalogGroup[] =>
   );
 let lastEvalError: unknown = null;
 let lastWidgets: unknown[] = [];
-const drawer = createDrawer();
+/** The Create evaluation whose code is playing, or null (a preview, or stopped): highlights refer to it. */
+let highlightId: string | null = null;
+let lastHighlight = '';
+/** Events of the pattern that played before the current one: their locations refer to older code. */
+let staleHaps = new WeakSet<object>();
+function postHighlights(haps: unknown[], time: number): void {
+  if (highlightId === null) return;
+  let ranges: ReturnType<typeof activeRanges>;
+  try {
+    const current = haps.filter((hap) => typeof hap !== 'object' || !staleHaps.has(hap as object));
+    ranges = activeRanges(current, time);
+  } catch {
+    ranges = [];
+  }
+  const key = rangesKey(ranges);
+  if (key === lastHighlight) return;
+  lastHighlight = key;
+  post({ v: 1, type: 'highlight', id: highlightId, ranges });
+}
+function clearHighlights(): void {
+  highlightId = null;
+  lastHighlight = '';
+}
+const drawer = createDrawer(postHighlights);
 const repl = webaudio.webaudioRepl({
   transpiler,
   onEvalError: (error: unknown) => {
@@ -221,12 +245,19 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   lastEvalError = null;
   lastWidgets = [];
   beforeEvaluate();
+  const previous = new WeakSet<object>(
+    drawer.visibleHaps.filter((hap): hap is object => typeof hap === 'object' && hap !== null),
+  );
   await repl.evaluate(msg.code);
   if (lastEvalError) {
     post({ v: 1, type: 'error', id: msg.id, code: 'eval', message: errorMessage(lastEvalError) });
     return;
   }
   const { visual, sliders } = afterEvaluate(lastWidgets);
+  // A failed evaluation keeps the old pattern (and its id) playing; only success switches.
+  highlightId = msg.id;
+  lastHighlight = '';
+  staleHaps = previous;
   post({ v: 1, type: 'sliders', id: msg.id, sliders });
   post({ v: 1, type: 'playing', id: msg.id, visual });
 }
@@ -261,6 +292,7 @@ async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promi
   cancelPreview();
   repl.stop();
   clearVisuals();
+  clearHighlights();
   const entry = findCatalogEntry(msg.group, msg.name);
   if (!entry) {
     console.warn('Sound preview rejected', { group: msg.group, name: msg.name });
@@ -328,6 +360,7 @@ window.addEventListener('message', (event) => {
     document.body.classList.remove('blocked');
     repl.stop();
     clearVisuals();
+    clearHighlights();
     post({ v: 1, type: 'stopped' });
     return;
   }

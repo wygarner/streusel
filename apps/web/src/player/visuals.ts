@@ -102,10 +102,14 @@ export function setupVisuals(): Record<string, unknown> {
   return { ...draw, sliderWithID };
 }
 
-/** Runs `onPaint` painters (pitchwheel, spiral, punchcard) the way strudel.cc's editor does. */
-export function createDrawer(): draw.Drawer {
+/**
+ * Runs `onPaint` painters (pitchwheel, spiral, punchcard) the way strudel.cc's editor does. `onFrame`
+ * sees every frame's events first (playback highlighting, #97).
+ */
+export function createDrawer(onFrame?: (haps: unknown[], time: number) => void): draw.Drawer {
   return new draw.Drawer(
     (haps: unknown[], time: number, drawer: { drawTime: number[] }, painters: Painter[]) => {
+      onFrame?.(haps, time);
       if (painters.length === 0) return;
       const ctx = draw.getDrawContext() as CanvasRenderingContext2D;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);

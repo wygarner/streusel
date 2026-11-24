@@ -9,7 +9,8 @@ import {
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { SliderId } from '../../protocol/player';
-import type { SliderSet } from '../player/usePlayer';
+import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
+import { playbackHighlights, setHighlights } from './playback-highlights';
 import {
   formatSliderValue,
   setSliders,
@@ -82,6 +83,7 @@ export function CodeEditor({
   className,
   sliders,
   onSlider,
+  highlights,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -96,6 +98,8 @@ export function CodeEditor({
   sliders?: SliderSet | null;
   /** A dragged slider's value, to send to the player. */
   onSlider?: (sliderId: SliderId, value: number) => void;
+  /** What the player is sounding now (#97): marked in the code while it plays. */
+  highlights?: SubscribeHighlights;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -163,6 +167,7 @@ export function CodeEditor({
     extensions.current = [
       basicSetup,
       sliderWidgets(handlers),
+      playbackHighlights(),
       javascript(),
       EditorView.lineWrapping,
       readOnly.current.of(EditorState.readOnly.of(false)),
@@ -224,6 +229,12 @@ export function CodeEditor({
       effects: setSliders.of({ code: sliders?.code ?? '', sliders: sliders?.sliders ?? [] }),
     });
   }, [sliders]);
+
+  // Playback highlights: effect-only transactions, so no history, no onChange and no selection change.
+  useEffect(() => {
+    if (!highlights) return;
+    return highlights((next) => view.current?.dispatch({ effects: setHighlights.of(next) }));
+  }, [highlights]);
 
   // Other outside changes to `value` (the stopgap AI panel): swap the document without history.
   useEffect(() => {

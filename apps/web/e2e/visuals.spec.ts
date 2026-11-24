@@ -53,7 +53,8 @@ test.beforeEach(async ({ page }) => {
     window.addEventListener('message', (event) => {
       if (event.origin !== 'null') return;
       const type = (event.data as { type?: unknown } | null)?.type;
-      if (typeof type === 'string') seen.push(type);
+      // Highlights stream every frame while playing (#97); they say nothing about restarts.
+      if (typeof type === 'string' && type !== 'highlight') seen.push(type);
     });
   });
   await page.goto('/');
@@ -182,4 +183,45 @@ test('a new track plays its four-on-the-floor starter with kick and hats sliders
   await expect(frame).not.toHaveClass(/h-0/);
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
   await page.getByRole('button', { name: 'Stop' }).click();
+});
+
+/** The text of every highlighted token in the editor right now. */
+const highlighted = (page: Page) =>
+  page.locator('.cm-strudel-playing').evaluateAll((els) => els.map((el) => el.textContent ?? ''));
+/** The same, without the sound name (`.s("sawtooth")` is mini-notation too, and sounds all along). */
+const notes = async (page: Page) => (await highlighted(page)).filter((t) => t !== 'sawtooth');
+
+test('the playing note is highlighted in the code, in turn, and Stop clears it (#97)', async ({
+  page,
+}) => {
+  await setEditor(page, 'note("c3 e3 g3 b3").s("sawtooth")');
+  await play(page);
+
+  const seen = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        const now = await notes(page);
+        // One note at a time, and only ever one of the four notes.
+        expect(now.length).toBeLessThanOrEqual(1);
+        for (const text of now) {
+          expect(['c3', 'e3', 'g3', 'b3']).toContain(text);
+          seen.add(text);
+        }
+        return seen.size;
+      },
+      { timeout: 10_000, intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(3);
+
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.locator('.cm-strudel-playing')).toHaveCount(0);
+});
+
+test('a chord symbol is highlighted while its chord plays (#97)', async ({ page }) => {
+  await setEditor(page, 'chord("<Am C>").voicing().s("sawtooth")');
+  await play(page);
+  await expect
+    .poll(async () => (await notes(page)).join(','), { timeout: 10_000 })
+    .toMatch(/^(Am|C)$/);
 });

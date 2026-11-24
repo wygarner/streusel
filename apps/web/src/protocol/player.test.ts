@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  MAX_HIGHLIGHTS,
   ParentToPlayer,
   PlayerToParent,
   readFromParent,
@@ -156,6 +157,35 @@ describe('player protocol', () => {
       ParentToPlayer.safeParse({ v: 1, type: 'slider', sliderId: 'slider_1', value: 1, code: 'x' })
         .data,
     ).toEqual({ v: 1, type: 'slider', sliderId: 'slider_1', value: 1 });
+  });
+
+  it('accepts highlight ranges only as bounded integer pairs, at most MAX_HIGHLIGHTS', () => {
+    const msg = (ranges: unknown) => ({ v: 1, type: 'highlight', id: 'e1', ranges });
+    expect(
+      PlayerToParent.safeParse(
+        msg([
+          [0, 2],
+          [5, 9],
+        ]),
+      ).success,
+    ).toBe(true);
+    expect(PlayerToParent.safeParse(msg([])).success).toBe(true);
+    for (const bad of [
+      [[2, 2]],
+      [[3, 1]],
+      [[-1, 2]],
+      [[0, 2_000_000]],
+      [[0.5, 2]],
+      [[0, 2, 3]],
+      [['0', '2']],
+      [{ from: 0, to: 2 }],
+      'nope',
+    ])
+      expect(PlayerToParent.safeParse(msg(bad)).success).toBe(false);
+    const many = Array.from({ length: MAX_HIGHLIGHTS + 1 }, (_, i) => [i, i + 1]);
+    expect(PlayerToParent.safeParse(msg(many)).success).toBe(false);
+    // No code text can ride along.
+    expect(PlayerToParent.parse({ ...msg([[0, 1]]), code: 'x' })).toEqual(msg([[0, 1]]));
   });
 
   it('truncates long error text', () => {
