@@ -2,7 +2,7 @@
 title: "Keys: always-on 30-second capture and trimmable clips"
 type: enhancement
 issue: 119
-status: awaiting-approval
+status: approved
 ---
 
 # Task brief: always-on capture and trimmable clips in Keys
@@ -15,7 +15,7 @@ status: awaiting-approval
 
 ## Approval gate
 
-**Human approval:** pending. Do not start implementation until the operator approves this plan (an explicit "implement" from the operator counts as approval).
+**Human approval:** approved by the operator on 2026-11-24 after merging planning PR #121, with the explicit instruction to implement.
 
 ## Outcome and scope
 
@@ -274,8 +274,8 @@ There are no nested branches. Each branch starts from the current `develop` and 
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification | `enhancement/119-keys-capture-record` | `develop` | Refs #119 | Merged in [#120](https://github.com/wygarner/streusel/pull/120) |
-| Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | [#121](https://github.com/wygarner/streusel/pull/121), awaiting approval |
-| PR A: clip model, protocol and player | `enhancement/119-keys-clip-contracts` | `develop` | Refs #119 | Planned |
+| Engineering plan | `docs/119-keys-capture-record-task-brief` | `develop` | Refs #119 | Merged in [#121](https://github.com/wygarner/streusel/pull/121); approved by the operator 2026-11-24 |
+| PR A: clip model, protocol and player | `enhancement/119-keys-clip-contracts` | `develop` | Refs #119 | Awaiting engineering review |
 | PR B: capture buffer and clip editor (code, transport, loop, save) | `enhancement/119-keys-capture-editor` | `develop` | Refs #119 | Planned |
 | PR C: note timeline and track bar alignment | `enhancement/119-keys-clip-timeline` | `develop` | the final implementation PR closes the Issue | Planned |
 

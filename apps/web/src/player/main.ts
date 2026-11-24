@@ -5,7 +5,7 @@ import * as tonal from '@strudel/tonal';
 import { getFontBufferSource, registerSoundfonts, setSoundfontUrl } from '@strudel/soundfonts';
 import { transpiler } from '@strudel/transpiler';
 import * as webaudio from '@strudel/webaudio';
-import { barMs, GRID_STEPS, takeCode, type Take } from '@streusel/pattern-gen';
+import { barMs, GRID_STEPS, takePlaybackCode, type Take } from '@streusel/pattern-gen';
 import {
   readFromParent,
   SoundName,
@@ -35,6 +35,7 @@ import {
   setSlider,
   setupVisuals,
 } from './visuals';
+import { trackClock } from './clock';
 import { activeRanges, rangesKey } from './highlights';
 import { KeysVoices, Metronome } from './keys';
 
@@ -271,7 +272,19 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   staleHaps = previous;
   post({ v: 1, type: 'sliders', id: msg.id, sliders });
   post({ v: 1, type: 'playing', id: msg.id, visual });
+  // The scheduler re-anchors on its next tick after a start or tempo change (#119).
+  setTimeout(postClock, CLOCK_FIRST_MS);
 }
+
+/** Where the playing track is, for Keys' clip alignment (#119). Only Create's player evaluates. */
+const CLOCK_FIRST_MS = 250;
+const CLOCK_EVERY_MS = 2_000;
+function postClock(): void {
+  if (highlightId === null) return;
+  const clock = trackClock(repl.scheduler, ctx);
+  if (clock) post({ v: 1, type: 'clock', id: highlightId, ...clock });
+}
+setInterval(postClock, CLOCK_EVERY_MS);
 function findCatalogEntry(group: GroupId, name: string): CatalogEntry | null {
   const found = catalog.find((candidate) => candidate.id === group);
   return found?.status === 'ok'
@@ -314,9 +327,11 @@ async function playFixed(
   msg: Extract<ParentToPlayer, { type: 'preview' | 'take' }>,
   entry: CatalogEntry | null,
   code: () => string,
-  durationMs: number,
+  /** Stop after this long, or null to play until `stop` or another sound (a looping clip, #119). */
+  durationMs: number | null,
   label: 'Sound preview' | 'Keys take',
 ): Promise<void> {
+  const generation = ++fixedGeneration;
   cancelPreview();
   // One sound at a time: a preview or a take also ends notes held on Keys (#100).
   keys.allOff();
@@ -355,12 +370,37 @@ async function playFixed(
     });
     return;
   }
-  post({ v: 1, type: 'playing', id: msg.id });
+  if (label === 'Keys take') {
+    // When the first step is heard, for the clip editor's playhead (#119). The scheduler starts
+    // cycle 0 on its first tick; reading it then gives the exact time, or null if it can't.
+    const started = await takeStartedAt();
+    // A `stop` or another sound while waiting supersedes this one: no reply, and no stop timer that
+    // could cut the newer sound short.
+    if (generation !== fixedGeneration) return;
+    post({ v: 1, type: 'playing', id: msg.id, ...started });
+  } else {
+    post({ v: 1, type: 'playing', id: msg.id });
+  }
+  if (durationMs === null) return;
   previewTimer = setTimeout(() => {
     previewTimer = null;
     repl.stop();
     post({ v: 1, type: 'stopped', id: msg.id });
   }, durationMs);
+}
+/** Bumped by each preview or take and by `stop`, so a superseded one stops replying (#119). */
+let fixedGeneration = 0;
+/** Epoch ms when the just-started take's cycle 0 is heard, as `{ at }`, or `{}` if unknown. */
+async function takeStartedAt(): Promise<{ at?: number }> {
+  for (let i = 0; i < 20; i++) {
+    const clock = trackClock(repl.scheduler, ctx);
+    if (clock) {
+      const at = clock.at - (clock.cycle / clock.cps) * 1000;
+      return Number.isFinite(at) && at > 0 ? { at } : {};
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return {};
 }
 async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promise<void> {
   const entry = findCatalogEntry(msg.group, msg.name);
@@ -371,7 +411,10 @@ async function preview(msg: Extract<ParentToPlayer, { type: 'preview' }>): Promi
 function keysEntry(group: GroupId, name: string): CatalogEntry | null {
   return findCatalogEntry(group, name);
 }
-/** Plays a Keys take once: the player writes its code from the validated numbers (#100). */
+/**
+ * Plays a Keys take or clip: the player writes its code from the validated numbers (#100). It starts at
+ * step `from` and, with `loop`, repeats until `stop` or another sound (#119).
+ */
 async function take(msg: Extract<ParentToPlayer, { type: 'take' }>): Promise<void> {
   const entry = keysEntry(msg.group, msg.name);
   const shape: Take = {
@@ -380,16 +423,22 @@ async function take(msg: Extract<ParentToPlayer, { type: 'take' }>): Promise<voi
     stepsPerBar: GRID_STEPS[msg.grid],
     steps: msg.steps,
   };
+  const from = msg.from ?? 0;
   const code = () =>
-    `setcpm(${msg.bpm}/4)\n${
-      takeCode(shape, {
-        sound: entry!.name,
-        bpm: msg.bpm,
-        root: msg.root,
-        scale: msg.scale,
-      }) ?? 'silence'
-    }`;
-  await playFixed(msg, entry, code, msg.bars * barMs(msg.bpm) + 500, 'Keys take');
+    takePlaybackCode(
+      shape,
+      { sound: entry!.name, bpm: msg.bpm, root: msg.root, scale: msg.scale },
+      from,
+      !msg.loop,
+    );
+  const stepMs = barMs(msg.bpm) / GRID_STEPS[msg.grid];
+  await playFixed(
+    msg,
+    entry,
+    code,
+    msg.loop ? null : (msg.steps.length - from) * stepMs + 500,
+    'Keys take',
+  );
 }
 /** Loads a Keys sound so the first note doesn't wait. Answers `loaded` or `error`. */
 async function keysLoad(msg: Extract<ParentToPlayer, { type: 'keys-load' }>): Promise<void> {
@@ -491,7 +540,12 @@ window.addEventListener('message', (event) => {
       console.warn('Keys metronome rejected');
     return;
   }
+  if (msg.type === 'metronome-off') {
+    metronome.stop();
+    return;
+  }
   if (msg.type === 'stop') {
+    fixedGeneration++;
     pending = null;
     keys.allOff();
     metronome.stop();

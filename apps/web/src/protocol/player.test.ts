@@ -1,6 +1,10 @@
+import { MAX_CLIP_BARS } from '@streusel/pattern-gen';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  MAX_CLOCK_CPS,
+  MAX_CLOCK_CYCLE,
   MAX_HIGHLIGHTS,
+  MAX_TAKE_STEPS,
   ParentToPlayer,
   PlayerToParent,
   readFromParent,
@@ -266,5 +270,77 @@ describe('Keys messages (#100)', () => {
     expect(ok(take({ group: 'dirt-samples', name: 'casio' }))).toBe(false);
     expect(ok(take({ code: 'evil()' }))).toBe(true); // unknown keys are stripped
     expect(ParentToPlayer.parse(take({ code: 'evil()' }))).not.toHaveProperty('code');
+  });
+});
+
+describe('Keys clip messages (#119)', () => {
+  const ok = (m: unknown) => ParentToPlayer.safeParse(m).success;
+  const fromPlayer = (m: unknown) => PlayerToParent.safeParse(m).success;
+  /** A take of `bars` quarter-note bars with one note. */
+  const take = (bars: number, over: Record<string, unknown> = {}) => ({
+    v: 1,
+    type: 'take',
+    id: 'k3',
+    group: 'piano',
+    name: 'piano',
+    bpm: 120,
+    grid: '1/4',
+    bars,
+    root: 'C',
+    scale: 'major',
+    steps: Array.from({ length: bars * 4 }, (_, i) => (i === 0 ? [{ midi: 60, len: 1 }] : [])),
+    ...over,
+  });
+
+  it('accepts clips of 1 to MAX_CLIP_BARS whole bars, up to MAX_TAKE_STEPS steps', () => {
+    expect(MAX_CLIP_BARS).toBe(32);
+    expect(MAX_TAKE_STEPS).toBe(768);
+    for (const bars of [1, 3, 5, 17, 32]) expect(ok(take(bars))).toBe(true);
+    expect(ok(take(0))).toBe(false);
+    expect(ok(take(33))).toBe(false);
+    expect(ok({ ...take(2), bars: 1.5 })).toBe(false);
+    const finest = {
+      ...take(32),
+      grid: '1/16t',
+      steps: Array.from({ length: 768 }, () => []),
+    };
+    expect(ok(finest)).toBe(true);
+  });
+
+  it('accepts from and loop, with from inside the take', () => {
+    expect(ok(take(2, { from: 0, loop: true }))).toBe(true);
+    expect(ok(take(2, { from: 7, loop: false }))).toBe(true);
+    expect(ok(take(2, { from: 8 }))).toBe(false); // 8 steps: 0–7
+    expect(ok(take(2, { from: -1 }))).toBe(false);
+    expect(ok(take(2, { from: 1.5 }))).toBe(false);
+    expect(ok(take(2, { loop: 'yes' }))).toBe(false);
+  });
+
+  it('accepts a continuous metronome and metronome-off', () => {
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1.7e12, bpm: 120 })).toBe(true);
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: 1.7e12, bpm: 120, beats: 0 })).toBe(
+      false,
+    );
+    expect(ok({ v: 1, type: 'metronome', id: 'k2', startAt: Number.NaN, bpm: 120 })).toBe(false);
+    expect(ok({ v: 1, type: 'metronome-off' })).toBe(true);
+    expect(ParentToPlayer.parse({ v: 1, type: 'metronome-off', extra: 1 })).toEqual({
+      v: 1,
+      type: 'metronome-off',
+    });
+  });
+
+  it('accepts playing with an epoch start, and a bounded numbers-only clock', () => {
+    expect(fromPlayer({ v: 1, type: 'playing', id: 'k3', at: 1.7e12 })).toBe(true);
+    expect(fromPlayer({ v: 1, type: 'playing', id: 'k3', at: -1 })).toBe(false);
+    const clock = { v: 1, type: 'clock', id: 'e1', at: 1.7e12, cycle: 12.5, cps: 0.5 };
+    expect(fromPlayer(clock)).toBe(true);
+    expect(fromPlayer({ ...clock, cycle: -1 })).toBe(false);
+    expect(fromPlayer({ ...clock, cycle: MAX_CLOCK_CYCLE + 1 })).toBe(false);
+    expect(fromPlayer({ ...clock, cps: 0 })).toBe(false);
+    expect(fromPlayer({ ...clock, cps: MAX_CLOCK_CPS + 1 })).toBe(false);
+    expect(fromPlayer({ ...clock, at: Number.NaN })).toBe(false);
+    expect(fromPlayer({ ...clock, cps: Number.POSITIVE_INFINITY })).toBe(false);
+    expect(fromPlayer({ ...clock, cycle: '3' })).toBe(false);
+    expect(PlayerToParent.parse({ ...clock, code: 'evil()' })).not.toHaveProperty('code');
   });
 });

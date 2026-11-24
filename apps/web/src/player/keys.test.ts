@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  contextTimeToEpoch,
   epochToContextTime,
+  METRONOME_TICK_MS,
   KEY_LEAD_SECONDS,
   KeysVoices,
   MAX_HOLD_SECONDS,
@@ -209,5 +211,94 @@ describe('Metronome', () => {
     expect(m.start(900, 120, 4, 1_000)).toBe(false);
     expect(m.start(7_000, 120, 4, 1_000)).toBe(false);
     expect(oscs).toHaveLength(0);
+  });
+});
+
+describe('contextTimeToEpoch (#119)', () => {
+  it('inverts epochToContextTime with and without an output timestamp', () => {
+    const stamped = {
+      currentTime: 10,
+      getOutputTimestamp: () => ({ contextTime: 9.9, performanceTime: performance.now() - 100 }),
+    };
+    const epoch = performance.timeOrigin + performance.now() + 750;
+    expect(contextTimeToEpoch(stamped, epochToContextTime(stamped, epoch))).toBeCloseTo(epoch, 0);
+    const plain = {
+      currentTime: 10,
+      getOutputTimestamp: () => ({ contextTime: 0, performanceTime: 0 }),
+      outputLatency: 0.02,
+    };
+    expect(contextTimeToEpoch(plain, epochToContextTime(plain, 2_000, 1_000), 1_000)).toBeCloseTo(
+      2_000,
+      6,
+    );
+  });
+});
+
+describe('Metronome, continuous (#119)', () => {
+  function ctx() {
+    const starts: number[] = [];
+    const oscs: { stop: ReturnType<typeof vi.fn> }[] = [];
+    const c = {
+      currentTime: 0,
+      destination: {},
+      getOutputTimestamp: () => ({ contextTime: 0, performanceTime: 0 }),
+      createOscillator: () => {
+        const o = {
+          frequency: { value: 0 },
+          connect: (g: unknown) => g,
+          start: (t: number) => starts.push(t),
+          stop: vi.fn(),
+          onended: null,
+        };
+        oscs.push(o);
+        return o;
+      },
+      createGain: () => ({ gain: fakeParam(), connect: (n: unknown) => n, disconnect: vi.fn() }),
+    };
+    return { c, starts, oscs };
+  }
+
+  it('clicks on every beat for as long as it runs, past the bounded 36, until stopped', () => {
+    vi.useFakeTimers();
+    try {
+      const { c, starts } = ctx();
+      const m = new Metronome(c as unknown as AudioContext);
+      const now = 1_000_000;
+      // 240 BPM: a beat every 0.25 s, the first at 0.1 s.
+      expect(m.start(now + 100, 240, undefined, now)).toBe(true);
+      expect(m.running).toBe(true);
+      for (let i = 0; i < 120; i++) {
+        c.currentTime += METRONOME_TICK_MS / 1000;
+        vi.advanceTimersByTime(METRONOME_TICK_MS);
+      }
+      // 12 s of ticks schedule beats up to 12.2 s: 0.1 + 0.25 k ≤ 12.2 → 49 clicks, each once.
+      expect(starts).toHaveLength(49);
+      expect(new Set(starts.map((t) => t.toFixed(6))).size).toBe(49);
+      expect(starts[48]).toBeCloseTo(12.1, 6);
+      m.stop();
+      expect(m.running).toBe(false);
+      c.currentTime += 1;
+      vi.advanceTimersByTime(1000);
+      expect(starts).toHaveLength(49);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('skips beats a late tick missed instead of bunching them', () => {
+    vi.useFakeTimers();
+    try {
+      const { c, starts } = ctx();
+      const m = new Metronome(c as unknown as AudioContext);
+      expect(m.start(1_000_000, 120, undefined, 1_000_000)).toBe(true);
+      const before = starts.length;
+      // The page stalls for 2 s: beats at 0.5–2.0 s have passed.
+      c.currentTime = 2.05;
+      vi.advanceTimersByTime(METRONOME_TICK_MS);
+      expect(starts.slice(before).every((t) => t >= 2.03)).toBe(true);
+      m.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

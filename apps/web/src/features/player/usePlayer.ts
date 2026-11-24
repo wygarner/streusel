@@ -1,3 +1,4 @@
+import type { TrackClock } from '@streusel/pattern-gen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KEYS_ID,
@@ -84,6 +85,11 @@ export function usePlayer() {
   const [keysSound, setKeysSound] = useState<KeysSound | null>(null);
   const keysLoadId = useRef<string | null>(null);
   const takeId = useRef<string | null>(null);
+  // Keys clips (#119): when the playing take's first step was heard (epoch ms; null when the player
+  // couldn't tell), for the clip editor's playhead.
+  const [takeStart, setTakeStart] = useState<{ id: string; at: number | null } | null>(null);
+  // Create (#119): where the playing track is, from its untrusted `clock` messages.
+  const clock = useRef<TrackClock | null>(null);
 
   useEffect(() => {
     const emitHighlights = (highlights: Highlights | null) => {
@@ -136,6 +142,7 @@ export function usePlayer() {
           break;
         case 'playing':
           if (evaluated.current?.id === msg.id) playingCode.current = evaluated.current;
+          if (msg.id === takeId.current) setTakeStart({ id: msg.id, at: msg.at ?? null });
           setStatus({ kind: 'playing' });
           setVisual(msg.visual === true);
           break;
@@ -151,13 +158,24 @@ export function usePlayer() {
             emitHighlights({ evalId: playing.id, code: playing.code, ranges: msg.ranges });
           break;
         }
+        case 'clock':
+          // Only about the evaluation that is playing; anything else is stale.
+          if (playingCode.current?.id === msg.id)
+            clock.current = { at: msg.at, cycle: msg.cycle, cps: msg.cps };
+          break;
         case 'stopped':
           playingCode.current = null;
+          clock.current = null;
+          setTakeStart(null);
           emitHighlights(null);
           setStatus({ kind: 'ready' });
           setVisual(false);
           break;
         case 'error':
+          if (msg.code !== 'audio_blocked') {
+            clock.current = null;
+            setTakeStart(null);
+          }
           setStatus(
             msg.code === 'audio_blocked'
               ? { kind: 'audio_blocked' }
@@ -240,14 +258,36 @@ export function usePlayer() {
     if (target) sendToPlayer(target, { v: 1, type: 'key-off', voice });
   }, []);
 
-  /** Keys: metronome clicks from `startAt` (epoch ms, heard then). */
-  const startMetronome = useCallback((startAt: number, bpm: number, beats: number) => {
+  /**
+   * Keys: metronome clicks from `startAt` (epoch ms, heard then): `beats` of them, or continuously
+   * until `stopMetronome` or `stop` (#119).
+   */
+  const startMetronome = useCallback((startAt: number, bpm: number, beats?: number) => {
     const target = frameRef.current?.contentWindow;
     if (!target) return;
-    sendToPlayer(target, { v: 1, type: 'metronome', id: `k${++seq.current}`, startAt, bpm, beats });
+    sendToPlayer(target, {
+      v: 1,
+      type: 'metronome',
+      id: `k${++seq.current}`,
+      startAt,
+      bpm,
+      ...(beats === undefined ? {} : { beats }),
+    });
   }, []);
 
-  /** Keys: plays a take once. Its `playing`/`stopped`/`error` replies update `status` like a preview. */
+  /** Keys: stops metronome clicks only (#119). */
+  const stopMetronome = useCallback(() => {
+    const target = frameRef.current?.contentWindow;
+    if (target) sendToPlayer(target, { v: 1, type: 'metronome-off' });
+  }, []);
+
+  /** Create: where the playing track is (#119), or null when nothing is playing or it's unknown. */
+  const trackClock = useCallback((): TrackClock | null => clock.current, []);
+
+  /**
+   * Keys: plays a take or clip, from step `from`, looping with `loop` (#119). Its `playing`/`stopped`/
+   * `error` replies update `status` like a preview.
+   */
   const playTake = useCallback((take: TakeToPlay) => {
     const target = frameRef.current?.contentWindow;
     if (!target) return null;
@@ -255,6 +295,7 @@ export function usePlayer() {
     takeId.current = id;
     previewId.current = null;
     setPreviewing(null);
+    setTakeStart(null);
     setStatus({ kind: 'starting' });
     sendToPlayer(target, { v: 1, type: 'take', id, ...take });
     return id;
@@ -264,6 +305,7 @@ export function usePlayer() {
     // Late replies about a preview the user stopped (e.g. one still loading) are stale from now on.
     previewId.current = null;
     takeId.current = null;
+    setTakeStart(null);
     const target = frameRef.current?.contentWindow;
     if (target) sendToPlayer(target, { v: 1, type: 'stop' });
   }, []);
@@ -286,6 +328,9 @@ export function usePlayer() {
     keyOn,
     keyOff,
     startMetronome,
+    stopMetronome,
     playTake,
+    takeStart,
+    trackClock,
   };
 }

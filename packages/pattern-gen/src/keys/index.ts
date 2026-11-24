@@ -1,4 +1,28 @@
 // Keys (#100): music logic for the virtual keyboard. Pure and browser-safe; no Strudel imports.
+export {
+  barLineAtOrBefore,
+  CAPTURE_WINDOW_MS,
+  clipLength,
+  clipView,
+  clockBpm,
+  initialClip,
+  MAX_CLIP_BARS,
+  MAX_CLIP_STEPS,
+  moveEnd,
+  moveStart,
+  quantizeClip,
+  resnap,
+  snapEnd,
+  stepMs,
+  takePlaybackCode,
+  type CapturedEvent,
+  type ClipBounds,
+  type ClipLimits,
+  type ClipOptions,
+  type ClipSpan,
+  type ClipView,
+  type TrackClock,
+} from './clip.js';
 export { diatonicChord, supportsChords, type ChordSize, type DiatonicChord } from './chords.js';
 export {
   barMs,
@@ -33,5 +57,11 @@ export {
   type Scale,
   type ScaleId,
 } from './scales.js';
-export { takeCode, type TakeCodeOptions } from './take-code.js';
+export {
+  takeCode,
+  takeCodeSpans,
+  type TakeCodeOptions,
+  type TakeCodeSpanOptions,
+  type TakeSpan,
+} from './take-code.js';
 export { statedBpm } from './tempo.js';
