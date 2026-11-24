@@ -192,47 +192,98 @@ export function epochToContextTime(
   return ctx.currentTime + (epochMs - nowEpochMs) / 1000 - latency;
 }
 
+/**
+ * The inverse of `epochToContextTime` (#119): the epoch ms at which a sound scheduled for AudioContext
+ * time `contextTime` is heard.
+ */
+export function contextTimeToEpoch(
+  ctx: Pick<AudioContext, 'currentTime' | 'getOutputTimestamp'> & {
+    outputLatency?: number;
+    baseLatency?: number;
+  },
+  contextTime: number,
+  nowEpochMs: number = performance.timeOrigin + performance.now(),
+): number {
+  const stamp = ctx.getOutputTimestamp?.();
+  if (stamp && stamp.performanceTime && stamp.contextTime !== undefined) {
+    const stampEpoch = performance.timeOrigin + stamp.performanceTime;
+    return stampEpoch + (contextTime - stamp.contextTime) * 1000;
+  }
+  const latency = (ctx.outputLatency ?? 0) + (ctx.baseLatency ?? 0);
+  return nowEpochMs + (contextTime - ctx.currentTime + latency) * 1000;
+}
+
 export const METRONOME_LEAD_LIMIT_MS = 5_000;
+/** A continuous metronome schedules clicks this far ahead, checking this often (#119). */
+export const METRONOME_HORIZON_SECONDS = 0.2;
+export const METRONOME_TICK_MS = 100;
 
 /** Metronome clicks: short sine blips, the first beat of each 4/4 bar higher and louder. */
 export class Metronome {
-  private nodes: OscillatorNode[] = [];
+  private nodes = new Set<OscillatorNode>();
+  private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly ctx: AudioContext) {}
 
   /**
-   * Schedules `beats` clicks from `startAt` (epoch ms). Returns false (and schedules nothing) when
-   * `startAt` is in the past or more than 5 s ahead.
+   * Schedules clicks from `startAt` (epoch ms): `beats` of them, or, without `beats`, continuously until
+   * `stop()` (#119). Returns false (and schedules nothing) when `startAt` is in the past or more than 5 s
+   * ahead.
    */
   start(
     startAt: number,
     bpm: number,
-    beats: number,
+    beats?: number,
     now = performance.timeOrigin + performance.now(),
   ): boolean {
     this.stop();
     if (startAt < now - 50 || startAt > now + METRONOME_LEAD_LIMIT_MS) return false;
     const first = epochToContextTime(this.ctx, startAt, now);
     const beat = 60 / bpm;
-    for (let i = 0; i < beats; i++) {
-      const t = Math.max(this.ctx.currentTime, first + i * beat);
-      const accent = i % 4 === 0;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.frequency.value = accent ? 1760 : 1320;
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(accent ? 0.5 : 0.3, t + 0.002);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      osc.connect(gain).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.06);
-      osc.onended = () => gain.disconnect();
-      this.nodes.push(osc);
+    if (beats !== undefined) {
+      for (let i = 0; i < beats; i++)
+        this.click(Math.max(this.ctx.currentTime, first + i * beat), i);
+      return true;
     }
+    let next = 0;
+    const tick = () => {
+      const horizon = this.ctx.currentTime + METRONOME_HORIZON_SECONDS;
+      for (let t = first + next * beat; t <= horizon; t = first + ++next * beat) {
+        // A late tick skips clicks already past rather than bunching them up.
+        if (t >= this.ctx.currentTime - 0.02) this.click(Math.max(this.ctx.currentTime, t), next);
+      }
+    };
+    tick();
+    this.timer = setInterval(tick, METRONOME_TICK_MS);
     return true;
   }
 
+  private click(t: number, index: number): void {
+    const accent = index % 4 === 0;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.frequency.value = accent ? 1760 : 1320;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(accent ? 0.5 : 0.3, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.06);
+    osc.onended = () => {
+      gain.disconnect();
+      this.nodes.delete(osc);
+    };
+    this.nodes.add(osc);
+  }
+
+  /** Whether clicks are running continuously. */
+  get running(): boolean {
+    return this.timer !== null;
+  }
+
   stop(): void {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
     for (const osc of this.nodes) {
       try {
         osc.stop();
@@ -240,6 +291,6 @@ export class Metronome {
         // already stopped
       }
     }
-    this.nodes = [];
+    this.nodes.clear();
   }
 }

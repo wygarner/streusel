@@ -182,3 +182,52 @@ test('the app may connect only to its own origin and the pinned songs path (#54 
     "connect-src 'self' https://raw.githubusercontent.com/eefano/strudel-songs-collection/04ec3d64a841b82b016a3c228a23a8c8ce81af24/",
   );
 });
+
+test('only Create’s player reports the track’s clock, as bounded numbers, while playing (#119)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (window.parent !== window) return;
+    const w = window as Window & { __clocks?: { from: string; data: unknown }[] };
+    w.__clocks = [];
+    window.addEventListener('message', (event) => {
+      const data = event.data as { type?: string };
+      if (event.origin !== 'null' || data?.type !== 'clock') return;
+      const from = [...document.querySelectorAll('iframe')].find(
+        (f) => f.contentWindow === event.source,
+      );
+      w.__clocks!.push({ from: from?.title ?? 'unknown', data });
+    });
+  });
+  await page.goto('/');
+  const play = page.getByRole('button', { name: 'Play' });
+  await expect(play).toBeEnabled({ timeout: 20_000 });
+  await setEditor(page, 'setcpm(120/4)\nnote("c3 e3").s("triangle")');
+  await play.click();
+  const start = page.frameLocator('iframe[title="Pattern player"]').getByRole('button', {
+    name: 'Click to start audio',
+  });
+  if (await start.isVisible().catch(() => false)) await start.click();
+
+  const clocks = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { __clocks: { from: string; data: Record<string, unknown> }[] })
+          .__clocks,
+    );
+  await expect.poll(async () => (await clocks()).length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const all = await clocks();
+  expect(new Set(all.map((c) => c.from))).toEqual(new Set(['Pattern player']));
+  const { data } = all[0]!;
+  expect(Object.keys(data).sort()).toEqual(['at', 'cps', 'cycle', 'id', 'type', 'v']);
+  expect(data.cps).toBeCloseTo(0.5, 6);
+  expect(typeof data.at).toBe('number');
+  expect(data.cycle as number).toBeGreaterThanOrEqual(0);
+
+  // Stopped: no more clocks.
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.waitForTimeout(300);
+  const stoppedAt = (await clocks()).length;
+  await page.waitForTimeout(2_500);
+  expect((await clocks()).length).toBe(stoppedAt);
+});

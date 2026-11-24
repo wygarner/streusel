@@ -298,6 +298,107 @@ test('a take plays once from numbers the player turns into code, then stops', as
   expect((await audio(frame)).starts.length).toBeGreaterThanOrEqual(3);
 });
 
+/** A one-bar 1/4 triangle take message, plus overrides (#119). */
+const clipMessage = (id: string, over: Record<string, unknown> = {}) => ({
+  type: 'take',
+  id,
+  group: 'synths',
+  name: 'triangle',
+  bpm: 240,
+  grid: '1/4',
+  bars: 1,
+  root: 'C',
+  scale: 'major',
+  steps: [
+    [{ midi: 60, len: 1 }],
+    [{ midi: 62, len: 1 }],
+    [{ midi: 64, len: 1 }],
+    [{ midi: 65, len: 1 }],
+  ],
+  ...over,
+});
+
+test('a looping clip keeps playing past one pass until stop, and reports when it started (#119)', async ({
+  page,
+}) => {
+  const frame = await openPlayer(page);
+  await resetAudio(frame);
+  const sentAt = await send(page, clipMessage('k20', { loop: true }));
+  await expect
+    .poll(async () => (await messages(page)).find((m) => m.id === 'k20')?.type, { timeout: 10_000 })
+    .toBe('playing');
+  const playing = (await messages(page)).find((m) => m.id === 'k20') as { at?: number };
+  // When the first step is heard: after the message was sent, and soon after.
+  expect(playing.at).toBeGreaterThan(sentAt);
+  expect(playing.at! - sentAt).toBeLessThan(3_000);
+  // One pass at 240 BPM is 1 s; after 2.5 s more than one pass of four notes has started.
+  await page.waitForTimeout(2_500);
+  expect((await audio(frame)).starts.filter((x) => !x.timer).length).toBeGreaterThan(4);
+  expect((await messages(page)).filter((m) => m.id === 'k20').map((m) => m.type)).toEqual([
+    'playing',
+  ]);
+  await send(page, { type: 'stop' });
+  await expect
+    .poll(async () => (await messages(page)).some((m) => m.type === 'stopped' && !m.id))
+    .toBe(true);
+  const sounding = async () => (await audio(frame)).starts.filter((x) => !x.timer).length;
+  const after = await sounding();
+  await page.waitForTimeout(1_200);
+  expect(await sounding()).toBe(after);
+});
+
+test('a clip plays from a scrub position to its end, then stops (#119)', async ({ page }) => {
+  const frame = await openPlayer(page);
+  await resetAudio(frame);
+  // From step 2 of 4: e4 and f4 only, then stopped.
+  await send(page, clipMessage('k21', { from: 2 }));
+  await expect
+    .poll(async () => (await messages(page)).filter((m) => m.id === 'k21').map((m) => m.type), {
+      timeout: 10_000,
+    })
+    .toEqual(['playing', 'stopped']);
+  const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+  const heard = (midi: number) =>
+    notes.some((n) => n.freq !== null && Math.abs(n.freq - hz(midi)) < 1);
+  const notes = (await audio(frame)).starts.filter((s) => !s.timer && s.freq !== null);
+  expect([60, 62, 64, 65].map(heard)).toEqual([false, false, true, true]);
+});
+
+test('the player accepts a 32-bar clip (#119)', async ({ page }) => {
+  await openPlayer(page);
+  const steps = Array.from({ length: 32 * 4 }, (_, i) => (i === 0 ? [{ midi: 60, len: 1 }] : []));
+  await send(page, clipMessage('k22', { bars: 32, steps, loop: true }));
+  await expect
+    .poll(async () => (await messages(page)).find((m) => m.id === 'k22')?.type, { timeout: 10_000 })
+    .toBe('playing');
+  await send(page, { type: 'stop' });
+});
+
+test('a continuous metronome clicks past 36 beats and stops on metronome-off (#119)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const frame = await openPlayer(page);
+  await load(page, 'k23', 'synths', 'triangle');
+  await resetAudio(frame);
+  const startAt = await page.evaluate(() => performance.timeOrigin + performance.now() + 300);
+  await send(page, { type: 'metronome', id: 'k24', startAt, bpm: 240 });
+  // 240 BPM: 4 clicks a second, so 40 clicks take about 10 s.
+  await expect
+    .poll(async () => (await audio(frame)).starts.filter((s) => !s.timer).length, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(36);
+  const clicks = (await audio(frame)).starts.filter((s) => !s.timer);
+  const gaps = clicks.slice(1).map((c, i) => c.when - clicks[i]!.when);
+  for (const gap of gaps) expect(gap).toBeCloseTo(0.25, 2);
+  await send(page, { type: 'metronome-off' });
+  await page.waitForTimeout(400); // clicks already scheduled within the 0.2 s horizon may sound
+  const after = (await audio(frame)).starts.filter((s) => !s.timer).length;
+  await page.waitForTimeout(1_000);
+  expect((await audio(frame)).starts.filter((s) => !s.timer).length).toBe(after);
+});
+
 test('a preview-only player refuses Keys sounds outside its catalog or eligible pairs', async ({
   page,
 }) => {

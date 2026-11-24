@@ -4,10 +4,11 @@ import {
   GRID_STEPS,
   GRIDS,
   MAX_BPM,
+  MAX_CLIP_BARS,
+  MAX_CLIP_STEPS,
   MIN_BPM,
   ROOTS,
   SCALE_IDS,
-  TAKE_BARS,
 } from '@streusel/pattern-gen';
 import { z } from 'zod';
 import { GROUP_IDS } from '../sounds/sources';
@@ -104,12 +105,18 @@ export const Midi = z.number().int().min(0).max(127);
 /** Ids of Keys requests that get a reply (`keys-load`, `take`), like previews' `p…`. */
 export const KEYS_ID = /^k\d{1,12}$/;
 const keysId = z.string().regex(KEYS_ID);
-/** Count-in plus the longest take: 4 + 8 bars × 4 beats. */
+/** A bounded run of clicks: count-in plus the longest fixed take (4 + 8 bars × 4 beats). */
 export const MAX_METRONOME_BEATS = 36;
-const MAX_TAKE_STEPS = Math.max(...TAKE_BARS) * Math.max(...Object.values(GRID_STEPS));
+/** The longest clip or take, on the finest grid (#119). */
+export const MAX_TAKE_STEPS = MAX_CLIP_STEPS;
 const bpm = z.number().finite().min(MIN_BPM).max(MAX_BPM);
+/** Epoch ms (`performance.timeOrigin + performance.now()`), the clock key events and the metronome share. */
+const epochMs = z.number().finite().positive();
 
-/** A Keys take as numbers only: the player writes its code itself (`takeCode`), as it does for previews. */
+/**
+ * A Keys take or clip as numbers only: the player writes its code itself (`takeCode`), as it does for
+ * previews. `from` starts playback at that step; `loop` repeats it until `stop` or another take (#119).
+ */
 export const TakeMessage = z
   .object({
     v,
@@ -119,7 +126,7 @@ export const TakeMessage = z
     name: SoundName,
     bpm,
     grid: z.enum(GRIDS),
-    bars: z.literal(TAKE_BARS),
+    bars: z.number().int().min(1).max(MAX_CLIP_BARS),
     root: z.enum(ROOTS),
     scale: z.enum(SCALE_IDS),
     steps: z
@@ -127,11 +134,19 @@ export const TakeMessage = z
         z.array(z.object({ midi: Midi, len: z.number().int().min(1).max(MAX_TAKE_STEPS) })).max(8),
       )
       .max(MAX_TAKE_STEPS),
+    from: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_TAKE_STEPS - 1)
+      .optional(),
+    loop: z.boolean().optional(),
   })
   .refine(
     (t) =>
       t.steps.length === t.bars * GRID_STEPS[t.grid] &&
-      t.steps.every((slot, i) => slot.every((n) => i + n.len <= t.steps.length)),
+      t.steps.every((slot, i) => slot.every((n) => i + n.len <= t.steps.length)) &&
+      (t.from ?? 0) < t.steps.length,
     { message: 'bad take shape' },
   )
   .refine((t) => isKeysSound(t), { message: 'sound is not eligible for Keys' });
@@ -165,18 +180,24 @@ export const ParentToPlayer = z.discriminatedUnion('type', [
     .object({ v, type: z.literal('keys-load'), id: keysId, group: KeysGroupId, name: SoundName })
     .refine((m) => isKeysSound(m), { message: 'sound is not eligible for Keys' }),
   /**
-   * Metronome clicks for a Keys recording: `beats` quarter notes at `bpm`, the first heard at `startAt`
-   * (epoch ms, `performance.timeOrigin + performance.now()`), accenting each bar's first beat.
+   * Keys metronome clicks at `bpm`, the first heard at `startAt` (epoch ms), accenting each bar's first
+   * beat: `beats` clicks, or without `beats` continuously until `metronome-off`, `stop` or another
+   * `metronome` (#119).
    */
   z.object({
     v,
     type: z.literal('metronome'),
     id: keysId,
-    startAt: z.number().finite().positive(),
+    startAt: epochMs,
     bpm,
-    beats: z.number().int().min(1).max(MAX_METRONOME_BEATS),
+    beats: z.number().int().min(1).max(MAX_METRONOME_BEATS).optional(),
   }),
-  /** Play a recorded take once (answered by `playing`, then `stopped` with the same id). */
+  /** Stops metronome clicks only: held notes and take playback go on (#119). */
+  z.object({ v, type: z.literal('metronome-off') }),
+  /**
+   * Play a take or clip (answered by `playing`, then `stopped` with the same id when it ends; a looping
+   * clip ends only on `stop` or another take).
+   */
   TakeMessage,
 ]);
 export type ParentToPlayer = z.infer<typeof ParentToPlayer>;
@@ -189,12 +210,38 @@ export const PLAYER_ERROR_CODES = [
   'unknown_sound',
 ] as const;
 
+/** Bounds of the `clock` message: far beyond any real session, small enough to stay exact. */
+export const MAX_CLOCK_CYCLE = 1e7;
+export const MAX_CLOCK_CPS = 10;
+
 /** Player → parent. */
 export const PlayerToParent = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('ready') }),
   z.object({ v, type: z.literal('catalog'), groups: z.array(CatalogGroup).max(16) }),
-  /** `visual`: the evaluated code draws a Strudel visual, so Create shows the player below the editor. */
-  z.object({ v, type: z.literal('playing'), id, visual: z.boolean().optional() }),
+  /**
+   * `visual`: the evaluated code draws a Strudel visual, so Create shows the player below the editor.
+   * `at` (Keys takes, #119): epoch ms when the take's first step is heard, for the clip editor's playhead.
+   */
+  z.object({
+    v,
+    type: z.literal('playing'),
+    id,
+    visual: z.boolean().optional(),
+    at: epochMs.optional(),
+  }),
+  /**
+   * Where Create's playing track is (#119), sent only by Create's player while an evaluation plays:
+   * `cycle` is heard at epoch ms `at`, at `cps` cycles per second. Untrusted numbers: Keys uses them only
+   * to place a clip's default start on the track's bar line.
+   */
+  z.object({
+    v,
+    type: z.literal('clock'),
+    id,
+    at: epochMs,
+    cycle: z.number().finite().min(0).max(MAX_CLOCK_CYCLE),
+    cps: z.number().finite().positive().max(MAX_CLOCK_CPS),
+  }),
   /** The sliders in the code just evaluated (empty when there are none). Untrusted: rendered as numbers only. */
   z.object({
     v,
