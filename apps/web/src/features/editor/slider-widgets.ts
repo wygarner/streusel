@@ -1,7 +1,8 @@
 // Draggable controls for Strudel's `slider(value, min, max, step?)` in Create's plain CodeMirror (#68, E8).
 // The player reports each slider's position in the code it evaluated; nothing here evaluates code.
-// A control sits right after the slider's value literal. Dragging rewrites the literal (one undo step per
-// gesture) and reports the value, which the workspace sends to the player.
+// A control sits right before the slider's value literal, so rewriting the literal (which can change its
+// length) never moves the control under the pointer (#109). Dragging rewrites the literal (one undo step
+// per gesture) and reports the value, which the workspace sends to the player.
 import { SLIDER_STEP } from '@streusel/shared';
 import {
   Annotation,
@@ -103,6 +104,10 @@ export const sliderField = StateField.define<PlacedSlider[]>({
   },
 });
 
+function sameControl(a: SliderSpec, b: SliderSpec): boolean {
+  return a.sliderId === b.sliderId && a.min === b.min && a.max === b.max && a.step === b.step;
+}
+
 class SliderWidget extends WidgetType {
   constructor(
     readonly spec: SliderSpec,
@@ -112,11 +117,19 @@ class SliderWidget extends WidgetType {
     super();
   }
 
-  // Same slider and bounds: keep the DOM, so a drag isn't interrupted when the literal is rewritten.
   override eq(other: SliderWidget): boolean {
-    const a = this.spec;
-    const b = other.spec;
-    return a.sliderId === b.sliderId && a.min === b.min && a.max === b.max && a.step === b.step;
+    return sameControl(this.spec, other.spec) && this.value === other.value;
+  }
+
+  // Same slider and bounds: keep the DOM, so a drag isn't interrupted when the literal is rewritten,
+  // and move the thumb to the number now in the code (#109: it went stale after an undo or a gesture end).
+  override updateDOM(dom: HTMLElement): boolean {
+    const input = dom.querySelector('input');
+    if (!input || input.dataset.sliderId !== this.spec.sliderId) return false;
+    if (Number(input.min) !== this.spec.min || Number(input.max) !== this.spec.max) return false;
+    if (input.step !== String(this.spec.step ?? SLIDER_STEP)) return false;
+    if (Number(input.value) !== this.value) input.value = String(this.value);
+    return true;
   }
 
   override toDOM(view: EditorView): HTMLElement {
@@ -166,8 +179,8 @@ function decorations(state: EditorState, handlers: SliderHandlers): DecorationSe
     .map((s) =>
       Decoration.widget({
         widget: new SliderWidget(s.spec, Number(state.sliceDoc(s.from, s.to)), handlers),
-        side: 1,
-      }).range(s.to),
+        side: -1,
+      }).range(s.from),
     )
     .sort((a, b) => a.from - b.from);
   return Decoration.set(ranges);
