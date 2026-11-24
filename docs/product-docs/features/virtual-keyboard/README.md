@@ -36,7 +36,7 @@ The operator writing tracks in Create on their own localhost Streusel, mainly on
 
 From left to right, or wrapped at narrow widths:
 
-- **Sound**: the selected sound's name, plus a control that opens a searchable list of **pitched** sounds from the catalog. That means synths, piano, General MIDI, VCSL instruments and wavetables. Drum-machine banks and one-shot sample sets aren't listed. *(Default: `piano`.)*
+- **Sound**: the selected sound's name, plus a control that opens a **dialog** (a modal, so the drawer never clips it; #107) with a searchable list of **pitched** sounds from the catalog. Escape or Cancel closes it, and focus returns to the control. That means synths, piano, General MIDI, VCSL instruments and wavetables. Drum-machine banks and one-shot sample sets aren't listed. *(Default: `piano`.)*
 - **Key and scale**: a root note (C to B, with sharps or flats) and a scale. *(Default: C major.)*
 - **Chord mode** toggle, with a **Triads / 7ths** choice. *(Default: off, triads.)*
 - **Octave** down and up, showing the current range (for example "C3–B4").

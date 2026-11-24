@@ -418,3 +418,22 @@ test('record a take, insert it at the cursor, and it plays without an error', as
   await expect(status).toHaveText('Playing', { timeout: 15_000 });
   await expect(page.getByText('The pattern has an error.')).toHaveCount(0);
 });
+
+test('the sound selector is a modal, fully on screen, and choosing loads the sound (#107)', async ({
+  page,
+}) => {
+  await openDrawer(page);
+  await page.getByRole('button', { name: /^Sound:/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a sound' });
+  await expect(dialog).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  await dialog.getByRole('searchbox', { name: 'Search pitched sounds' }).fill('bass');
+  await dialog.getByRole('button', { name: 'gm_acoustic_bass', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('gm_acoustic_bass', {
+    timeout: 15_000,
+  });
+});
