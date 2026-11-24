@@ -170,6 +170,10 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 *Added 2026-11-23 (Wyatt), #88.* A sixth tab, **Reference**, after Sounds: browse, search and read Strudel's function reference at the player's pinned version, and Copy or Insert a function's examples (Insert follows the rules above; nothing plays). Spec: [Strudel reference tab](../strudel-reference/README.md).
 
+### Keys drawer
+
+*Planned 2026-11-23 (Wyatt), #100.* A **Keys** toggle in the editor toolbar opens a drawer under the editor with a virtual keyboard: pick a sound and a scale, play notes or scale chords, record a take live, and insert it at the cursor. Spec: [Keys](../virtual-keyboard/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
