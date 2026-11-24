@@ -217,8 +217,8 @@ No nested branches: every branch is cut from `develop` and targets `develop`.
 | [#102](https://github.com/wygarner/streusel/pull/102) | `new-feature/100-virtual-keyboard-task-brief` | this task brief | Refs #100 (**merged**) |
 | [#103](https://github.com/wygarner/streusel/pull/103) | `new-feature/100-keys-core` | `pattern-gen` keys module and tests | Refs #100 (**merged**) |
 | [#104](https://github.com/wygarner/streusel/pull/104) | `new-feature/100-keys-player` | spike, protocol, player Keys audio, latency e2e | Refs #100 (**merged**) |
-| [#105](https://github.com/wygarner/streusel/pull/105) | `new-feature/100-keys-drawer` | drawer, playing, prefs | Refs #100 |
-| 4 | `new-feature/100-keys-recording` | recording, take, Insert, docs | **closes #100** |
+| [#105](https://github.com/wygarner/streusel/pull/105) | `new-feature/100-keys-drawer` | drawer, playing, prefs | Refs #100 (**merged**) |
+| [#106](https://github.com/wygarner/streusel/pull/106) | `new-feature/100-keys-recording` | recording, take, Insert, docs | **closes #100** |
 
 ## Open engineering points (not product decisions)
 

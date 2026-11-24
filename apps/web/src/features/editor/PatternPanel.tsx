@@ -40,6 +40,7 @@ export function PatternPanel({
   stopRef,
   drawer,
   below,
+  playDisabledReason,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -72,12 +73,15 @@ export function PatternPanel({
     height: number;
     minHeight: number;
     maxHeight: number;
-    onOpenChange(open: boolean): void;
+    /** Dragged open or shut. Closing may be refused (resolve false): the drawer then reopens. */
+    onOpenChange(open: boolean): void | Promise<boolean>;
     onHeightChange(height: number): void;
     content: ReactNode;
   };
   /** Shown under the editor (and drawer), above this player: e.g. another player's frame. */
   below?: ReactNode;
+  /** When set, Play is disabled and this says why (e.g. while Keys records, #100). */
+  playDisabledReason?: string;
 }) {
   const { frameRef, status, play, stop, visual, sliders, setSlider, subscribeHighlights } =
     usePlayer();
@@ -155,7 +159,10 @@ export function PatternPanel({
             onPlay?.();
             play(code);
           }}
-          disabled={empty || status.kind === 'loading' || status.kind === 'starting'}
+          disabled={
+            empty || status.kind === 'loading' || status.kind === 'starting' || !!playDisabledReason
+          }
+          title={playDisabledReason}
         >
           {status.kind === 'playing' ? 'Update' : 'Play'}
         </Button>
@@ -190,7 +197,13 @@ export function PatternPanel({
             if (!meta.isUserInteraction || !p) return;
             const px = p.isCollapsed() ? 0 : p.getSize().inPixels;
             if (px > 0) drawer.onHeightChange(px);
-            if (px > 0 !== drawer.open) drawer.onOpenChange(px > 0);
+            if (px > 0 !== drawer.open) {
+              const answer = drawer.onOpenChange(px > 0);
+              if (answer)
+                void answer.then((closed) => {
+                  if (!closed) p.resize(drawer.height);
+                });
+            }
           }}
         >
           <ResizablePanel id="code" minSize={96}>

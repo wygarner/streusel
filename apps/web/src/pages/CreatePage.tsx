@@ -25,6 +25,7 @@ import { PanelSheet } from '../features/workspace/PanelSheet';
 import { SidePanel } from '../features/workspace/SidePanel';
 import { useIsDesktop } from '../features/workspace/useIsDesktop';
 import { PANEL_MAX, usePanelPrefs } from '../features/workspace/usePanelPrefs';
+import { useConfirm } from '../features/tracks/useConfirm';
 import { PageHeading } from './PageHeading';
 
 const PANEL_ID = 'create-side-panel';
@@ -83,6 +84,24 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const { waitForCatalog, markNeeded } = sounds;
   // The Keys drawer (#100) plays through the preview-only sound player, so opening it mounts that.
   const keysPrefs = useKeysPrefs();
+  const [keysRecording, setKeysRecording] = useState(false);
+  const [keysPendingTake, setKeysPendingTake] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  /** Closes the drawer, asking first if a take hasn't been inserted. Resolves whether it closed. */
+  const closeKeys = async () => {
+    if (keysPendingTake) {
+      const ok = await confirm({
+        title: 'Close Keys and discard the take?',
+        description: 'The take hasn’t been inserted into the file, so it will be lost.',
+        confirmLabel: 'Discard and close',
+        destructive: true,
+      });
+      if (!ok) return false;
+    }
+    keysPrefs.setOpen(false);
+    return true;
+  };
+  const toggleKeys = () => (keysPrefs.open ? void closeKeys() : keysPrefs.setOpen(true));
   useEffect(() => {
     if (keysPrefs.open) markNeeded();
   }, [keysPrefs.open, markNeeded]);
@@ -121,6 +140,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onSelectionChange={setHasSelection}
       onPlay={() => stopSoundsRef.current?.()}
       stopRef={stopCreateRef}
+      playDisabledReason={keysRecording ? 'Recording on Keys' : undefined}
       drawer={{
         id: KEYS_ID,
         label: 'Keys drawer',
@@ -129,7 +149,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
         height: desktop ? keysPrefs.height : phoneKeysHeight(window.innerHeight),
         minHeight: KEYS_HEIGHT_MIN,
         maxHeight: desktop ? KEYS_HEIGHT_MAX : Math.round(window.innerHeight * 0.8),
-        onOpenChange: keysPrefs.setOpen,
+        onOpenChange: (open) => (open ? keysPrefs.setOpen(true) : closeKeys()),
         onHeightChange: desktop ? keysPrefs.setHeight : () => undefined,
         content: (
           <div id={KEYS_ID} className="h-full min-h-0">
@@ -138,6 +158,11 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               settings={keysPrefs.settings}
               update={keysPrefs.update}
               active={active && keysPrefs.open}
+              code={code}
+              insert={(text) => editor.current?.insert(text)}
+              stopCreate={stopCreate}
+              onRecordingChange={setKeysRecording}
+              onPendingTake={setKeysPendingTake}
             />
           </div>
         ),
@@ -205,7 +230,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
             variant={keysPrefs.open ? 'default' : 'outline'}
             aria-expanded={keysPrefs.open}
             aria-controls={KEYS_ID}
-            onClick={() => keysPrefs.setOpen(!keysPrefs.open)}
+            onClick={toggleKeys}
           >
             <Piano className="size-4" aria-hidden />
             Keys
@@ -236,6 +261,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       <PageHeading route="create" title="Create" srOnly>
         Write Strudel patterns by hand or with AI.
       </PageHeading>
+      {confirmDialog}
       {status && (
         <p
           className={

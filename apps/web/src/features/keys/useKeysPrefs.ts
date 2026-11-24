@@ -1,4 +1,4 @@
-import { ROOTS, SCALE_IDS } from '@streusel/pattern-gen';
+import { GRIDS, ROOTS, SCALE_IDS, TAKE_BARS } from '@streusel/pattern-gen';
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
 import { readStored, STORAGE_KEYS, writeStored } from '../../lib/storage';
@@ -21,6 +21,10 @@ export const KeysSettings = z.object({
   chordMode: z.boolean(),
   chordSize: z.enum(['triad', 'seventh']),
   octave: z.number().int().min(MIN_OCTAVE).max(MAX_OCTAVE),
+  /** Recording (PR 4): bars per take, the grid, and whether the metronome clicks. */
+  bars: z.literal(TAKE_BARS),
+  grid: z.enum(GRIDS),
+  metronome: z.boolean(),
 });
 export type KeysSettings = z.infer<typeof KeysSettings>;
 
@@ -31,6 +35,9 @@ export const DEFAULT_KEYS_SETTINGS: KeysSettings = {
   chordMode: false,
   chordSize: 'triad',
   octave: DEFAULT_OCTAVE,
+  bars: 2,
+  grid: '1/16',
+  metronome: true,
 };
 
 /** Stored settings, field by field: anything missing or invalid is the default. */

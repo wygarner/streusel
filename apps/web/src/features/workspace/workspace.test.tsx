@@ -548,4 +548,40 @@ describe('Keys drawer (#100)', () => {
     expect(view()).toBe(before);
     expect(doc()).toBe('note("c3 e3")');
   });
+
+  it('disables Create’s Play while Keys records, and enables it again after', async () => {
+    fakeApi({});
+    const user = renderApp();
+    await user.click(toggle());
+    const frame = screen.getByTitle('Panel sound player') as HTMLIFrameElement;
+    const player = frame.contentWindow!;
+    const posted = vi.spyOn(player, 'postMessage');
+    const send = (data: unknown) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: player }));
+      });
+    send({
+      v: 1,
+      type: 'catalog',
+      groups: [{ id: 'piano', status: 'ok', entries: [{ name: 'piano' }] }],
+    });
+    send({ v: 1, type: 'ready' });
+    await waitFor(() =>
+      expect(posted).toHaveBeenCalledWith(expect.objectContaining({ type: 'keys-load' }), '*'),
+    );
+    const load = posted.mock.calls.find(([m]) => (m as { type: string }).type === 'keys-load')!;
+    send({ v: 1, type: 'loaded', id: (load[0] as { id: string }).id });
+
+    const play = within(screen.getByRole('toolbar', { name: 'Track' })).getByRole('button', {
+      name: 'Play',
+    });
+    // Record is enabled once the sound has loaded.
+    const record = await screen.findByRole('button', { name: 'Record' });
+    await waitFor(() => expect(record).toBeEnabled());
+    await user.click(record);
+    expect(play).toBeDisabled();
+    expect(play).toHaveAttribute('title', 'Recording on Keys');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(play).not.toHaveAttribute('title');
+  });
 });
