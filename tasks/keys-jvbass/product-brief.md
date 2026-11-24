@@ -28,6 +28,8 @@ After this enhancement, a user can find and choose `jvbass` in Keys and use ever
 ## Scope
 
 - Add `jvbass` to the searchable Keys sound picker, labelled within the Dirt samples group.
+- Format the picker like the Create Sounds panel: catalog-order collapsible group sections with labels and eligible-sound counts, only the first eligible group initially expanded, and accessible disclosure controls.
+- During search, hide groups without matches and expand groups with matches; allow a matching group to be collapsed, and restore the prior non-search expansion state when search is cleared.
 - Treat `jvbass` as pitched for all existing Keys behaviors: loading, held notes, hand-played chords, chord mode, recording, take playback and insertion.
 - Keep catalog validation and existing failure behavior: if the trusted catalog does not contain or cannot load `jvbass`, show the normal text failure and keep the previous sound active.
 - Keep `piano` as the default sound and preserve a user's valid remembered sound preference.
@@ -40,26 +42,32 @@ After this enhancement, a user can find and choose `jvbass` in Keys and use ever
 - Making the full Dirt group, drum machines, drum pads or arbitrary one-shots playable from Keys.
 - Changing the Sounds catalog, its upstream sample maps, sample hosting, licenses or attribution.
 - Changing the starter track, inserted take notation, Keys UI layout, scales, chords or recording rules.
+- Adding Preview, Copy or Insert actions to the sound picker; it adopts the Sounds panel's grouped disclosure presentation, not its actions.
 - Adding APIs, server work, AI behavior, browser-storage keys, database changes or configuration switches.
 
 ## User-visible requirements
 
-1. Searching the Keys sound dialog for `jvbass` shows one selectable result under Dirt samples.
-2. Choosing `jvbass` makes it the active Keys sound after it loads; during loading and on failure, the existing status and fallback behavior remain unchanged.
-3. Pointer, touch and computer-key presses play and release `jvbass` notes under the existing Keys rules.
-4. Chord mode plays `jvbass` triads and sevenths exactly as it does with other sounds.
-5. A user can record a `jvbass` take, play it once, and insert it. The inserted code names `jvbass` and otherwise follows the existing take format.
-6. No other Dirt entry appears in the picker or is accepted through the Keys playback or take paths.
-7. `piano` remains the default for a user without a valid remembered sound preference.
+1. The modal groups eligible sounds in catalog order. Each group header shows its label and eligible-sound count and is an accessible expand/collapse control. Only the first eligible group starts expanded.
+2. Search remains case-insensitive and partial across all eligible groups. Matching groups are visible and expanded, groups without matches are hidden, and the user can collapse a matching group. Clearing search restores the prior non-search expansion state.
+3. Searching the Keys sound dialog for `jvbass` shows one selectable result under Dirt samples.
+4. Choosing `jvbass` makes it the active Keys sound after it loads; during loading and on failure, the existing status and fallback behavior remain unchanged.
+5. Pointer, touch and computer-key presses play and release `jvbass` notes under the existing Keys rules.
+6. Chord mode plays `jvbass` triads and sevenths exactly as it does with other sounds.
+7. A user can record a `jvbass` take, play it once, and insert it. The inserted code names `jvbass` and otherwise follows the existing take format.
+8. No other Dirt entry appears in the picker or is accepted through the Keys playback or take paths.
+9. `piano` remains the default for a user without a valid remembered sound preference.
+10. The modal remains a sound selector and does not show Preview, Copy or Insert actions.
 
 ## Acceptance criteria
 
-1. With the trusted Dirt catalog available, a case-insensitive partial search finds `jvbass` under Dirt samples and selecting it succeeds.
-2. Held-note release, simultaneous notes and chord mode work with `jvbass` without changing the existing Keys latency budget.
-3. Record, Play take and Insert work with `jvbass`; the inserted snippet evaluates and reproduces the take through the sandboxed player.
-4. Representative non-`jvbass` Dirt entries remain absent from search and are rejected if a caller attempts to use them in any Keys message.
-5. A missing or failed `jvbass` load produces the existing accessible text error, does not replace the active sound, and does not expose sample URLs or other unsafe details.
-6. Existing Keys accessibility, focus isolation, sandbox isolation, startup budget and privacy checks continue to pass.
+1. Without a search, eligible group sections follow catalog order, show their eligible-sound counts, and only the first starts expanded. Their controls expose expansion state and work from the keyboard.
+2. A case-insensitive partial search hides groups without matches and opens every matching group; groups remain individually collapsible during search, and clearing search restores the earlier non-search expansion state.
+3. With the trusted Dirt catalog available, searching finds `jvbass` under Dirt samples and selecting it succeeds.
+4. Held-note release, simultaneous notes and chord mode work with `jvbass` without changing the existing Keys latency budget.
+5. Record, Play take and Insert work with `jvbass`; the inserted snippet evaluates and reproduces the take through the sandboxed player.
+6. Representative non-`jvbass` Dirt entries remain absent from search and are rejected if a caller attempts to use them in any Keys message.
+7. A missing or failed `jvbass` load produces the existing accessible text error, does not replace the active sound, and does not expose sample URLs or other unsafe details.
+8. Existing Keys accessibility, focus isolation, sandbox isolation, startup budget and privacy checks continue to pass.
 
 ## Privacy and security
 
@@ -77,6 +85,8 @@ After this enhancement, a user can find and choose `jvbass` in Keys and use ever
 - **Product:** show `jvbass` under Dirt samples rather than disguising its source as a synth or another group.
 - **Product:** `jvbass` gets the complete existing Keys workflow; it is not playback-only.
 - **Product:** `piano` remains the default.
+- **Operator, 2026-11-24:** format the modal like the Sounds panel, with collapsible group sections.
+- **Product:** match the Sounds panel's catalog order, counts, initial expansion and search-time disclosure behavior. Keep the modal selection-only, without Preview, Copy or Insert actions.
 
 ## Assumptions
 
@@ -88,6 +98,7 @@ After this enhancement, a user can find and choose `jvbass` in Keys and use ever
 
 - How to represent a sound-level pitched exception without weakening the typed player protocol for all Dirt entries.
 - Where the curated eligibility rule lives so the picker, stored-preference validation, live-note loading, take playback and player-side rejection cannot drift.
+- Whether to reuse the existing Sounds disclosure component or extract shared presentation behavior while keeping the two surfaces' different actions and eligible catalogs.
 - Which focused protocol, player, picker and browser tests best prove both the positive `jvbass` path and rejection of other Dirt entries.
 
 These are implementation and contract-design choices. The required product result is the same whichever representation engineering chooses.
@@ -102,3 +113,4 @@ None blocking. Any proposal to add more Dirt instruments requires a separate pro
 2. Broadening a group enum instead of checking the sound name could accidentally expose every Dirt entry.
 3. Eligibility rules duplicated across the parent and player could drift, causing remembered preferences or take playback to fail.
 4. Sample-loading or pitch behavior could differ from synths across the keyboard range; focused browser coverage is needed without changing the existing latency promise.
+5. Reimplementing the Sounds panel's disclosure state separately could make the two search and accessibility behaviors drift later.

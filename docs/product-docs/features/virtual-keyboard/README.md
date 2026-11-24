@@ -37,6 +37,8 @@ The operator writing tracks in Create on their own localhost Streusel, mainly on
 From left to right, or wrapped at narrow widths:
 
 - **Sound**: the selected sound's name, plus a control that opens a **dialog** (a modal, so the drawer never clips it; #107) with a searchable list of **pitched** sounds from the catalog. Escape or Cancel closes it, and focus returns to the control. That means synths, piano, General MIDI, VCSL instruments, wavetables, and the curated Dirt instrument `jvbass` (#113). `jvbass` appears under the Dirt samples group, so its source is clear. Drum-machine banks and other Dirt or one-shot sample sets aren't listed. *(Default: `piano`.)*
+  - The list uses the same grouped disclosure layout as the Create **Sounds** panel: groups stay in catalog order, each header shows its label and eligible-sound count, and its entries can be expanded or collapsed with an accessible control. Only the first eligible group starts expanded.
+  - Search continues across every eligible group. While searching, groups without matches disappear and groups with matches expand so results are immediately visible; the user may still collapse a matching group. Clearing search restores the non-search expansion state. The modal remains selection-only: it does not gain the Sounds panel's Preview, Copy or Insert actions.
 - **Key and scale**: a root note (C to B, with sharps or flats) and a scale. *(Default: C major.)*
 - **Chord mode** toggle, with a **Triads / 7ths** choice. *(Default: off, triads.)*
 - **Octave** down and up, showing the current range (for example "C3–B4").
@@ -178,7 +180,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 
 **Sound, scale and playing**
 
-4. The sound list shows only pitched catalog sounds and is searchable (case-insensitive, partial). Searching for `jvbass` finds it under Dirt samples; choosing it supports held notes, chords, recording, take playback and insertion like any other Keys sound. No other Dirt entry is shown or accepted. A sound that fails to load is reported in text, and the previous sound keeps working.
+4. The sound list shows only pitched catalog sounds and is searchable (case-insensitive, partial). Sounds use collapsible, accessible group sections in catalog order, with the group label and eligible-sound count; only the first group starts expanded. Search hides empty groups and expands matching groups, and clearing it restores the prior non-search expansion state. Searching for `jvbass` finds it under Dirt samples; choosing it supports held notes, chords, recording, take playback and insertion like any other Keys sound. No other Dirt entry is shown or accepted. A sound that fails to load is reported in text, and the previous sound keeps working.
 5. Choosing a root and scale marks in-scale keys and the root distinctly, without relying on colour alone. It also writes the scale's notes as text. Every listed scale name is accepted by Strudel's `scale()` (checked by a test).
 6. Pressing and holding a key with the pointer, touch or the mapped computer key sounds that note until release, and lights the key. Several held keys sound together. Computer keys play notes only while the keyboard area has focus: typing in the editor, chat or any input never plays a note (checked by a test).
 7. In chord mode, each in-scale key plays its diatonic triad, or seventh chord with 7ths selected, and is labelled with the chord symbol. Out-of-scale keys are disabled and explain why. Chromatic disables chord mode. Unit tests cover the chord for every degree of at least major, natural minor, harmonic minor and dorian.
@@ -222,6 +224,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Decision (operator, 2026-11-23):** chords come from **chord mode based on the chosen scale**: one key plays that degree's diatonic chord. Holding several keys by hand also works.
 - **Decision (product):** inserted takes are written as exact note names with chord stacks, so they play exactly what was heard, and one bar is one cycle under `setcpm(<bpm>/4)`.
 - **Decision (operator, 2026-11-24, #113):** `jvbass` is a pitched Keys sound even though it comes from Dirt samples. It is a narrow curated exception: `piano` remains the default, and no other Dirt entry becomes available without a separate product decision.
+- **Decision (operator, 2026-11-24, #113):** the Keys sound dialog uses the Sounds panel's collapsible group presentation and search behavior, but remains a picker without Preview, Copy or Insert actions.
 - **Assumptions** are marked inline. The main ones are: drawer closed by default and remembered; 2 bars, 1/16 grid, 120 BPM (or the file's tempo), metronome on and C major by default; 4/4 only; one-bar count-in; one part per take; overlapping notes cut at the next onset; keys can sound over the playing track, but recording stops it; Play take plays once; settings remembered as UI preferences; DAW-style computer key map.
 - **For engineering, not product:**
   - how live notes reach the player with low latency, whether by protocol, a dedicated frame or a pre-warmed sound;
