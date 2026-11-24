@@ -195,7 +195,7 @@ None. The operator settled the piano-roll default, the import sliders and the vi
 
 ## Risks
 
-- **Visuals and sliders are new to the player.** Strudel's inline widgets and highlighting normally come from `@strudel/codemirror`, which Streusel avoids because it bundles the evaluator. Rebuilding sliders across the sandbox boundary is the biggest engineering unknown.
+- **Visuals and sliders are new to the player.** Strudel's inline widgets and highlighting normally come from `@strudel/codemirror`, which Streusel avoids because it bundles the evaluator. Rebuilding sliders across the sandbox boundary is the biggest engineering unknown. Playback highlighting is specified separately in [Playback highlighting](../playback-highlighting/README.md) (#97).
 - **Prompt compliance.** The agent may drift from the standard on long tracks. The eval needs conformance checks, not just checks that the code plays.
 - **Readability trade-off.** Objects, sliders and colours add lines. A short loop may become longer than the user expects.
 - **Player budgets.** Drawing packages may push the player's startup time or bundle size past the measured budgets ([player-sandbox.md § Samples](../../../system-docs/engineering/player-sandbox.md)).
