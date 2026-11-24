@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -207,14 +207,31 @@ describe('KeysDrawer', () => {
     const { sent } = setup();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Sound:/ }));
-    const list = screen.getByRole('searchbox', { name: 'Search pitched sounds' }).parentElement!;
+    // A modal (#107): not inside the drawer, so the drawer's scroll area can't clip it.
+    const list = screen.getByRole('dialog', { name: 'Choose a sound' });
+    expect(screen.getByRole('region', { name: 'Keys' })).not.toContainElement(list);
     expect(within(list).queryByText('RolandTR808')).toBeNull();
     expect(within(list).queryByText('casio')).toBeNull();
     await user.type(screen.getByRole('searchbox', { name: 'Search pitched sounds' }), 'EPIANO');
     await user.click(within(list).getByRole('button', { name: 'gm_epiano1' }));
     expect(sent.at(-1)).toEqual(['load', 'gm', 'gm_epiano1']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.pointerDown(key(/^C3/), { pointerId: 4 });
     expect(sent.at(-1)).toEqual(['on', 0, 'gm', 'gm_epiano1', 48]);
+  });
+
+  it('closes the sound dialog with Escape and returns focus to the Sound button', async () => {
+    setup();
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: /Sound:/ });
+    await user.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole('searchbox', { name: 'Search pitched sounds' })).toHaveFocus(),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Radix restores focus asynchronously.
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('keeps the previous sound when a new one fails to load, and says so', async () => {
