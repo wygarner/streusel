@@ -119,7 +119,7 @@ The durable product doc and product brief were already updated in PR #114. No re
 - `previewTemplate('dirt-samples', ...)` remains `one-shot`; general Sounds previews do not become pitched.
 - `piano` remains the default. Invalid remembered values fall back only for the invalid field, as today.
 - A failed new load leaves the previous sound active and reports accessible text. Closing the dialog still clears search and returns focus to the Sound button.
-- Keys note hold/release, 64-voice limit, latency budget (median ≤ 40 ms, p95 ≤ 70 ms), chord expansion, recording timing, take shape, one-sound-at-a-time behavior, and insertion notation remain unchanged.
+- Keys note hold/release, 64-voice limit, latency budget (median ≤ 40 ms, p95 ≤ 70 ms), chord expansion, recording timing, take shape, one-sound-at-a-time behavior, and insertion notation remain unchanged. Because `jvbass` is a finite sample, its live Keys voice loops until key-up or the existing 20-second safety cap; general previews and take notation remain unchanged.
 - Sounds page/tab preview, copy, Insert, unavailable-source behavior, grouping, and search behavior remain unchanged after the shared disclosure extraction.
 - No API, database, queue, migration, containment-switch, environment-variable, alert, or deployment behavior changes.
 
@@ -191,7 +191,8 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 |---|---|---|---|---|
 | Product specification | `enhancement/113-keys-jvbass` | `develop` | Refs #113 | Merged in [#114](https://github.com/wygarner/streusel/pull/114) |
 | Engineering plan | `docs/113-keys-jvbass-task-brief` | `develop` | Refs #113 | Merged in [#115](https://github.com/wygarner/streusel/pull/115); approved by the operator 2026-11-24 |
-| Implementation | `enhancement/113-keys-jvbass-implementation` | `develop` | **Closes #113** | Awaiting engineering review in [#116](https://github.com/wygarner/streusel/pull/116) |
+| Implementation | `enhancement/113-keys-jvbass-implementation` | `develop` | **Closes #113** | Merged in [#116](https://github.com/wygarner/streusel/pull/116) |
+| Held-note sustain fix | `bug-fix/113-jvbass-sustain` | `develop` | Refs #113 | Awaiting engineering review in [#117](https://github.com/wygarner/streusel/pull/117) |
 
 Only the implementation PR closes the Issue. Engineering reviews it against this brief and the product brief. Neither the planning PR nor implementation PR may be merged without explicit human approval, and red CI must never be approved or merged.
 

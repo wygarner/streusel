@@ -18,6 +18,7 @@ type AudioLog = {
     freq: number | null;
     /** A sample's natural length in seconds (it can't sound longer unless looped), or null. */
     buffer: number | null;
+    loop: boolean;
   }[];
   stops: { node: number; epoch: number; when: number; now: number }[];
   releases: { epoch: number; now: number }[];
@@ -55,6 +56,7 @@ async function instrument(page: Page) {
             this instanceof AudioBufferSourceNode && this.buffer && !this.loop
               ? this.buffer.duration / this.playbackRate.value
               : null,
+          loop: this instanceof AudioBufferSourceNode && this.loop,
         });
         return start.call(this, when ?? 0, ...rest);
       } as typeof proto.start;
@@ -165,6 +167,12 @@ test('a held key sounds until release, for synths, samples and soundfonts', asyn
     const ours = new Set(held.starts.filter((s) => !s.timer).map((s) => s.node));
     expect(ours.size, `${name} started a sound`).toBeGreaterThan(0);
     expect(held.releases, `${name} is still held`).toHaveLength(0);
+    if (name === 'jvbass') {
+      expect(
+        held.starts.some((start) => ours.has(start.node) && start.loop),
+        'jvbass loops while held',
+      ).toBe(true);
+    }
     // Every stop scheduled so far for this note is the hold cap, or a sample's natural end.
     for (const stop of held.stops.filter((s) => ours.has(s.node))) {
       const started = held.starts.find((s) => s.node === stop.node)!;

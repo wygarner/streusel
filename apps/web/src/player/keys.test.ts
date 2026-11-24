@@ -70,6 +70,17 @@ describe('KeysVoices', () => {
     expect(voices.size).toBe(1);
   });
 
+  it('can loop a curated sample for the full live key hold', async () => {
+    const { voices, triggers } = setup();
+    expect(await voices.on(0, 'piano', 62, { loop: true })).toBe(true);
+    expect(triggers[0]?.value).toEqual({
+      s: 'piano',
+      note: 62,
+      duration: MAX_HOLD_SECONDS,
+      loop: true,
+    });
+  });
+
   it('holds until key-off, then fades and stops every source', async () => {
     const { voices, gains, handles } = setup();
     await voices.on(0, 'piano', 62);
