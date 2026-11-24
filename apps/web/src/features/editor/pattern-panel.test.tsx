@@ -77,6 +77,40 @@ describe('sandboxed player', () => {
   });
 });
 
+describe('playback highlighting', () => {
+  // In CODE, `bd` is at 13–15 and `sd` at 16–18.
+  const marks = () =>
+    [...document.querySelectorAll('.cm-strudel-playing')].map((m) => m.textContent);
+
+  it('marks what the playing evaluation reports, and Stop clears it', async () => {
+    const { user, fromPlayer } = setup();
+    fromPlayer({ v: 1, type: 'ready' });
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    // Before `playing`, highlights have nothing to refer to.
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[13, 15]] });
+    expect(marks()).toEqual([]);
+    fromPlayer({ v: 1, type: 'playing', id: 'e1' });
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[13, 15]] });
+    expect(marks()).toEqual(['bd']);
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[16, 18]] });
+    expect(marks()).toEqual(['sd']);
+    fromPlayer({ v: 1, type: 'stopped' });
+    expect(marks()).toEqual([]);
+  });
+
+  it('ignores highlights for another evaluation, or with a bad shape', async () => {
+    const { user, fromPlayer } = setup();
+    fromPlayer({ v: 1, type: 'ready' });
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    fromPlayer({ v: 1, type: 'playing', id: 'e1' });
+    fromPlayer({ v: 1, type: 'highlight', id: 'p9', ranges: [[13, 15]] });
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[15, 13]] });
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[13.5, 15]] });
+    fromPlayer({ v: 1, type: 'highlight', id: 'e1', ranges: [[13, 15]] }, { source: window });
+    expect(marks()).toEqual([]);
+  });
+});
+
 describe('export', () => {
   it('copies the code to the clipboard', async () => {
     const { user } = setup();

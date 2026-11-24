@@ -4,6 +4,7 @@ import {
   sendToPlayer,
   type CatalogGroup,
   type GroupId,
+  type HighlightRange,
   type PLAYER_ERROR_CODES,
   type SliderId,
   type SliderSpec,
@@ -33,6 +34,18 @@ export interface SliderSet {
   sliders: SliderSpec[];
 }
 
+/** What is sounding now: ranges of `code` (the code of the evaluation that is playing). */
+export interface Highlights {
+  /** The evaluation the ranges belong to. */
+  evalId: string;
+  code: string;
+  ranges: HighlightRange[];
+}
+/** Called with each new set of highlights, or null when playback stops. */
+export type HighlightListener = (highlights: Highlights | null) => void;
+/** Subscribes to highlights; returns the unsubscribe function. */
+export type SubscribeHighlights = (listener: HighlightListener) => () => void;
+
 /** Parent side of the sandboxed player. All traffic goes through the typed protocol. */
 export function usePlayer() {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
@@ -49,8 +62,15 @@ export function usePlayer() {
   // Slider drags are sent at most once per animation frame, latest value per slider.
   const pendingSliders = useRef(new Map<SliderId, number>());
   const sliderFrame = useRef<number | null>(null);
+  // The evaluation the player reported playing, and its code: highlights refer to it (#97). Delivered
+  // to listeners directly, not through React state, as they can arrive every animation frame.
+  const playingCode = useRef<{ id: string; code: string } | null>(null);
+  const highlightListeners = useRef(new Set<HighlightListener>());
 
   useEffect(() => {
+    const emitHighlights = (highlights: Highlights | null) => {
+      for (const listener of highlightListeners.current) listener(highlights);
+    };
     const onMessage = (event: MessageEvent) => {
       const player = frameRef.current?.contentWindow ?? null;
       const msg = readFromPlayer(event, player);
@@ -78,6 +98,7 @@ export function usePlayer() {
           setStatus({ kind: 'ready' });
           break;
         case 'playing':
+          if (evaluated.current?.id === msg.id) playingCode.current = evaluated.current;
           setStatus({ kind: 'playing' });
           setVisual(msg.visual === true);
           break;
@@ -87,7 +108,15 @@ export function usePlayer() {
             setSliders({ evalId: msg.id, code: sent.code, sliders: msg.sliders });
           break;
         }
+        case 'highlight': {
+          const playing = playingCode.current;
+          if (playing && playing.id === msg.id)
+            emitHighlights({ evalId: playing.id, code: playing.code, ranges: msg.ranges });
+          break;
+        }
         case 'stopped':
+          playingCode.current = null;
+          emitHighlights(null);
           setStatus({ kind: 'ready' });
           setVisual(false);
           break;
@@ -146,6 +175,13 @@ export function usePlayer() {
     sendToPlayer(target, { v: 1, type: 'preview', id, group, name });
   }, []);
 
+  const subscribeHighlights = useCallback<SubscribeHighlights>((listener) => {
+    highlightListeners.current.add(listener);
+    return () => {
+      highlightListeners.current.delete(listener);
+    };
+  }, []);
+
   const stop = useCallback(() => {
     // Late replies about a preview the user stopped (e.g. one still loading) are stale from now on.
     previewId.current = null;
@@ -165,5 +201,6 @@ export function usePlayer() {
     preview,
     stop,
     setSlider,
+    subscribeHighlights,
   };
 }

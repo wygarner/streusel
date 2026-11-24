@@ -20,6 +20,8 @@ declare module '@strudel/draw' {
       drawTime: number[],
     );
     drawTime: number[];
+    /** The events the drawer keeps for the current window (including ones from the previous pattern). */
+    visibleHaps: unknown[];
     start(scheduler: unknown): void;
     stop(): void;
     invalidate(scheduler?: unknown): void;

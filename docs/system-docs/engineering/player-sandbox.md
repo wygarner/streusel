@@ -28,6 +28,7 @@ Strudel works by evaluating JavaScript. Every pattern is untrusted, whether conv
 | player → parent | `{ type: 'ready' }` | Strudel loaded and sample maps registered. Play is disabled until then |
 | player → parent | `{ type: 'playing', id, visual? }` / `{ type: 'stopped', id? }` | A preview includes its id when it stops itself. `visual: true` means the evaluated code draws a Strudel visual, so Create shows the frame (#68) |
 | player → parent | `{ type: 'sliders', id, sliders }` | Sent after each successful `evaluate`: each numeric-literal `slider(...)` in that code as `{ sliderId, from, to, value, min, max, step? }`, at most 64. Offsets are bounded to 1,000,000, and `from < to`, `min < max`, all finite. Untrusted: the parent shows a control only where the current editor text at `from`–`to` still holds that number, and renders it as an `<input type="range">` |
+| player → parent | `{ type: 'highlight', id, ranges }` | Playback highlighting (#97). `ranges` are the `[from, to]` offsets in the evaluated code of the events sounding now, from Strudel's `hap.context.locations`: at most 256 integer pairs, bounded to 1,000,000, with `from < to`. Sent from the draw loop only when the set changes, so at most once per frame, and only for Create evaluations. Previews and Stop clear the id. Untrusted: the parent accepts it only for the evaluation `playing` reported, and the editor marks only text it can map back to that code |
 | player → parent | `{ type: 'error', id?, code, message }` | `code`: `eval` (pattern error, `message` ≤ 500 chars, shown as text), `audio_blocked`, `internal`, `sound_unavailable`, or `unknown_sound` |
 
 - **Parent:** accepts a message only when `event.source` is the player's window, `event.origin === 'null'`, and the schema parses. It sends only through `sendToPlayer()`, which validates and strips unknown fields. It posts with target `'*'`, the only target that reaches an opaque origin, and this is why only editor text may ever be sent: never keys, tokens or app state.
@@ -48,6 +49,15 @@ Create's player frame is also the **visual area**. Strudel's visuals (`pianoroll
 The editor rewrites a dragged slider's literal as one undo step per gesture, and disables the controls while an AI change streams. `e2e/visuals.spec.ts` covers these: drawing below the editor, Stop clearing, a collapsed frame without visuals, and a slider drag that changes the code and the playing value without a new evaluate round trip.
 
 Budgets (2026-11-22, headless Chromium, production preview, live GitHub, median of five new browser contexts, same machine as the baseline run): Create's Play-enabled time went from 642 ms on `develop` to 663 ms (+21 ms). `player.html` went from 271.32 KB to 276.26 KB gzip (+4.94 KB), because `@strudel/draw` was already bundled through `@strudel/webaudio`.
+
+## Playback highlighting (#97)
+
+While Create plays, the code that is sounding is marked in the editor, as on strudel.cc, without `@strudel/codemirror`:
+
+- **Player** (`src/player/highlights.ts`, `main.ts`): the existing `Drawer` callback picks the events active at the draw time, takes their `context.locations`, then dedupes, sorts and caps them, and posts `highlight` when the set changes. Events left over from the previous evaluation are excluded, because their offsets refer to older code. A failed evaluation keeps the old pattern and its id.
+- **Parent** (`usePlayer.ts`): passes accepted highlights to subscribers (`subscribeHighlights`) instead of React state, because they can arrive every frame. `stopped` clears them.
+- **Editor** (`features/editor/playback-highlights.ts`): a CodeMirror field keeps the evaluated code and the edits made since the document equalled it. Each range is mapped through those edits, and a range whose text was edited is dropped. If the document already differs from the code when that code's first highlights arrive, nothing is marked until the next Play. Updates are effect-only transactions, so there is no history entry, no `onChange` and no selection change. Marks use the class `cm-strudel-playing`.
+- Only numbers cross the boundary. Nothing is logged or stored. `e2e/visuals.spec.ts` covers notes highlighting in turn, chord symbols, and Stop clearing the marks.
 
 ## CSPs
 

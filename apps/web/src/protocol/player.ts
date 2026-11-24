@@ -46,6 +46,15 @@ export const SliderSpec = z
   .refine((s) => s.from < s.to && s.min < s.max, { message: 'bad slider range' });
 export type SliderSpec = z.infer<typeof SliderSpec>;
 
+/** The most code ranges one `highlight` message may carry. */
+export const MAX_HIGHLIGHTS = 256;
+const offset = z.number().int().min(0).max(MAX_CODE_CHARS);
+/** A `[from, to)` range of the evaluated code that is sounding now (#97). */
+export const HighlightRange = z
+  .tuple([offset, offset])
+  .refine(([from, to]) => from < to, { message: 'bad range' });
+export type HighlightRange = z.infer<typeof HighlightRange>;
+
 /** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(MAX_CODE_CHARS) }),
@@ -76,6 +85,16 @@ export const PlayerToParent = z.discriminatedUnion('type', [
     type: z.literal('sliders'),
     id,
     sliders: z.array(SliderSpec).max(MAX_SLIDERS),
+  }),
+  /**
+   * The ranges of the evaluated code that are sounding now, sent when they change (at most once per
+   * frame). Untrusted numbers: the editor marks only text that still matches the evaluated code.
+   */
+  z.object({
+    v,
+    type: z.literal('highlight'),
+    id,
+    ranges: z.array(HighlightRange).max(MAX_HIGHLIGHTS),
   }),
   z.object({ v, type: z.literal('stopped'), id: id.optional() }),
   z.object({

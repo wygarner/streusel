@@ -54,7 +54,8 @@ export function PatternPanel({
   /** Filled with this player's stop, so a sound preview can stop it. */
   stopRef?: MutableRefObject<(() => void) | null>;
 }) {
-  const { frameRef, status, play, stop, visual, sliders, setSlider } = usePlayer();
+  const { frameRef, status, play, stop, visual, sliders, setSlider, subscribeHighlights } =
+    usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const empty = code.trim().length === 0;
   useEffect(() => {
@@ -139,6 +140,7 @@ export function PatternPanel({
         className="min-h-0 flex-1 overflow-hidden"
         sliders={sliders}
         onSlider={setSlider}
+        highlights={subscribeHighlights}
       />
 
       <div className="shrink-0">
