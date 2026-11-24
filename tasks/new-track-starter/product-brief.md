@@ -41,4 +41,6 @@ stack(
 
 **Update (operator, 2026-11-23, #95):** the kick and the hats each have their own volume slider, replacing the single drums slider.
 
+**Update (operator, 2026-11-24, #111):** the starter becomes a fuller groove. The kick is a TR-909 (`.bank("RolandTR909")`) and the hats a D-70 (`.bank("RolandD70")`). Each has gain, speed, pan, lpf, hpf, room, delay, shape and crush sliders. A `jvbass` line (`note("<[a1 ~ ~ ~ ~ ~ ~ ~]>")`) has the same sliders with `lpq` in place of `speed`, and is mixed as a blue `bass` line. That makes 27 sliders. Every slider starts inside its range: the requested kick `speed` 0.48 (range 0.5–2) and `hpf` 0 (range 20–2000) start at 0.5 and 20, the values their thumbs showed (#109). Playback highlighting (#97) lights `bd`, `hh` and `a1`. The exact code is `STARTER_CODE` in `apps/web/src/App.tsx`, and it replaces the code above; acceptance criteria 1–4 still apply.
+
 **Risks:** the starter sets the tempo at 120 BPM, as today. A user who expects a blank page can select all and delete.
