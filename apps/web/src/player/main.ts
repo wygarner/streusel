@@ -214,6 +214,10 @@ const keys = new KeysVoices({
   getSound: (name) => webaudio.getSound(name),
   connectToDestination: (node) => webaudio.connectToDestination(node, [0, 1]),
 });
+// The first pinned jvbass sample is the one SuperDough uses for live notes (`n` defaults to 0).
+// These points enclose one stable tail cycle with matching sample value and slope, so the attack is
+// heard once and the held tone continues without replaying it. Fractions are relative to the buffer.
+const JVBASS_SUSTAIN_LOOP = { begin: 0.172129, end: 0.220022 } as const;
 const metronome = new Metronome(ctx);
 let audioReady: Promise<void> | null = null;
 type Pending = Extract<ParentToPlayer, { type: 'evaluate' | 'preview' | 'take' | 'keys-load' }>;
@@ -419,9 +423,10 @@ function keyOn(msg: Extract<ParentToPlayer, { type: 'key-on' }>): void {
     post({ v: 1, type: 'error', code: 'unknown_sound', message: 'Unknown sound' });
     return;
   }
-  // jvbass is a finite Dirt sample, so loop it only for live held notes. Key-up and the normal
-  // 20-second lost-key safety cap still stop the source through KeysVoices.
-  const loop = msg.group === 'dirt-samples' && msg.name === 'jvbass';
+  // jvbass is a finite Dirt sample, so sustain its stable tail only for live held notes. Key-up and
+  // the normal 20-second lost-key safety cap still stop the source through KeysVoices.
+  const loop =
+    msg.group === 'dirt-samples' && msg.name === 'jvbass' ? JVBASS_SUSTAIN_LOOP : undefined;
   const play = () =>
     keys.on(msg.voice, entry.name, msg.midi, { loop }).catch(() => {
       console.warn('Keys note failed', { group: msg.group });
