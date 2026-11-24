@@ -41,6 +41,12 @@ interface Voice {
   released: boolean;
 }
 
+export interface SampleLoop {
+  /** Fractions of the decoded sample buffer, matching SuperDough's loop controls. */
+  begin: number;
+  end: number;
+}
+
 /** Held Keys notes, by voice id. */
 export class KeysVoices {
   private readonly voices = new Map<number, Voice>();
@@ -60,7 +66,7 @@ export class KeysVoices {
     voice: number,
     sound: string,
     midi: number,
-    options: { loop?: boolean } = {},
+    options: { loop?: SampleLoop } = {},
   ): Promise<boolean> {
     const previous = this.voices.get(voice);
     if (previous) {
@@ -80,7 +86,16 @@ export class KeysVoices {
     const trigger = (lead: number) =>
       entry.onTrigger(
         ctx.currentTime + lead,
-        { s: sound, note: midi, duration: MAX_HOLD_SECONDS, ...(options.loop && { loop: true }) },
+        {
+          s: sound,
+          note: midi,
+          duration: MAX_HOLD_SECONDS,
+          ...(options.loop && {
+            loop: true,
+            loopBegin: options.loop.begin,
+            loopEnd: options.loop.end,
+          }),
+        },
         () => undefined,
         0.5,
       );

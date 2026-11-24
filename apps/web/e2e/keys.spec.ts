@@ -19,6 +19,8 @@ type AudioLog = {
     /** A sample's natural length in seconds (it can't sound longer unless looped), or null. */
     buffer: number | null;
     loop: boolean;
+    loopBegin: number | null;
+    loopEnd: number | null;
   }[];
   stops: { node: number; epoch: number; when: number; now: number }[];
   releases: { epoch: number; now: number }[];
@@ -57,6 +59,14 @@ async function instrument(page: Page) {
               ? this.buffer.duration / this.playbackRate.value
               : null,
           loop: this instanceof AudioBufferSourceNode && this.loop,
+          loopBegin:
+            this instanceof AudioBufferSourceNode && this.buffer
+              ? this.loopStart / this.buffer.duration
+              : null,
+          loopEnd:
+            this instanceof AudioBufferSourceNode && this.buffer
+              ? this.loopEnd / this.buffer.duration
+              : null,
         });
         return start.call(this, when ?? 0, ...rest);
       } as typeof proto.start;
@@ -168,10 +178,12 @@ test('a held key sounds until release, for synths, samples and soundfonts', asyn
     expect(ours.size, `${name} started a sound`).toBeGreaterThan(0);
     expect(held.releases, `${name} is still held`).toHaveLength(0);
     if (name === 'jvbass') {
-      expect(
-        held.starts.some((start) => ours.has(start.node) && start.loop),
-        'jvbass loops while held',
-      ).toBe(true);
+      const looped = held.starts.find((start) => ours.has(start.node) && start.loop);
+      expect(looped, 'jvbass loops while held').toBeDefined();
+      // The attack and decay are outside the repeated region: holding extends the tone instead of
+      // replaying the full sample as a series of audible notes.
+      expect(looped?.loopBegin).toBeGreaterThan(0.1);
+      expect(looped?.loopEnd).toBeLessThan(0.3);
     }
     // Every stop scheduled so far for this note is the hold cap, or a sample's natural end.
     for (const stop of held.stops.filter((s) => ours.has(s.node))) {
