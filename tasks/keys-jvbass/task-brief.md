@@ -119,7 +119,7 @@ The durable product doc and product brief were already updated in PR #114. No re
 - `previewTemplate('dirt-samples', ...)` remains `one-shot`; general Sounds previews do not become pitched.
 - `piano` remains the default. Invalid remembered values fall back only for the invalid field, as today.
 - A failed new load leaves the previous sound active and reports accessible text. Closing the dialog still clears search and returns focus to the Sound button.
-- Keys note hold/release, 64-voice limit, latency budget (median ≤ 40 ms, p95 ≤ 70 ms), chord expansion, recording timing, take shape, one-sound-at-a-time behavior, and insertion notation remain unchanged.
+- Keys note hold/release, 64-voice limit, latency budget (median ≤ 40 ms, p95 ≤ 70 ms), chord expansion, recording timing, take shape, one-sound-at-a-time behavior, and insertion notation remain unchanged. Because `jvbass` is a finite sample, its live Keys voice loops until key-up or the existing 20-second safety cap; general previews and take notation remain unchanged.
 - Sounds page/tab preview, copy, Insert, unavailable-source behavior, grouping, and search behavior remain unchanged after the shared disclosure extraction.
 - No API, database, queue, migration, containment-switch, environment-variable, alert, or deployment behavior changes.
 

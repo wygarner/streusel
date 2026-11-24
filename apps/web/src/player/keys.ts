@@ -56,7 +56,12 @@ export class KeysVoices {
   }
 
   /** Starts `midi` on `voice` with a loaded sound now. Resolves false when the sound is unknown. */
-  async on(voice: number, sound: string, midi: number): Promise<boolean> {
+  async on(
+    voice: number,
+    sound: string,
+    midi: number,
+    options: { loop?: boolean } = {},
+  ): Promise<boolean> {
     const previous = this.voices.get(voice);
     if (previous) {
       this.voices.delete(voice);
@@ -75,7 +80,7 @@ export class KeysVoices {
     const trigger = (lead: number) =>
       entry.onTrigger(
         ctx.currentTime + lead,
-        { s: sound, note: midi, duration: MAX_HOLD_SECONDS },
+        { s: sound, note: midi, duration: MAX_HOLD_SECONDS, ...(options.loop && { loop: true }) },
         () => undefined,
         0.5,
       );
