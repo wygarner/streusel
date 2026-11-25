@@ -135,7 +135,7 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification and engineering plan | `enhancement/125-keys-one-key-at-a-time` | `develop` | Refs #125 | Open: [#126](https://github.com/wygarner/streusel/pull/126) |
-| Implementation | `enhancement/125-keys-one-key-at-a-time-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | In progress |
+| Implementation | `enhancement/125-keys-one-key-at-a-time-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | Awaiting engineering review in [#127](https://github.com/wygarner/streusel/pull/127) |
 
 Only the implementation PR closes the Issue. No PR is merged without explicit human approval.
 
