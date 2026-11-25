@@ -1,6 +1,6 @@
 # Keys: a virtual keyboard for playing and recording patterns in Create
 
-> **Status:** Implemented ([#100](https://github.com/wygarner/streusel/issues/100)): music logic (#103), player audio (#104), the drawer with playing (#105), and recording, takes and Insert (#106). Enhancement [#113](https://github.com/wygarner/streusel/issues/113) adds `jvbass` as a curated pitched sound. Enhancement [#119](https://github.com/wygarner/streusel/issues/119), implemented in #122 (clip model, protocol and player), #123 (capture and the clip editor) and the note timeline and track bar alignment PR, replaces count-in recording with always-on 30-second capture and a trimmable clip. Open product points are listed in each PR: chord mode for pentatonic and blues, the phone sheet, and that Keys' tempo follows the file rather than being remembered.
+> **Status:** Implemented ([#100](https://github.com/wygarner/streusel/issues/100)): music logic (#103), player audio (#104), the drawer with playing (#105), and recording, takes and Insert (#106). Enhancement [#113](https://github.com/wygarner/streusel/issues/113) adds `jvbass` as a curated pitched sound. Enhancement [#119](https://github.com/wygarner/streusel/issues/119), implemented in #122 (clip model, protocol and player), #123 (capture and the clip editor) and the note timeline and track bar alignment PR, replaces count-in recording with always-on 30-second capture and a trimmable clip. Enhancement [#125](https://github.com/wygarner/streusel/issues/125) (specified, not yet implemented) adds a **One key at a time** option. Open product points are listed in each PR: chord mode for pentatonic and blues, the phone sheet, and that Keys' tempo follows the file rather than being remembered.
 > **Brief:** [tasks/virtual-keyboard/product-brief.md](../../../../tasks/virtual-keyboard/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Sounds page and catalog](../strudel-sound-parity/README.md) (#41), [Code standard](../code-standard/README.md) (#68), [Playback highlighting](../playback-highlighting/README.md) (#97)
 
@@ -41,6 +41,7 @@ From left to right, or wrapped at narrow widths:
   - Search continues across every eligible group. While searching, groups without matches disappear and groups with matches expand so results are immediately visible; the user may still collapse a matching group. Clearing search restores the non-search expansion state. The modal remains selection-only: it does not gain the Sounds panel's Preview, Copy or Insert actions.
 - **Key and scale**: a root note (C to B, with sharps or flats) and a scale. *(Default: C major.)*
 - **Chord mode** toggle, with a **Triads / 7ths** choice. *(Default: off, triads.)*
+- **One key at a time** toggle (#125). *(Default: off.)* See [Playing](#playing).
 - **Octave** down and up, showing the current range (for example "C3–B4").
 - **Recording controls**: the capture indicator, tempo, grid, metronome on/off, and Record (see [Recording](#recording)). When a clip is open, the clip editor takes this area (engineering and design choose the exact layout).
 - **The keyboard**: at least **two octaves** on a typical laptop-width editor, and more when the drawer is wider.
@@ -62,7 +63,7 @@ From left to right, or wrapped at narrow widths:
   - The key map is shown in a small, dismissable hint.
   - The computer keys act **only** while the keyboard area has focus. Typing in the editor, chat or any input never plays a note, and Keys never captures keys elsewhere.
   - A visible focus state shows when the keyboard is "live".
-- Pressed keys light up on screen while they sound, including when they're played from the computer keyboard.
+- Pressed keys light up on screen while they sound (with **One key at a time** on, only the sounding key), including when they're played from the computer keyboard.
 - **Chord mode:**
   - Pressing an **in-scale** key plays the diatonic chord built on that degree of the chosen scale: a triad, or a seventh chord with **7ths** selected. For example, in C major the D key plays D minor (D F A).
   - Every key of the chord lights up. Each in-scale key is labelled with its chord symbol (for example "Dm"), and the Roman numeral is shown too *(assumption: as secondary text, e.g. "ii")*.
@@ -70,6 +71,15 @@ From left to right, or wrapped at narrow widths:
   - The chord is voiced from the pressed key upward, in the current octave. Inversions and voicing options are non-goals.
 - **Latency:** a note must start quickly enough to feel immediate when played. Engineering sets a budget, measures it and records it. Recorded **timing** is taken from when the key was pressed, not when sound came out, so audio latency never shifts a recording.
 - **Sound loading:** the first note with a new sound may take a moment while it downloads, as with previews. The Sound control shows that it is loading. If the sound can't load, Keys says so in plain text and keeps working with the previously selected sound.
+- **One key at a time (#125):** an on/off option for playing single lines, such as basslines and leads, where a held key shouldn't keep ringing under the next one.
+  - When it is **on**, pressing a key while Keys is still sounding stops that earlier sound immediately and plays the new key. Only the newest key is lit. The earlier sound can be a held single note, a chord held by hand, or a chord-mode chord. The new key's chord in chord mode plays as usual.
+  - The rule covers **every input together**: pointer, touch and the computer keys. A second finger, or a computer key pressed while the mouse holds a key, cuts off the first.
+  - Releasing the newer key **doesn't bring back** the earlier key, even if it is still physically held. *(Assumption: no "last-note priority".)* Releasing a key that was already cut off does nothing. Pressing it again plays it again.
+  - Dragging across keys (glissando) works as before.
+  - Turning the option on while keys are held doesn't cut them off. It applies from the next key press. *(Assumption.)* Turning it off lets keys sound together again from the next press.
+  - Capture records a cut-off note as **released at the moment it was cut off**, so a clip plays back exactly what was heard and has no overlapping notes from this source.
+  - It doesn't change clip playback, the metronome, Sounds-tab previews or the playing file. Clips captured earlier keep their notes.
+  - When it is **off**, Keys behaves as before: several held keys sound together.
 - **Curated sample instruments:** `jvbass` behaves like every other Keys sound: it supports held notes, hand-played and chord-mode chords, capture, clip playback and insertion. Its inclusion does not make the rest of the Dirt samples group available. Adding another sample-set exception is a separate product decision.
 - **Audio blocked:** if the browser needs a click to start audio, the same "Click to start audio" rule as Create applies.
 
@@ -198,6 +208,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **MIDI hardware** input (Web MIDI), MIDI file import/export, or audio input.
 - **Step entry**, editing a take note by note, an editable piano roll (the clip timeline is view, trim and seek only), or turning existing code back into keys.
 - Looping or overdubbing **in time with the playing track**, aligning to the track beyond the clip's default start bar line, multiple clips or layers, or several parts per clip.
+- For **One key at a time** (#125): last-note priority (bringing back a still-held earlier key), legato or glide between notes, a choice of which note wins, or applying the rule to clip playback or the file.
 - A capture window other than 30 seconds, a user setting for its length, remembering a paused state, or keeping the buffer across reloads (#119).
 - Editing a clip note by note, splitting it, or keeping more than one boundary pair (one contiguous region per clip). Audible scrubbing while dragging.
 - Velocity, aftertouch, sustain pedal, pitch bend, or effects on the keyboard sound (filter, reverb, ADSR controls).
@@ -249,6 +260,12 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 22. Everything in the drawer works with the keyboard alone, every control has an accessible name, and it works in light and dark themes.
 23. Create's Play-enabled startup time stays within its existing budget. The Keys sound path loads only when the drawer is first opened.
 
+**One key at a time (#125)**
+
+24. The drawer has a **One key at a time** toggle with an accessible name and on/off state. It works from the keyboard, is off by default and survives a reload.
+25. With it on, holding a key and pressing a second one stops the first key's sound and light within the latency budget recorded for criterion 8. This holds for every combination of pointer, touch and computer keys, and for a chord-mode chord, where the whole chord stops. Releasing the second key doesn't sound the first key again.
+26. With it on, a scripted capture of overlapping presses records each cut-off note as released at the next press. The clip and the inserted code have no overlapping notes from it. With it off, held keys still sound together and capture is unchanged (existing tests keep passing).
+
 ## Privacy and security
 
 - **Sandbox stays non-negotiable.** Every sound Keys makes, from live notes and chords to the metronome *(engineering's choice where the metronome sounds)* and clip playback, comes from the opaque-origin player ([architecture.md § Running untrusted code](../../../system-docs/engineering/architecture.md); [player-sandbox.md](../../../system-docs/engineering/player-sandbox.md)). The parent app never evaluates pattern code. Live notes need a low-latency way to sound a note in the player. Whether that is a new protocol message, a dedicated Keys player frame, or something else is **engineering's decision**. It must keep the existing rules: Zod-validated, typed messages; a sound name validated against the trusted catalog; only numbers for notes and timing; nothing else from app state.
@@ -256,7 +273,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Catalog validation remains mandatory.** `jvbass` must still be present in the trusted catalog before Keys can use it. The parent sends only its catalog group and name plus the existing bounded numbers; the opaque-origin player independently accepts or rejects it. How the curated exception is represented in shared schemas and player checks is **engineering's decision**.
 - **Server involvement only on explicit save.** Keys calls no Streusel API except when the user explicitly chooses **Save as pattern** on a clip, which uses the existing Patterns flow and stores only the clip's generated code under the user's chosen name (#119). The always-on 30-second capture buffer and open clips are kept only in the open app's memory and are never written to the server, browser storage or logs. They hold note events (pitch and timing), never audio, and Keys never uses the microphone. A visible indicator shows when capture is on. Uploaded audio is unaffected and stays temporary.
 - **No AI involvement.** Nothing about Keys reaches the local AI endpoint or Anthropic. The provider key stays on the local server ([Server-managed Create AI](../server-managed-create-ai/README.md)). An inserted take is part of the file, so it reaches the agent only when the user sends a chat turn, like any other edit.
-- **New browser storage.** Only non-sensitive UI preferences: whether the drawer is open, its height, and *(assumption)* the last sound, root, scale, chord mode, octave, tempo, grid and metronome settings. Engineering adds them to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md). The capture buffer, clips and played notes are not stored there.
+- **New browser storage.** Only non-sensitive UI preferences: whether the drawer is open, its height, and *(assumption)* the last sound, root, scale, chord mode, octave, tempo, grid and metronome settings, plus the **One key at a time** setting (#125). Engineering adds them to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md). The capture buffer, clips and played notes are not stored there.
 - **Keyboard capture.** Computer-key playing is limited to the focused keyboard area, so Keys never captures typing meant for the editor, chat or other inputs.
 
 ## Decisions and assumptions
@@ -268,6 +285,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Decision (operator, 2026-11-24, #113):** `jvbass` is a pitched Keys sound even though it comes from Dirt samples. It is a narrow curated exception: `piano` remains the default, and no other Dirt entry becomes available without a separate product decision.
 - **Decision (operator, 2026-11-24, #119):** Keys **always captures the last 30 seconds** of playing. **Record** turns the capture into a clip that can be inserted or saved. Before inserting, the user trims the clip by scrubbing, pausing, playing and sliding its start and end boundaries **on the clip's code**. This replaces the count-in and fixed-bar flow.
 - **Decision (operator, 2026-11-24, #119 follow-up):** the clip editor also shows a **note timeline**, with the same boundaries as the code. Clip playback **loops** between the boundaries. A clip played over the running track defaults its start to the **track's bar line**. Capture can be **paused** and **cleared**.
+- **Decision (operator, 2026-11-25, #125):** Keys has an optional **One key at a time** mode. When it is on, a new key press stops the earlier key's sound.
 - **Decision (operator, 2026-11-24, #113):** the Keys sound dialog uses the Sounds panel's collapsible group presentation and search behavior, but remains a picker without Preview, Copy or Insert actions.
 - **Assumptions** are marked inline. The main ones are: drawer closed by default and remembered; 1/16 grid, 120 BPM (or the file's tempo), metronome off and C major by default; 4/4 only; one part per clip; overlapping notes cut at the next onset; capture is memory-only, can be paused or cleared, and is on again every time the drawer opens; without the track playing, the clip starts trimmed to its first and last notes; the start boundary is the downbeat; clips round up to whole bars; clip playback stops Create playback; changing a clip's tempo drops its alignment with the track; Save as pattern reuses the existing flow; settings remembered as UI preferences; DAW-style computer key map.
 - **For engineering, not product:**
@@ -287,6 +305,7 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 3. Should **MIDI keyboards** (Web MIDI) be supported later? That adds a browser permission prompt.
 4. Should the Create agent be able to read the current key/scale from Keys, for example "write a bassline for what I just recorded"?
 5. Should Insert offer to wrap the take as a named value (`const melody = …`) in the file's instrument groups, per the code standard, instead of a standalone line?
+6. Should **One key at a time** offer last-note priority, so releasing the newest key brings back a still-held earlier key, as many monophonic synths do (#125)?
 
 ## Risks
 
