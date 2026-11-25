@@ -18,6 +18,7 @@ import { stepLabel } from './clipLabels';
 import { KeysDrawer } from './KeysDrawer';
 import { defaultBpm, tempoNote } from './RecordPanel';
 import { useCapture, type ClipMeta } from './useCapture';
+import { useKeys } from './useKeys';
 import { DEFAULT_KEYS_SETTINGS, readKeysSettings, type KeysSettings } from './useKeysPrefs';
 
 const T0 = 1_700_000_000_000;
@@ -112,6 +113,79 @@ describe('CaptureBuffer (#119)', () => {
       [0, 250],
       [250, 500],
     ]);
+  });
+});
+
+describe('one key at a time in capture (#125)', () => {
+  const player = {
+    catalog: [{ id: 'piano', status: 'ok', entries: [{ name: 'piano' }] }],
+    status: { kind: 'ready' },
+    keysSound: { id: 'k1', group: 'piano', name: 'piano', state: 'ready' },
+    loadKeysSound: () => undefined,
+    keyOn: () => undefined,
+    keyOff: () => undefined,
+  } as unknown as ReturnType<typeof usePlayer>;
+
+  function playInto(buffer: CaptureBuffer, settings: Partial<KeysSettings>) {
+    const view = renderHook(() => useKeys(player, { ...DEFAULT_KEYS_SETTINGS, ...settings }, true));
+    view.result.current.listen((e) =>
+      e.on ? buffer.noteOn(e.midi, e.at, null) : buffer.noteOff(e.midi, e.at),
+    );
+    return view;
+  }
+  const spans = (b: CaptureBuffer, now: number) =>
+    b.snapshot(T0 + now).events.map((e) => [e.midi, e.on - T0, e.off! - T0]);
+
+  it('records a cut-off note as released at the next press, so nothing overlaps', () => {
+    const b = new CaptureBuffer();
+    const keys = playInto(b, { oneKey: true });
+    act(() => void keys.result.current.press('p1', 48, T0));
+    act(() => void keys.result.current.press('kKeyE', 52, T0 + 250));
+    act(() => keys.result.current.release('kKeyE', T0 + 500));
+    // The cut-off key lifting later changes nothing.
+    act(() => keys.result.current.release('p1', T0 + 900));
+    expect(spans(b, 1000)).toEqual([
+      [48, 0, 250],
+      [52, 250, 500],
+    ]);
+  });
+
+  it('with it off, held keys overlap as played', () => {
+    const b = new CaptureBuffer();
+    const keys = playInto(b, {});
+    act(() => void keys.result.current.press('p1', 48, T0));
+    act(() => void keys.result.current.press('p2', 52, T0 + 250));
+    act(() => keys.result.current.release('p2', T0 + 500));
+    act(() => keys.result.current.release('p1', T0 + 900));
+    expect(spans(b, 1000)).toEqual([
+      [48, 0, 900],
+      [52, 250, 500],
+    ]);
+  });
+
+  it('chord-mode chords sharing notes end and restart them at the next press', () => {
+    const b = new CaptureBuffer();
+    const keys = playInto(b, { oneKey: true, chordMode: true });
+    act(() => void keys.result.current.press('p1', 48, T0)); // C E G
+    act(() => void keys.result.current.press('p2', 57, T0 + 500)); // A C E
+    act(() => keys.result.current.release('p2', T0 + 1000));
+    expect(spans(b, 1000)).toEqual([
+      [48, 0, 500],
+      [52, 0, 500],
+      [55, 0, 500],
+      [57, 500, 1000],
+      [60, 500, 1000],
+      [64, 500, 1000],
+    ]);
+  });
+
+  it('while paused, a cut-off still ends a note that was kept', () => {
+    const b = new CaptureBuffer();
+    const keys = playInto(b, { oneKey: true });
+    act(() => void keys.result.current.press('p1', 48, T0));
+    b.setPaused(true);
+    act(() => void keys.result.current.press('p2', 52, T0 + 300));
+    expect(spans(b, 1000)).toEqual([[48, 0, 300]]);
   });
 });
 

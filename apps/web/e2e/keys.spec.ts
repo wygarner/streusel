@@ -478,6 +478,61 @@ test('the drawer plays a held key over a playing track, without stopping it', as
   expect((await messages(page)).filter((m) => m.type === 'error')).toEqual([]);
 });
 
+for (const sound of [
+  { group: 'synths', name: 'triangle' },
+  { group: 'dirt-samples', name: 'jvbass' },
+]) {
+  test(`one key at a time cuts off the held key, with no restart (${sound.name}, #125)`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (stored) => {
+        try {
+          localStorage.setItem('streusel.keysSettings', stored);
+        } catch {
+          // The opaque-origin player frame has no storage.
+        }
+      },
+      JSON.stringify({ sound, oneKey: true }),
+    );
+    const frame = await openDrawer(page);
+    await expect(page.getByRole('checkbox', { name: 'One key at a time' })).toBeChecked();
+    await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText(sound.name);
+    const board = page.getByRole('group', { name: /^Keyboard/ });
+    const first = board.getByRole('button', { name: /^C3, root/ });
+    const second = board.getByRole('button', { name: /^E3, in scale/ });
+    const sounding = async () => (await audio(frame)).starts.filter((s) => !s.timer).length;
+
+    await resetAudio(frame);
+    await first.hover();
+    await page.mouse.down();
+    await expect.poll(sounding).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    expect((await audio(frame)).releases).toHaveLength(0);
+    const firstStarts = await sounding();
+
+    // The computer key, with the mouse still holding C3, cuts it off.
+    const pressedAt = await page.evaluate(() => performance.timeOrigin + performance.now());
+    await page.keyboard.down('KeyD');
+    await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
+    const cut = await audio(frame);
+    expect(cut.releases[0]!.epoch - pressedAt, 'cut off promptly').toBeLessThan(70);
+    await expect.poll(sounding).toBeGreaterThan(firstStarts);
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    // Releasing the newer key leaves silence; releasing the mouse afterwards does nothing.
+    await page.keyboard.up('KeyD');
+    await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(1);
+    const after = await sounding();
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect(await sounding(), 'the cut-off key never restarts').toBe(after);
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect((await messages(page)).filter((m) => m.type === 'error')).toEqual([]);
+  });
+}
+
 test('a clip played over the track starts on the track’s bar line, at its tempo (#119)', async ({
   page,
 }) => {

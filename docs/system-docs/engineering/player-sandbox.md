@@ -73,6 +73,8 @@ Keys plays through **Create's preview-only "Panel sound player"**, never Create'
 
 Keys eligibility is one shared `(group, name)` schema (#113), not a group-only allowlist. Every bounded catalog name in the six naturally pitched groups is eligible, plus exactly `dirt-samples/jvbass`. Another Dirt name fails protocol parsing before dispatch. An eligible pair must still be present under that group in the preview-only player's own catalog, so the curated exception does not bypass catalog trust. General Sounds previews still classify Dirt entries, including `jvbass`, as one-shots; this exception applies only to Keys.
 
+**One key at a time** (#125) is enforced in the parent (`useKeys.press`): when it is on, a new press that can play first ends every other live press with ordinary `key-off` messages, then sends its `key-on`s. The protocol and the player are unchanged. A cut-off uses `KeysVoices.off`'s usual release fade, including for `jvbass`'s sustain loop.
+
 - **Holding a note.** superdough fixes a note's length when it starts and has no note-off. A held note therefore:
   - starts the sound the way superdough does internally (`getSound(name).onTrigger(t, { s, note, duration }, …)`), with a 20 s hold cap;
   - goes through its own gain node into superdough's output (`connectToDestination`).

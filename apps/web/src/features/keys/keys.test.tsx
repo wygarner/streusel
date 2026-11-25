@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +15,7 @@ import type { CatalogGroup, KeysSound as KeysSoundTarget } from '../../protocol/
 import type { KeysSound as PlayerKeysSound, usePlayer } from '../player/usePlayer';
 import { keyRange, octavesFor, KEY_CODES } from './keyboard-model';
 import { chordModeUnavailable, KeysDrawer } from './KeysDrawer';
-import { notesFor } from './useKeys';
+import { notesFor, useKeys } from './useKeys';
 import {
   DEFAULT_KEYS_SETTINGS,
   KEYS_HEIGHT_DEFAULT,
@@ -209,6 +217,117 @@ describe('KeysDrawer', () => {
     expect(sent.filter((m) => m[0] === 'on')).toEqual([]);
     fireEvent.pointerDown(key(/^D3/), { pointerId: 3 });
     expect(sent.filter((m) => m[0] === 'on').map((m) => m[4])).toEqual([50, 53, 57]);
+  });
+
+  describe('one key at a time (#125)', () => {
+    const ons = (sent: unknown[][]) => sent.filter((m) => m[0] === 'on');
+
+    it('is off by default and stored with the other settings', async () => {
+      expect(DEFAULT_KEYS_SETTINGS.oneKey).toBe(false);
+      const stored = { ...DEFAULT_KEYS_SETTINGS, oneKey: true };
+      expect(readKeysSettings(JSON.stringify(stored)).oneKey).toBe(true);
+      expect(readKeysSettings(JSON.stringify({ ...stored, oneKey: 'yes' })).oneKey).toBe(false);
+      const { sent } = setup();
+      const box = screen.getByRole('checkbox', { name: 'One key at a time' });
+      expect(box).not.toBeChecked();
+      await userEvent.setup().click(box);
+      expect(box).toBeChecked();
+      // Turning it on with nothing held sends nothing.
+      expect(sent).toEqual([['load', 'piano', 'piano']]);
+    });
+
+    it('off: held keys sound together', () => {
+      const { sent } = setup();
+      fireEvent.pointerDown(key(/^C3/), { pointerId: 1 });
+      fireEvent.pointerDown(key(/^E3/), { pointerId: 2 });
+      expect(sent.filter((m) => m[0] === 'off')).toEqual([]);
+      expect(key(/^C3/)).toHaveAttribute('aria-pressed', 'true');
+      expect(key(/^E3/)).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('a second finger cuts off the first; releasing either never brings it back', () => {
+      const { sent } = setup({ settings: { oneKey: true } });
+      fireEvent.pointerDown(key(/^C3/), { pointerId: 1 });
+      fireEvent.pointerDown(key(/^E3/), { pointerId: 2 });
+      expect(sent.slice(1)).toEqual([
+        ['on', 0, 'piano', 'piano', 48],
+        ['off', 0],
+        ['on', 0, 'piano', 'piano', 52],
+      ]);
+      expect(key(/^C3/)).toHaveAttribute('aria-pressed', 'false');
+      expect(key(/^E3/)).toHaveAttribute('aria-pressed', 'true');
+      const before = sent.length;
+      // The cut-off finger lifting does nothing.
+      fireEvent.pointerUp(keyboard(), { pointerId: 1 });
+      expect(sent.length).toBe(before);
+      // The newer finger lifting ends its note and leaves silence.
+      fireEvent.pointerUp(keyboard(), { pointerId: 2 });
+      expect(sent.slice(before)).toEqual([['off', 0]]);
+      expect(ons(sent)).toHaveLength(2);
+    });
+
+    it('works across the pointer and computer keys together', () => {
+      const { sent } = setup({ settings: { oneKey: true } });
+      fireEvent.pointerDown(key(/^G3/), { pointerId: 1 });
+      act(() => keyboard().focus());
+      fireEvent.keyDown(keyboard(), { code: 'KeyA', key: 'a' });
+      expect(sent.slice(1)).toEqual([
+        ['on', 0, 'piano', 'piano', 55],
+        ['off', 0],
+        ['on', 0, 'piano', 'piano', 48],
+      ]);
+      // A computer key cut off by the pointer: its key-up does nothing.
+      fireEvent.pointerDown(key(/^E3/), { pointerId: 3 });
+      const before = sent.length;
+      fireEvent.keyUp(keyboard(), { code: 'KeyA', key: 'a' });
+      expect(sent.length).toBe(before);
+      expect(key(/^E3/)).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('in chord mode cuts off the whole chord; an out-of-scale key cuts nothing', () => {
+      const { sent } = setup({ settings: { oneKey: true, chordMode: true } });
+      fireEvent.pointerDown(key(/^C3/), { pointerId: 1 });
+      fireEvent.pointerDown(key(/^C#3/), { pointerId: 2 });
+      expect(sent.filter((m) => m[0] === 'off')).toEqual([]);
+      fireEvent.pointerDown(key(/^A3/), { pointerId: 3 });
+      expect(sent.slice(4)).toEqual([
+        ['off', 0],
+        ['off', 1],
+        ['off', 2],
+        ['on', 0, 'piano', 'piano', 57],
+        ['on', 1, 'piano', 'piano', 60],
+        ['on', 2, 'piano', 'piano', 64],
+      ]);
+      expect(key(/^G3/)).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('turning it on leaves held keys sounding; it applies from the next press', () => {
+      // In the drawer, clicking the checkbox blurs the keyboard, which already releases everything
+      // (#100); the hook itself must not cut off keys held when the setting changes.
+      const sent: unknown[][] = [];
+      const player = {
+        catalog: CATALOG,
+        status: { kind: 'ready' },
+        keysSound: { id: 'k1', group: 'piano', name: 'piano', state: 'ready' },
+        loadKeysSound: () => undefined,
+        keyOn: (voice: number, _s: unknown, midi: number) => sent.push(['on', voice, midi]),
+        keyOff: (voice: number) => sent.push(['off', voice]),
+      } as unknown as ReturnType<typeof usePlayer>;
+      const view = renderHook(({ settings }) => useKeys(player, settings, true), {
+        initialProps: { settings: DEFAULT_KEYS_SETTINGS },
+      });
+      act(() => void view.result.current.press('p1', 48));
+      act(() => void view.result.current.press('p2', 52));
+      view.rerender({ settings: { ...DEFAULT_KEYS_SETTINGS, oneKey: true } });
+      expect(sent.filter((m) => m[0] === 'off')).toEqual([]);
+      act(() => void view.result.current.press('p3', 55));
+      expect(sent.slice(2)).toEqual([
+        ['off', 0],
+        ['off', 1],
+        ['on', 0, 55],
+      ]);
+      expect([...view.result.current.pressed]).toEqual([55]);
+    });
   });
 
   it('turns chord mode off, with a reason, for scales without chords', () => {

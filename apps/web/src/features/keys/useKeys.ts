@@ -101,6 +101,19 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
     return null;
   }, []);
 
+  /** Ends a press: its voices stop and recording hears its notes end at `at`. False if not held. */
+  const end = useCallback(
+    (id: string, at: number): boolean => {
+      const held = presses.current.get(id);
+      if (!held) return false;
+      presses.current.delete(id);
+      for (const voice of held.voices) keyOff(voice);
+      for (const note of held.notes) listener.current?.({ midi: note, on: false, at });
+      return true;
+    },
+    [keyOff],
+  );
+
   /**
    * Starts a press. `at` is the key event's time (epoch ms); recording uses it, never audio time.
    * Returns false when the key can't play (chord mode, outside the scale).
@@ -110,6 +123,9 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
       if (!active || presses.current.has(id)) return false;
       const notes = notesFor(midi, settings);
       if (!notes) return false;
+      // One key at a time (#125): a key that can play cuts off every other press first, as if it
+      // were released at this press. Its later release finds nothing and does nothing.
+      if (settings.oneKey) for (const other of [...presses.current.keys()]) end(other, at);
       const voices: number[] = [];
       const taken = new Set<number>();
       for (const note of notes) {
@@ -124,19 +140,14 @@ export function useKeys(player: Player, settings: KeysSettings, enabled: boolean
       lit();
       return true;
     },
-    [active, settings, freeVoice, keyOn, lit],
+    [active, settings, end, freeVoice, keyOn, lit],
   );
 
   const release = useCallback(
     (id: string, at: number = eventEpoch(performance.now())) => {
-      const held = presses.current.get(id);
-      if (!held) return;
-      presses.current.delete(id);
-      for (const voice of held.voices) keyOff(voice);
-      for (const note of held.notes) listener.current?.({ midi: note, on: false, at });
-      lit();
+      if (end(id, at)) lit();
     },
-    [keyOff, lit],
+    [end, lit],
   );
 
   const releaseAll = useCallback(() => {
