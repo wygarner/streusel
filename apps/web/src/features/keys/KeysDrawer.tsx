@@ -215,6 +215,14 @@ export function KeysDrawer({
             </span>
           )}
         </fieldset>
+        <label className="flex items-center gap-1 text-sm">
+          <input
+            type="checkbox"
+            checked={settings.oneKey}
+            onChange={(e) => update({ oneKey: e.target.checked })}
+          />
+          One key at a time
+        </label>
         <div className="flex items-center gap-1 text-sm" role="group" aria-label="Octave">
           <Button
             size="sm"

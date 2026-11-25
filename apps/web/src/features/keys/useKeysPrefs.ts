@@ -24,6 +24,8 @@ export const KeysSettings = z.object({
   /** Capture (#119): the grid new clips start with, and whether the metronome clicks. */
   grid: z.enum(GRIDS),
   metronome: z.boolean(),
+  /** One key at a time (#125): a new press cuts off whatever Keys is sounding. */
+  oneKey: z.boolean(),
 });
 export type KeysSettings = z.infer<typeof KeysSettings>;
 
@@ -37,6 +39,7 @@ export const DEFAULT_KEYS_SETTINGS: KeysSettings = {
   grid: '1/16',
   // Off by default now that there is no count-in (#119); a stored `true` is kept.
   metronome: false,
+  oneKey: false,
 };
 
 /** Stored settings, field by field: anything missing or invalid is the default. */
