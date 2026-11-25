@@ -2,7 +2,7 @@
 title: "Keys: option to play one key at a time"
 type: enhancement
 issue: 125
-status: awaiting-approval
+status: approved
 ---
 
 # Task brief: One key at a time on Keys
@@ -14,7 +14,7 @@ status: awaiting-approval
 
 ## Approval gate
 
-**Human approval:** pending. Implementation starts once the operator approves this plan.
+**Human approval:** approved by the operator on 2026-11-25 ("implement"), before planning PR #126 merged.
 
 ## Outcome and scope
 
@@ -135,7 +135,7 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification and engineering plan | `enhancement/125-keys-one-key-at-a-time` | `develop` | Refs #125 | Open: [#126](https://github.com/wygarner/streusel/pull/126) |
-| Implementation | `enhancement/125-keys-one-key-at-a-time-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | Not started |
+| Implementation | `enhancement/125-keys-one-key-at-a-time-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | In progress |
 
 Only the implementation PR closes the Issue. No PR is merged without explicit human approval.
 
