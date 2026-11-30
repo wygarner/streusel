@@ -25,7 +25,7 @@ The operator writing tracks in Create on their own localhost Streusel, mainly on
 
 ### Opening the drawer
 
-- The editor toolbar gains a **Keys** toggle, with an icon, a label and an accessible name. It opens and closes a drawer **below the editor and above the visual area**. The drawer spans the editor's width, not the side panel's.
+- The editor toolbar gains a **Keys** toggle, with an icon, a label and an accessible name. It opens and closes a drawer **below the editor**. A playing track's visual is never between the two: it is below the side panel, or below the drawer when the panel is hidden or at phone width ([Create workspace § Visual area](../create-workspace/README.md#visual-area), #128; always below the drawer until that is implemented). The drawer spans the editor's width, not the side panel's.
 - While the drawer is open, the editor still scrolls and stays usable above it. The page itself still never scrolls.
 - The drawer has a sensible default height, enough for the controls and one row of keys. *(Assumption: about 180–220 px. Engineering tunes this.)* The user can resize it within a minimum and maximum, by dragging and from the keyboard, like the side panel's handle.
 - *(Assumption)* Whether the drawer is open, and its height, are remembered in this browser as UI preferences. The drawer is closed on first use.
@@ -316,4 +316,4 @@ note("<[d3 ~ f3 a3@2 ~ c4 a3] [[d3,f3,a3]@4 [c3,e3,g3]@4]>").s("piano")
 - **Timing accuracy.** Main-thread jank (CodeMirror, chat streaming) can delay key events and skew the snapped take. The capture timing source needs care and tests.
 - **Chord and scale correctness.** Wrong diatonic chords, or scale names that Strudel spells differently, would teach users wrong music. They need test coverage against Strudel's own `scale()`.
 - **Keyboard capture conflicts.** Mis-scoped key handling could play notes while the user types code, or block editor shortcuts.
-- **Screen space.** Editor, drawer, visual area and side panel compete for height on laptops. The drawer's minimum and maximum, and the ability to close it, must keep the editor usable.
+- **Screen space.** Editor and drawer compete for height on laptops, as does the visual area when the side panel is hidden (#128). The drawer's minimum and maximum, and the ability to close it, must keep the editor usable.

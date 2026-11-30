@@ -174,6 +174,19 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 *Added 2026-11-23 (Wyatt), #100 (implemented in #103–#106).* A **Keys** toggle in the editor toolbar opens a drawer under the editor with a virtual keyboard: pick a sound and a scale, play notes or scale chords, record a take live, and insert it at the cursor. Spec: [Keys](../virtual-keyboard/README.md).
 
+### Visual area
+
+*Added 2026-11-30 (Wyatt), [#128](https://github.com/wygarner/streusel/issues/128); specified, not yet implemented.* While a track that draws a Strudel visual ([Code standard §8](../code-standard/README.md#8-visuals)) plays:
+
+- **Desktop, panel shown:** the visual is at the bottom of the side panel's column, under the tab content and at the panel's width, whichever tab is selected. The tab content shrinks to make room and still scrolls on its own.
+- **Desktop, panel hidden, and phone width:** the visual is below the editor and the Keys drawer. It isn't in the phone panel sheet.
+- Its height is the same as before #128. There is no resize handle and no stored preference.
+- Hiding, showing or resizing the panel, switching tabs, opening or closing Keys, or crossing the phone breakpoint moves or resizes the visual without stopping or restarting playback.
+- "Click to start audio" stays under the editor in every layout.
+- A track without a visual shows nothing extra, and Stop gives the space back.
+
+Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel/product-brief.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
@@ -229,6 +242,15 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 25. Pattern names and code, track names and code, and chat content never appear in logs, metrics or error reports.
 26. Everything on the page works with the keyboard alone, and every control has an accessible name.
 
+**Visual area (#128)**
+
+27. On desktop with the panel shown, playing a track with a supported visual shows it under the panel's tab content, at the panel's width. The editor and the Keys drawer keep the height they have without a visual.
+28. The selected tab's content still scrolls above the visual, and its controls, including the chat input, stay reachable. The page doesn't scroll.
+29. On desktop with the panel hidden, and at phone width, the visual shows below the editor and the Keys drawer.
+30. While a track with a visual plays, hiding, showing or resizing the panel, switching tabs, opening or closing Keys, and crossing the phone breakpoint in both directions do not stop or restart playback. The visual keeps drawing, without staying stretched or cut off.
+31. Stop removes the visual and gives the tab content its space back. A track without a visual shows nothing extra in either place.
+32. "Click to start audio" appears under the editor and works with the panel shown, hidden, and at phone width. The player-sandbox e2e passes unchanged, and nothing new is stored or logged.
+
 ## Privacy and security
 
 - **The AI key stays in the browser.** Chat uses the existing key store. The key goes only to the provider, never to Streusel's API or the player.
@@ -253,6 +275,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - **Decision (Wyatt, 2026-11-19):** Tracks and Imports offer both **Insert** (at the cursor, or replacing the selection) and **Open** (replace the current file, with a prompt when there are unsaved changes).
 - **Decision (Wyatt, 2026-11-20):** the panel gets a fifth tab, **Sounds**. Its Insert puts the sound's name inline at the cursor (not a starter line).
 - **Decision (Wyatt, 2026-11-23):** the panel gets a sixth tab, **Reference** (functions only; Copy and Insert, no playback). See [Strudel reference tab](../strudel-reference/README.md).
+- **Decision (Wyatt, 2026-11-30, #128):** the visual is shown **below the side panel** on desktop instead of below the editor and Keys. With the panel hidden, or at phone width, it stays below the editor and Keys. Its height is unchanged, and the audio-start bar stays under the editor.
 - **Decision (Wyatt, 2026-11-19):** Chat **applies AI changes directly** to the file, streaming, with undo. There is no diff to approve.
 - **Decision (carried from #8):** Anthropic only, the key stays in the browser, AI output never auto-plays, and there is no prompt or completion history.
 - **Assumptions:** these are marked inline above. The main ones:
