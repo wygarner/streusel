@@ -176,7 +176,7 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 ### Visual area
 
-*Added 2026-11-30 (Wyatt), [#128](https://github.com/wygarner/streusel/issues/128); specified, not yet implemented.* While a track that draws a Strudel visual ([Code standard §8](../code-standard/README.md#8-visuals)) plays:
+*Added 2026-11-30 (Wyatt), [#128](https://github.com/wygarner/streusel/issues/128) (implemented in [#130](https://github.com/wygarner/streusel/pull/130)).* While a track that draws a Strudel visual ([Code standard §8](../code-standard/README.md#8-visuals)) plays:
 
 - **Desktop, panel shown:** the visual is at the bottom of the side panel's column, under the tab content and at the panel's width, whichever tab is selected. The tab content shrinks to make room and still scrolls on its own.
 - **Desktop, panel hidden, and phone width:** the visual is below the editor and the Keys drawer. It isn't in the phone panel sheet.

@@ -25,7 +25,7 @@ The operator writing tracks in Create on their own localhost Streusel, mainly on
 
 ### Opening the drawer
 
-- The editor toolbar gains a **Keys** toggle, with an icon, a label and an accessible name. It opens and closes a drawer **below the editor**. A playing track's visual is never between the two: it is below the side panel, or below the drawer when the panel is hidden or at phone width ([Create workspace § Visual area](../create-workspace/README.md#visual-area), #128; always below the drawer until that is implemented). The drawer spans the editor's width, not the side panel's.
+- The editor toolbar gains a **Keys** toggle, with an icon, a label and an accessible name. It opens and closes a drawer **below the editor**. A playing track's visual is never between the two: it is below the side panel, or below the drawer when the panel is hidden or at phone width ([Create workspace § Visual area](../create-workspace/README.md#visual-area), #128). The drawer spans the editor's width, not the side panel's.
 - While the drawer is open, the editor still scrolls and stays usable above it. The page itself still never scrolls.
 - The drawer has a sensible default height, enough for the controls and one row of keys. *(Assumption: about 180–220 px. Engineering tunes this.)* The user can resize it within a minimum and maximum, by dragging and from the keyboard, like the side panel's handle.
 - *(Assumption)* Whether the drawer is open, and its height, are remembered in this browser as UI preferences. The drawer is closed on first use.
