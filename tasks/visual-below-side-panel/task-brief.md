@@ -139,7 +139,7 @@ No nested branches. Every branch starts from current `develop` and targets `deve
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification and engineering plan | `enhancement/128-visual-below-side-panel` | `develop` | Refs #128 | Open: [#129](https://github.com/wygarner/streusel/pull/129) |
-| Implementation | `enhancement/128-visual-below-side-panel-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | Not started |
+| Implementation | `enhancement/128-visual-below-side-panel-implementation` | `develop` | Completes the Issue (closing keyword goes only in that PR) | Awaiting engineering review in [#130](https://github.com/wygarner/streusel/pull/130) |
 
 No PR is merged without explicit human approval.
 
