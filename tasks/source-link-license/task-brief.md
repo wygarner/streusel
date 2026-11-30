@@ -2,7 +2,7 @@
 title: Show AGPL-3.0-or-later in the in-app source link
 type: technical-improvement
 issue: 147
-status: proposed
+status: approved
 ---
 
 # Task brief: Source link license name
@@ -10,6 +10,7 @@ status: proposed
 ## Links
 
 - Product brief: [product-brief.md](product-brief.md) (R1–R4). Issue: [#147](https://github.com/wygarner/streusel/issues/147). Product PR: [#151](https://github.com/wygarner/streusel/pull/151), merged.
+- Plan PR: [#152](https://github.com/wygarner/streusel/pull/152), approved by the maintainer and merged 2026-11-30.
 - Durable doc: [Side navigation](../../docs/product-docs/features/side-navigation/README.md), unchanged.
 
 ## Findings
@@ -45,8 +46,8 @@ No Python is touched. Full CI must be green.
 | Purpose | Branch | Issue link | PR | Status |
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #147 | #151 | merged |
-| This plan | `docs/146-149-task-briefs` | Refs #147 | this PR | open |
-| Label and tests | `technical-improvement/147-source-link-license` | the closing PR for #147 | — | not started |
+| This plan | `docs/146-149-task-briefs` | Refs #147 | #152 | merged |
+| Label and tests | `technical-improvement/147-source-link-license` | the closing PR for #147 | #154 | open |
 
 Independent of #146 and #148.
 

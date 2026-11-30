@@ -193,7 +193,7 @@ describe('pages and routing', () => {
     const user = renderApp('/');
     for (const page of ['Library', 'Imports', 'Create', 'Sounds']) {
       await user.click(link(page));
-      expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0)' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0-or-later)' })).toHaveAttribute(
         'href',
         SOURCE,
       );
