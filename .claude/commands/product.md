@@ -14,7 +14,8 @@ Start by reading the relevant material in `docs/system-docs/`, especially
 `engineering/architecture.md`, `engineering/stack.md`, and the configuration
 and privacy documentation. Treat those files as constraints, not suggestions.
 In particular, protect Streusel's core promises: uploaded audio is temporary,
-the server never receives an AI-provider key, and untrusted patterns run in an
+the AI-provider key stays with the operator's local API and never reaches the
+browser or logs, and untrusted patterns run in an
 opaque-origin sandbox.
 
 ## Classify and clarify

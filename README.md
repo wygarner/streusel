@@ -13,6 +13,8 @@ Streusel runs on your own machine only (`127.0.0.1`). It has no accounts or logi
 Start Docker first (OrbStack: `orbctl start`; Colima: `colima start`; or open Docker Desktop).
 
 ```sh
+git clone https://github.com/wygarner/streusel.git
+cd streusel
 cp .env.example .env            # set POSTGRES_PASSWORD (and ANTHROPIC_API_KEY for AI)
 pnpm stack:up                   # web, API, worker, Postgres (or: docker compose up --build)
 docker compose run --rm worker fetch-models  # review the terms and enable audio conversion
@@ -31,6 +33,10 @@ Details: [developer setup](docs/system-docs/engineering/developer-setup.md). Rel
 - [Architecture principles](docs/system-docs/engineering/architecture.md)
 - [Stack decision record](docs/system-docs/engineering/stack.md)
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
+
 ## License
 
-[AGPL-3.0](LICENSE). Streusel is built on Strudel, which is AGPL-3.0-or-later. See the [third-party content notice](docs/third-party-content.md) for sample, soundfont, documentation and example-song credits.
+[AGPL-3.0-or-later](LICENSE). Streusel is built on Strudel, which is AGPL-3.0-or-later. See the [third-party content notice](docs/third-party-content.md) for sample, soundfont, documentation and example-song credits.

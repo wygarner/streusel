@@ -145,7 +145,7 @@ The eight drum names that pattern-gen emits (`bd sd hh oh cp lt cr rd`) keep the
 - **Sandbox is non-negotiable.** Untrusted pattern code keeps running in the opaque-origin iframe. Previews are fixed phrases that the app builds from a known sound name, and they also run only in that iframe. Adding hosts to the player's `connect-src`/`media-src` widens where pattern code can send requests, so the list stays a short, explicit allowlist with no wildcards. Engineering owns that choice and records the reasoning.
 - **No new server involvement.** The player still fetches nothing from Streusel's server (#30). The Sounds page calls no Streusel API. Uploaded audio stays temporary, and the Anthropic key stays on the local server and never reaches the player or the sound hosts ([Server-managed Create AI](../server-managed-create-ai/README.md)). This feature touches neither.
 - **No new stored data.** Search text and open groups are not persisted. *(Assumption.)*
-- **Licensing.** Streusel is AGPL-3.0. See the licensing decision below. Every collection is credited in the third-party sounds notice.
+- **Licensing.** Streusel is AGPL-3.0-or-later. See the licensing decision below. Every collection is credited in the third-party sounds notice.
 
 ## Decisions and assumptions
 

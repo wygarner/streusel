@@ -2,7 +2,7 @@
 title: Make this repository public
 type: technical-improvement
 issue: 140
-status: proposed
+status: approved
 ---
 
 # Task brief: Public repository
@@ -12,6 +12,7 @@ status: proposed
 - Product brief: [product-brief.md](product-brief.md). Requirement numbers (R1–R13) below are its list.
 - Issue: [#140](https://github.com/wygarner/streusel/issues/140) (`technical-improvement`, open)
 - Product PR: [#141](https://github.com/wygarner/streusel/pull/141), merged.
+- Plan PR: [#142](https://github.com/wygarner/streusel/pull/142), approved by the maintainer and merged 2026-11-30.
 - No durable feature doc: app behavior doesn't change.
 - System docs: [stack.md](../../docs/system-docs/engineering/stack.md), [architecture.md](../../docs/system-docs/engineering/architecture.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md), [release-strategy.md](../../docs/system-docs/operations/release-strategy.md), [third-party-content.md](../../docs/third-party-content.md)
 
@@ -30,7 +31,7 @@ status: proposed
 
 | # | Decision | Why |
 |---|---|---|
-| E1 | **License: `AGPL-3.0-or-later`** in every `package.json`, the README and `stack.md`. `LICENSE` is unchanged. **Needs maintainer approval with this plan.** | It matches the worker's existing declaration and Strudel's own license |
+| E1 | **License: `AGPL-3.0-or-later`** in every `package.json`, the README and `stack.md`. `LICENSE` is unchanged. | It matches the worker's existing declaration and Strudel's own license |
 | E2 | **Rulesets on `develop` and `production`:** block deletion and force-push; require a PR with 0 approvals. `production` allows merge commits only. No bypass. | A sole maintainer can't approve their own PR. It also ends direct `docs:` commits to `develop`, which R7 requires |
 | E3 | **No required status checks yet.** Add them once CI runs reliably again. | CI can't start jobs now, so required checks would block every merge |
 | E4 | **Approve every outside contributor's workflow run** (`all_external_contributors`). | R8; the strictest setting |
@@ -110,8 +111,8 @@ The Python checks guard against accidental change; no Python file should differ.
 | Purpose | Branch | Issue link | PR | Status |
 |---|---|---|---|---|
 | Product brief | `technical-improvement/140-public-repo-brief` | Refs #140 | #141 | merged |
-| This plan | `docs/140-public-repo-task-brief` | Refs #140 | this PR | open |
-| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | — | not started |
+| This plan | `docs/140-public-repo-task-brief` | Refs #140 | #142 | merged |
+| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | #143 | open |
 | Gate and publication (subtasks 3–4) | none | comment on #140 | — | not started |
 | PR B: record the result | `docs/140-public-repo-done` | Refs #140 | — | not started |
 

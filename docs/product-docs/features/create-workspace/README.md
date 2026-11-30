@@ -21,7 +21,7 @@ The user can write, ask the AI for changes and combine earlier work without leav
 
 ## Target user
 
-The person writing Strudel tracks on their own Streusel instance: Wyatt on the hosted instance, and later self-hosters and the people they let in. They use a desktop or laptop for real editing. Phone width must work, but it isn't the main use.
+The operator writing Strudel tracks on their own local Streusel instance. They use a desktop or laptop for real editing. Phone width must work, but it isn't the main use.
 
 ## Product behavior
 

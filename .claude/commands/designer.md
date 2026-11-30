@@ -13,8 +13,9 @@ a design.
 Request: $ARGUMENTS
 
 Treat these as product constraints: Streusel turns user-owned audio into
-Strudel patterns; audio must not be retained; browser AI keys never reach the
-server; and pattern code is untrusted and must run in an opaque-origin sandbox.
+Strudel patterns; audio must not be retained; the AI key stays with the
+operator's local API and never reaches the browser; and pattern code is
+untrusted and must run in an opaque-origin sandbox.
 Do not imply a feature exists when it does not, and never use realistic personal
 audio names, API keys, customer data, or provider prompts in mock content.
 
