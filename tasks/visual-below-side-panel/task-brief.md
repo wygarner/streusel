@@ -2,7 +2,7 @@
 title: "Create: show the visual below the side panel"
 type: enhancement
 issue: 128
-status: awaiting-approval
+status: approved
 ---
 
 # Task brief: Visual below the side panel
@@ -14,7 +14,7 @@ status: awaiting-approval
 
 ## Approval gate
 
-**Human approval:** pending. Implementation starts after the operator approves this plan.
+**Human approval:** approved by the operator on 2026-11-30 (ran `/implement` on this task), before planning PR #129 merged.
 
 ## Outcome and scope
 
