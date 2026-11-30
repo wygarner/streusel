@@ -315,7 +315,13 @@ const CATALOG: CatalogGroup[] = [{ id: 'piano', status: 'ok', entries: [{ name: 
 
 /** The drawer with a stand-in player and a controllable clock (performance.now). */
 function drawer(
-  opts: { code?: string; settings?: Partial<KeysSettings>; trackClock?(): TrackClock | null } = {},
+  opts: {
+    code?: string;
+    settings?: Partial<KeysSettings>;
+    trackClock?(): TrackClock | null;
+    /** The player reports when a take was first heard: as soon as it is asked for. */
+    timed?: boolean;
+  } = {},
 ) {
   const calls: unknown[][] = [];
   const insert = vi.fn();
@@ -328,6 +334,7 @@ function drawer(
       ...opts.settings,
     });
     const [keysSound, setKeysSound] = useState<PlayerKeysSound | null>(null);
+    const [takeStart, setTakeStart] = useState<{ id: string; at: number } | null>(null);
     const [status, setStatusState] = useState<{ kind: string }>({ kind: 'ready' });
     setStatus = (kind) => setStatusState({ kind });
     const update = useCallback(
@@ -340,7 +347,7 @@ function drawer(
       catalog: CATALOG,
       status,
       keysSound,
-      takeStart: null,
+      takeStart,
       loadKeysSound: (sound: KeysSoundTarget) =>
         setKeysSound({ id: 'k1', ...sound, state: 'ready' }),
       keyOn: (voice: number, sound: KeysSoundTarget, midi: number) =>
@@ -351,7 +358,9 @@ function drawer(
       playTake: (take: unknown) => {
         calls.push(['take', take]);
         setStatusState({ kind: 'playing' });
-        return `k${calls.length}`;
+        const id = `k${calls.length}`;
+        if (opts.timed) setTakeStart({ id, at: performance.timeOrigin + clock });
+        return id;
       },
       stop: () => calls.push(['stop']),
     } as unknown as ReturnType<typeof usePlayer>;
@@ -500,6 +509,81 @@ describe('KeysDrawer capture and clips (#119)', () => {
     const after = takes()[1]![1] as { loop: boolean; steps: unknown[][] };
     expect(after.loop).toBe(true);
     expect(after.steps.flat().length).toBeLessThan(before);
+  });
+
+  describe('moving the start of a playing clip', () => {
+    const step = stepMs(120, '1/16');
+    /** A 16-step clip, playing since `clock` 20 000. */
+    async function playing() {
+      const { calls } = drawer({ timed: true });
+      const user = userEvent.setup();
+      for (let i = 0; i < 4; i++) tap(/^C4/, 10_000 + 4 * i * step, 4 * step);
+      clock = 12_000;
+      await user.click(screen.getByRole('button', { name: 'Record' }));
+      clock = 20_000;
+      await user.click(screen.getByRole('button', { name: 'Play clip' }));
+      const start = within(clipRegion()).getByRole('slider', { name: 'Clip start' });
+      const head = () =>
+        Number(within(clipRegion()).getByTestId('timeline-playhead').getAttribute('x1'));
+      const takes = () => calls.filter((c) => c[0] === 'take').map((c) => c[1] as { from: number });
+      const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+      const frame = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+      return { user, start, head, takes, settle, frame };
+    }
+
+    it('leaves the playhead where it is, and restarts from where playback has got to', async () => {
+      const { start, head, takes, settle, frame } = await playing();
+      clock = 20_000 + 8.5 * step;
+      await frame();
+      const at = head();
+      for (let i = 0; i < 3; i++) {
+        fireEvent.keyDown(start, { key: 'ArrowRight' });
+        expect(head()).toBeCloseTo(at, 3);
+      }
+      fireEvent.keyDown(start, { key: 'ArrowLeft' });
+      expect(head()).toBeCloseTo(at, 3);
+      // Playback goes on until the restart: step 10 of the take is step 8 of the clip now.
+      clock = 20_000 + 10.5 * step;
+      await settle();
+      expect(takes()).toHaveLength(2);
+      expect(takes()[1]!.from).toBe(8);
+    });
+
+    it('wraps at the end of the pass being heard, not the new one', async () => {
+      const { start, head, frame } = await playing();
+      clock = 20_000 + 17.5 * step; // second pass, step 1
+      await frame();
+      const at = head();
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(head()).toBeCloseTo(at, 3);
+    });
+
+    it('takes the playhead along once the start passes it', async () => {
+      const { start, takes, settle, frame } = await playing();
+      clock = 20_000 + 2.5 * step;
+      await frame();
+      for (let i = 0; i < 5; i++) fireEvent.keyDown(start, { key: 'ArrowRight' });
+      await settle();
+      expect(takes()[1]!.from).toBe(0);
+    });
+
+    it('doesn’t start playing again when paused before the restart', async () => {
+      const { user, start, takes, settle } = await playing();
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      await settle();
+      expect(takes()).toHaveLength(1);
+    });
+
+    it('keeps a paused playhead where it is', async () => {
+      const { user, start, head, frame } = await playing();
+      clock = 20_000 + 8.5 * step;
+      await frame();
+      await user.click(screen.getByRole('button', { name: 'Pause' }));
+      const at = head();
+      fireEvent.keyDown(start, { key: 'ArrowRight' });
+      expect(head()).toBeCloseTo(at, 3);
+    });
   });
 
   it('Insert puts in exactly the clip’s code; Save as pattern passes it and keeps the clip open', async () => {

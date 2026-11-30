@@ -36,6 +36,19 @@ type Mode = 'stopped' | 'playing' | 'paused';
 /** Restarts a playing clip at most this often while its boundaries, tempo or grid change. */
 const RESTART_MS = 150;
 
+/** A take being played, as it was sent: edits reach it only when it restarts. */
+interface PlayingTake {
+  id: string;
+  from: number;
+  /** The clip's start (epoch ms), its step in ms and its length in steps. */
+  startAt: number;
+  step: number;
+  length: number;
+  /** Steps in a pass: the length padded to whole bars. */
+  total: number;
+  loop: boolean;
+}
+
 /**
  * Plays the clip through the preview-only player (#119): from a position, looping or once; Pause
  * holds the position, Stop returns to the start. The position while playing comes from the player's
@@ -51,20 +64,31 @@ function useClipPlayback(
   const [mode, setMode] = useState<Mode>('stopped');
   const [position, setPosition] = useState(0);
   const [failed, setFailed] = useState(false);
-  const take = useRef<{ id: string; from: number } | null>(null);
+  const take = useRef<PlayingTake | null>(null);
   const step = stepMs(clip.bpm, clip.grid);
   const total = clip.take.steps.length;
 
-  /** Where playback is now, in clip steps (0 to length − 1). */
+  /**
+   * Where playback is now, in clip steps (0 to length − 1). It is worked out in the take being heard and
+   * kept at its time, so moving a boundary doesn't carry it along, only into the new boundaries.
+   */
+  const { startAt } = clip.bounds;
   const current = useCallback((): number => {
     const t = take.current;
     if (mode !== 'playing' || !t) return position;
     const at = player.takeStart?.id === t.id ? player.takeStart.at : null;
-    if (at === null) return t.from;
-    let p = t.from + (performance.timeOrigin + performance.now() - at) / step;
-    p = loop ? ((p % total) + total) % total : Math.min(p, total - 1);
+    let p = t.from;
+    if (at !== null) {
+      p += (performance.timeOrigin + performance.now() - at) / t.step;
+      if (t.loop) p = ((p % t.total) + t.total) % t.total;
+    }
+    p = Math.min(Math.max(0, p), t.length - 1);
+    if (t.startAt !== startAt || t.step !== step) {
+      // Epoch times are only exact to a fraction of a µs: don't let a whole step round down.
+      p = (t.startAt - startAt + p * t.step) / step + 1e-4;
+    }
     return Math.min(Math.max(0, p), clip.length - 1);
-  }, [mode, position, player.takeStart, step, loop, total, clip.length]);
+  }, [mode, position, player.takeStart, startAt, step, clip.length]);
 
   const play = useCallback(
     (from: number) => {
@@ -82,11 +106,21 @@ function useClipPlayback(
         from: start,
         loop,
       });
-      take.current = id ? { id, from: start } : null;
+      take.current = id
+        ? {
+            id,
+            from: start,
+            startAt: clip.bounds.startAt,
+            step,
+            length: clip.length,
+            total,
+            loop,
+          }
+        : null;
       setPosition(start);
       setMode(id ? 'playing' : 'stopped');
     },
-    [clip, loop, player, stopCreate],
+    [clip, loop, player, step, stopCreate, total],
   );
 
   const pause = useCallback(() => {
@@ -139,8 +173,10 @@ function useClipPlayback(
       setPosition((p) => Math.min(p, now.length - 1));
       return;
     }
-    const from = now.current();
-    const timer = setTimeout(() => latest.current.play(from), RESTART_MS);
+    const timer = setTimeout(() => {
+      // Paused, stopped or ended meanwhile: nothing to restart.
+      if (latest.current.mode === 'playing') latest.current.play(latest.current.current());
+    }, RESTART_MS);
     return () => clearTimeout(timer);
   }, [shape]);
 
