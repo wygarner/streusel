@@ -71,10 +71,18 @@ git diff --check
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #148 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | Refs #148 | #152 | merged |
-| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | #158 | open |
-| Setting | none | comment on #148 | — | not started |
+| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | #158 | merged |
+| Setting | none | comment on #148 | — | done 2026-11-30 |
+| Record | `docs/148-pin-actions-record` | Refs #148 | this PR | open |
 
 Starts after #146's PR merges, because both edit `ci.yml`. The maintainer shuts #148 by hand after the setting is verified; R5 is recorded in #149.
+
+## Result (2026-11-30)
+
+- **Setting:** `sha_pinning_required` is on; read back. The other Actions settings are unchanged.
+- **`develop`:** green at `5c12adb` with the setting on, in [run 46515165825](https://github.com/wygarner/streusel/actions/runs/46515165825), started by hand.
+- **Checked by CI:** seven Actions ran at their pinned SHAs. `download-artifact`, `upload-artifact`, `build-push-action` and `login-action` run only in `release.yml`, which is confirmed in #149 (R5).
+- **Not probed:** that GitHub refuses an unpinned Action. The setting was read back only.
 
 ## Risks
 
