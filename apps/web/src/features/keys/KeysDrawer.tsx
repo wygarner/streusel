@@ -276,6 +276,7 @@ export function KeysDrawer({
           stopCreate={stopCreate}
           stopPlayer={stopPlayer}
           onMoveBoundary={capture.moveBoundary}
+          onDragBoundary={capture.moveBoundaryTo}
           onTempo={capture.setClipTempo}
           onGrid={capture.setClipGrid}
           onInsert={(text) => {

@@ -6,6 +6,7 @@ import {
   noteCount,
   quantizeClip,
   resnap,
+  stepMs,
   takeCode,
   type ClipBounds,
   type ClipLimits,
@@ -178,6 +179,26 @@ export function useCapture({
     [edit],
   );
 
+  /**
+   * Drags a boundary to epoch time `t`: the grid step nearest it, or the furthest one allowed on the way.
+   * An absolute target, worked out from the clip as it is when applied, so several pointer moves before
+   * a render can't add up.
+   */
+  const moveBoundaryTo = useCallback(
+    (which: 'start' | 'end', t: number) =>
+      edit((c) => {
+        const move = which === 'start' ? moveStart : moveEnd;
+        const at = which === 'start' ? c.bounds.startAt : c.bounds.endAt;
+        let delta = Math.round((t - at) / stepMs(c.bpm, c.grid));
+        for (; delta !== 0; delta -= Math.sign(delta)) {
+          const bounds = move(c.bounds, delta, { bpm: c.bpm, grid: c.grid }, c.limits);
+          if (bounds !== c.bounds) return { ...c, bounds, inserted: false, saved: false };
+        }
+        return c;
+      }),
+    [edit],
+  );
+
   const setClipTempo = useCallback(
     (bpm: number) =>
       edit((c) =>
@@ -220,6 +241,7 @@ export function useCapture({
     clip: state,
     record,
     moveBoundary,
+    moveBoundaryTo,
     setClipTempo,
     setClipGrid,
     discard,

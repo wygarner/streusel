@@ -1,4 +1,4 @@
-import { expect, test, type Frame, type Page } from '@playwright/test';
+import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 import { routeSounds } from './fixtures/sounds';
 
 // Keys audio in a preview-only player (#100, PR 2): held notes, release, latency, metronome and take.
@@ -885,3 +885,115 @@ test('a first note released before audio starts is short, never stuck', async ({
   await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
   expect(await blockedCount(page)).toBe(0);
 });
+
+// ---- Dragging the clip's handles.
+
+/** Opens the drawer, plays eight quarter notes at 240 BPM and records them as a clip. */
+async function recordClip(page: Page) {
+  await openDrawer(page);
+  const drawer = page.getByRole('region', { name: 'Keys' });
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).fill('240');
+  await drawer.getByRole('spinbutton', { name: /^Tempo/ }).press('Enter');
+  await drawer.getByRole('combobox', { name: /^Grid/ }).selectOption('1/4');
+  await drawer.getByRole('group', { name: /^Keyboard/ }).focus();
+  for (const key of ['KeyA', 'KeyD', 'KeyG', 'KeyA', 'KeyD', 'KeyG', 'KeyA', 'KeyD']) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(180);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(70);
+  }
+  await drawer.getByRole('button', { name: 'Record' }).click();
+  const clip = drawer.getByRole('region', { name: 'Clip' });
+  await expect(clip).toBeVisible();
+  return clip;
+}
+const centre = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+const notesIn = async (clip: Locator) =>
+  Number(/(\d+) notes?/.exec((await clip.getByRole('status').first().textContent()) ?? '')?.[1]);
+
+for (const which of ['start', 'end'] as const) {
+  test(`one drag moves the code’s ${which} handle across several segments and back`, async ({
+    page,
+  }) => {
+    const clip = await recordClip(page);
+    const code = clip.getByLabel('Clip code');
+    const before = await notesIn(clip);
+    const handle = code.locator(`[data-handle="${which}"]`);
+    await handle.scrollIntoViewIfNeeded();
+    const tokens = code.locator('[data-inside]').filter({ hasText: /[a-g]#?\d/ });
+    const n = await tokens.count();
+    expect(n).toBeGreaterThanOrEqual(6);
+    const path = which === 'start' ? [1, 2, 3, 4] : [n - 2, n - 3, n - 4, n - 5];
+    // Where the segments are when the drag starts: they must not move under the pointer.
+    const at = [];
+    for (const i of path) at.push(await centre(tokens.nth(i)));
+    const text = await code.textContent();
+    const from = await centre(handle);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    const counts = [];
+    for (const p of at) {
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      counts.push(await notesIn(clip));
+      expect(await code.textContent()).toBe(text);
+    }
+    // Each segment passed takes one more note off, live, in a single drag.
+    expect(counts[3]! - counts[0]!).toBeLessThanOrEqual(-3);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    expect(counts[3]).toBeLessThan(before - 2);
+    for (const p of [...at].reverse()) await page.mouse.move(p.x, p.y, { steps: 4 });
+    expect(await notesIn(clip)).toBe(counts[0]);
+    await page.mouse.up();
+    // Released: moving the pointer does nothing more.
+    const now = await notesIn(clip);
+    await page.mouse.move(at[3]!.x, at[3]!.y, { steps: 4 });
+    expect(await notesIn(clip)).toBe(now);
+  });
+
+  test(`dragging the timeline’s ${which} handle follows the pointer and nothing else moves`, async ({
+    page,
+  }) => {
+    const clip = await recordClip(page);
+    const timeline = clip.getByRole('group', { name: 'Clip timeline' });
+    const handle = timeline.locator(`[data-handle="${which}"]`);
+    await handle.scrollIntoViewIfNeeded();
+    const notes = () =>
+      timeline
+        .locator('rect[role="img"]')
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x * 10) / 10));
+    const drawn = await notes();
+    const frame = (await timeline.boundingBox())!;
+    const other = timeline.locator(`[data-handle="${which === 'start' ? 'end' : 'start'}"]`);
+    const otherAt = (await centre(other)).x;
+    const from = await centre(handle);
+    const dir = which === 'start' ? 1 : -1;
+    const room = Math.abs(otherAt - from.x);
+    // One grid step in px: the 8-note clip is about 8 steps wide.
+    const stepPx = room / 8;
+    await page.mouse.move(from.x + dir, from.y);
+    await page.mouse.down();
+    let last = 0;
+    for (let i = 1; i <= 24; i++) {
+      const moved = (room * 0.7 * i) / 24;
+      await page.mouse.move(from.x + dir * (1 + moved), from.y);
+      const went = dir * ((await centre(handle)).x - from.x);
+      expect(Math.abs(went - moved), `move ${i} follows the pointer`).toBeLessThan(stepPx);
+      expect(went, `move ${i} never goes back`).toBeGreaterThanOrEqual(last - 0.2);
+      last = went;
+      expect(await notes()).toEqual(drawn);
+      const b = (await timeline.boundingBox())!;
+      expect([b.x, b.y, b.width]).toEqual([frame.x, frame.y, frame.width]);
+      expect(Math.abs((await centre(other)).x - otherAt)).toBeLessThan(1);
+    }
+    expect(last).toBeGreaterThan(room * 0.5);
+    // Far past the other handle: it stops one step short of it instead of sticking where it was.
+    await page.mouse.move(from.x + dir * room * 1.2, from.y);
+    await expect.poll(() => notesIn(clip)).toBeLessThanOrEqual(1);
+    await page.mouse.up();
+    // Letting go isn't a click on the timeline: the position doesn't move there.
+    await expect(clip.getByRole('slider', { name: 'Position' })).toHaveValue('0');
+  });
+}

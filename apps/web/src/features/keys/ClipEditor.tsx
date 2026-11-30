@@ -6,10 +6,19 @@ import {
   MIN_BPM,
   SCALES,
   stepMs,
+  type ClipSpan,
   type ClipView,
   type Grid,
 } from '@streusel/pattern-gen';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { KeysSound as KeysSoundSchema } from '../../protocol/player';
@@ -135,6 +144,16 @@ function useClipPlayback(
     return () => clearTimeout(timer);
   }, [shape]);
 
+  // Moving the start boundary keeps a held position at its time, or takes it along once passed.
+  const lastStart = useRef({ startAt: clip.bounds.startAt, step });
+  useLayoutEffect(() => {
+    const was = lastStart.current;
+    lastStart.current = { startAt: clip.bounds.startAt, step };
+    const moved = Math.round((clip.bounds.startAt - was.startAt) / step);
+    if (moved === 0 || was.step !== step || latest.current.mode !== 'paused') return;
+    setPosition((p) => Math.min(Math.max(0, p - moved), latest.current.length - 1));
+  }, [clip.bounds.startAt, step]);
+
   // Re-render each frame while playing, for the playhead.
   const [, setFrame] = useState(0);
   useEffect(() => {
@@ -151,23 +170,22 @@ function useClipPlayback(
   return { mode, position: current(), failed, play, pause, stop, seek };
 }
 
-/** One boundary handle on the code: focusable, arrow keys move it a step, dragging snaps to tokens. */
+/** One boundary handle on the code: focusable, arrow keys move it a step, and it starts a drag. */
 function Handle({
   which,
   valueNow,
   valueMax,
   label,
   onMove,
-  onDragTo,
+  onDragStart,
 }: {
   which: 'start' | 'end';
   valueNow: number;
   valueMax: number;
   label: string;
   onMove(delta: number): void;
-  onDragTo(target: { step: number; len: number }): void;
+  onDragStart(pointerId: number): void;
 }) {
-  const dragging = useRef(false);
   return (
     <span
       role="slider"
@@ -193,19 +211,7 @@ function Handle({
         onMove(delta);
       }}
       onPointerDown={(e) => {
-        dragging.current = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!dragging.current) return;
-        const el = document
-          .elementsFromPoint?.(e.clientX, e.clientY)
-          .find((n) => n instanceof HTMLElement && n.dataset.step !== undefined) as
-          HTMLElement | undefined;
-        if (el) onDragTo({ step: Number(el.dataset.step), len: Number(el.dataset.len) });
-      }}
-      onPointerUp={() => {
-        dragging.current = false;
+        if (e.button === 0) onDragStart(e.pointerId);
       }}
     />
   );
@@ -214,30 +220,85 @@ function Handle({
 /**
  * The clip's code with its two handles (#119): tokens outside the handles are dimmed and struck
  * through (they won't be inserted), the token playing now is marked, and clicking a token inside the
- * handles moves the position there.
+ * handles moves the position there. Dragging a handle snaps to tokens.
  */
 export function ClipCode({
   view,
   stepsPerBar,
+  step: stepLength,
   playStep,
   onSeek,
   onMoveStart,
   onMoveEnd,
+  onDragBoundary,
 }: {
   view: ClipView;
   stepsPerBar: number;
+  /** One grid step in ms. */
+  step: number;
   /** The step playing (or the paused position), or null. */
   playStep: number | null;
   onSeek(step: number): void;
   onMoveStart(delta: number): void;
   onMoveEnd(delta: number): void;
+  /** Drags a boundary to an epoch time. */
+  onDragBoundary(which: 'start' | 'end', t: number): void;
 }) {
+  const box = useRef<HTMLElement>(null);
+  // While a handle is dragged the text stays as it was when the drag began, and only the handles and the
+  // dimming move: rewriting it would move the segments out from under the pointer. The boundaries
+  // themselves (the summary, the timeline) change live, and the code is rewritten on release.
+  // The pointer is captured by the box: moving a handle's node would drop its own capture.
+  const [drag, setDrag] = useState<{ which: 'start' | 'end'; view: ClipView } | null>(null);
+  const segments = useRef<
+    { left: number; right: number; top: number; bottom: number; step: number; len: number }[]
+  >([]);
+  const startOf = (v: ClipView) => v.viewStart + v.stepsBefore * stepLength;
+  const shown = drag?.view ?? view;
+  const endDrag = () => setDrag(null);
+
   const total = view.spans.reduce((n, s) => n + s.len, 0);
-  const inside = view.spans.filter((s) => s.inside);
-  const first = inside[0];
-  const last = inside[inside.length - 1];
+  // The boundaries in the shown text's steps (counted from its own start boundary).
+  const startStep = Math.round((startOf(view) - startOf(shown)) / stepLength);
+  const endStep = startStep + view.length;
+  const isInside = (s: ClipSpan) => s.step >= startStep && s.step + s.len <= endStep;
+  const first = shown.spans.find((s) => s.step + s.len > startStep);
+  const last = shown.spans.findLast((s) => s.step < endStep);
   const dimmedAt = (offset: number) =>
     first && last && (offset < first.start || offset >= last.end) ? DIMMED : undefined;
+
+  const beginDrag = (which: 'start' | 'end', pointerId: number) => {
+    const el = box.current;
+    if (!el) return;
+    el.setPointerCapture?.(pointerId);
+    // Where the segments are now, in the box's scrolled content: the handle's own width moves the
+    // segments it passes, so finding them afresh would make the drag jitter.
+    const origin = el.getBoundingClientRect();
+    segments.current = [...el.querySelectorAll<HTMLElement>('[data-step]')].flatMap((seg) =>
+      [...seg.getClientRects()].map((rect) => ({
+        left: rect.left - origin.left + el.scrollLeft,
+        right: rect.right - origin.left + el.scrollLeft,
+        top: rect.top - origin.top + el.scrollTop,
+        bottom: rect.bottom - origin.top + el.scrollTop,
+        step: Number(seg.dataset.step),
+        len: Number(seg.dataset.len),
+      })),
+    );
+    setDrag({ which, view });
+  };
+  const onDrag = (e: ReactPointerEvent) => {
+    const el = box.current;
+    if (!drag || !el) return;
+    const origin = el.getBoundingClientRect();
+    const x = e.clientX - origin.left + el.scrollLeft;
+    const y = e.clientY - origin.top + el.scrollTop;
+    const over = segments.current.find(
+      (seg) => x >= seg.left && x < seg.right && y >= seg.top && y < seg.bottom,
+    );
+    if (!over) return;
+    const to = over.step + (drag.which === 'end' ? over.len : 0);
+    onDragBoundary(drag.which, startOf(drag.view) + to * stepLength);
+  };
 
   const parts: ReactNode[] = [];
   let cursor = 0;
@@ -245,11 +306,11 @@ export function ClipCode({
     if (to > from)
       parts.push(
         <span key={`t${from}`} className={dimmedAt(from)}>
-          {view.code.slice(from, to)}
+          {shown.code.slice(from, to)}
         </span>,
       );
   };
-  for (const span of view.spans) {
+  for (const span of shown.spans) {
     text(cursor, span.start);
     if (span === first)
       parts.push(
@@ -260,25 +321,26 @@ export function ClipCode({
           valueMax={total}
           label={`Start: ${stepLabel(view.stepsBefore, stepsPerBar)} of the capture`}
           onMove={onMoveStart}
-          onDragTo={({ step }) => step !== 0 && onMoveStart(step)}
+          onDragStart={(id) => beginDrag('start', id)}
         />,
       );
-    const playing =
-      playStep !== null && span.inside && span.step <= playStep && playStep < span.step + span.len;
+    const inside = isInside(span);
+    const at = playStep === null ? null : startStep + playStep;
+    const playing = at !== null && inside && span.step <= at && at < span.step + span.len;
     parts.push(
       <span
         key={`s${span.start}`}
         data-step={span.step}
         data-len={span.len}
-        data-inside={span.inside ? '' : undefined}
+        data-inside={inside ? '' : undefined}
         aria-current={playing ? 'true' : undefined}
         className={cn(
-          span.inside ? 'cursor-pointer rounded-sm hover:bg-muted' : DIMMED,
+          inside ? 'cursor-pointer rounded-sm hover:bg-muted' : DIMMED,
           playing && 'bg-primary/20 underline decoration-2 underline-offset-2',
         )}
-        onClick={span.inside ? () => onSeek(span.step) : undefined}
+        onClick={inside ? () => onSeek(span.step - startStep) : undefined}
       >
-        {view.code.slice(span.start, span.end)}
+        {shown.code.slice(span.start, span.end)}
       </span>,
     );
     if (span === last)
@@ -290,21 +352,26 @@ export function ClipCode({
           valueMax={total}
           label={`End: ${stepLabel(view.stepsBefore + view.length, stepsPerBar)} of the capture`}
           onMove={onMoveEnd}
-          onDragTo={({ step, len }) => {
-            const delta = step + len - view.length;
-            if (delta !== 0) onMoveEnd(delta);
-          }}
+          onDragStart={(id) => beginDrag('end', id)}
         />,
       );
     cursor = span.end;
   }
-  text(cursor, view.code.length);
+  text(cursor, shown.code.length);
 
   return (
     <div className="flex flex-col gap-1">
       <code
+        ref={box}
         aria-label="Clip code"
-        className="max-h-32 overflow-auto rounded bg-muted p-2 font-mono text-xs break-all whitespace-pre-wrap"
+        className={cn(
+          'max-h-32 overflow-auto rounded bg-muted p-2 font-mono text-xs break-all whitespace-pre-wrap',
+          drag && 'cursor-ew-resize select-none',
+        )}
+        onPointerMove={onDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       >
         {parts}
       </code>
@@ -328,6 +395,7 @@ export function ClipEditor({
   stopCreate,
   stopPlayer,
   onMoveBoundary,
+  onDragBoundary,
   onTempo,
   onGrid,
   onInsert,
@@ -341,6 +409,7 @@ export function ClipEditor({
   /** Stops the drawer's player (and restarts the metronome if it's on). */
   stopPlayer(): void;
   onMoveBoundary(which: 'start' | 'end', delta: number): void;
+  onDragBoundary(which: 'start' | 'end', t: number): void;
   onTempo(bpm: number): void;
   onGrid(grid: Grid): void;
   onInsert(code: string): void;
@@ -404,16 +473,19 @@ export function ClipEditor({
         clip={clip}
         playStep={mode === 'stopped' ? null : position}
         onMoveBoundary={onMoveBoundary}
+        onDragBoundary={onDragBoundary}
         onSeek={playback.seek}
       />
       {view && (
         <ClipCode
           view={view}
           stepsPerBar={per}
+          step={stepMs(clip.bpm, clip.grid)}
           playStep={mode === 'stopped' ? null : position}
           onSeek={playback.seek}
           onMoveStart={(d) => onMoveBoundary('start', d)}
           onMoveEnd={(d) => onMoveBoundary('end', d)}
+          onDragBoundary={onDragBoundary}
         />
       )}
       <div

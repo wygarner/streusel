@@ -22,22 +22,26 @@ export function ClipTimeline({
   clip,
   playStep,
   onMoveBoundary,
+  onDragBoundary,
   onSeek,
 }: {
   clip: ClipState;
   /** The step playing (or the paused position), or null when stopped. */
   playStep: number | null;
   onMoveBoundary(which: 'start' | 'end', delta: number): void;
+  /** Drags a boundary to an epoch time. */
+  onDragBoundary(which: 'start' | 'end', t: number): void;
   onSeek(step: number): void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const view = clip.view;
   const step = stepMs(clip.bpm, clip.grid);
   const per = GRID_STEPS[clip.grid];
-  // The same span as the code: whole bars from the view's start.
   const viewSteps = view ? view.spans.reduce((n, s) => n + s.len, 0) : clip.length;
-  const t0 = view ? view.viewStart : clip.bounds.startAt;
-  const span = Math.max(1, viewSteps * step);
+  // Everywhere the handles can go (they may pass the limits by half a step). It doesn't depend on the
+  // boundaries, unlike the code's whole bars, so the drawing stays still while a handle is dragged.
+  const t0 = clip.limits.min - step / 2;
+  const span = Math.max(1, clip.limits.max + step / 2 - t0);
   const x = (t: number) => ((t - t0) / span) * 100;
   const events = clip.snapshot.events;
   const midis = events.map((e) => e.midi);
@@ -50,20 +54,26 @@ export function ClipTimeline({
     const rect = box.current!.getBoundingClientRect();
     return t0 + ((clientX - rect.left) / Math.max(1, rect.width)) * span;
   };
-  const dragging = useRef<'start' | 'end' | null>(null);
+  // The handle being dragged, and how far (ms) from its boundary it was grabbed.
+  const dragging = useRef<{ which: 'start' | 'end'; grab: number } | null>(null);
+  // The pointer is captured here, so letting go of a handle also fires a click here: not a seek.
+  const dragged = useRef(false);
   const onDrag = (e: ReactPointerEvent) => {
-    const which = dragging.current;
-    if (!which || !box.current) return;
-    const t = timeAt(e.clientX);
-    const from = which === 'start' ? clip.bounds.startAt : clip.bounds.endAt;
-    const delta = Math.round((t - from) / step);
-    if (delta !== 0) onMoveBoundary(which, delta);
+    const drag = dragging.current;
+    if (drag && box.current) onDragBoundary(drag.which, timeAt(e.clientX) - drag.grab);
+  };
+  const endDrag = () => {
+    dragging.current = null;
   };
 
   const lines = [];
-  for (let s = 0; s <= viewSteps; s += per / 4) {
+  // Beat lines, counted from the start boundary (the downbeat) both ways.
+  const beat = per / 4;
+  const { startAt } = clip.bounds;
+  const firstLine = Math.ceil((t0 - startAt) / (beat * step)) * beat;
+  for (let s = firstLine; startAt + s * step <= t0 + span; s += beat) {
     const bar = s % per === 0;
-    const left = x(t0 + s * step);
+    const left = x(startAt + s * step);
     lines.push(
       <line
         key={s}
@@ -94,10 +104,12 @@ export function ClipTimeline({
         className="relative w-full touch-none overflow-hidden rounded border border-border bg-background"
         style={{ height: HEIGHT }}
         onPointerMove={onDrag}
-        onPointerUp={() => (dragging.current = null)}
-        onPointerCancel={() => (dragging.current = null)}
+        onPointerDown={() => (dragged.current = false)}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         onClick={(e) => {
-          if (dragging.current || (e.target as HTMLElement).dataset.handle) return;
+          if (dragged.current || (e.target as HTMLElement).dataset.handle) return;
           const t = timeAt(e.clientX);
           if (t < clip.bounds.startAt || t >= clip.bounds.endAt) return;
           onSeek(Math.floor((t - clip.bounds.startAt) / step));
@@ -196,7 +208,10 @@ export function ClipTimeline({
             className="absolute top-0 h-full w-2 -translate-x-1/2 cursor-ew-resize rounded-sm bg-primary/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             style={{ left: `${which === 'start' ? startX : endX}%` }}
             onPointerDown={(e) => {
-              dragging.current = which;
+              if (e.button !== 0) return;
+              const at = which === 'start' ? clip.bounds.startAt : clip.bounds.endAt;
+              dragging.current = { which, grab: timeAt(e.clientX) - at };
+              dragged.current = true;
               box.current?.setPointerCapture?.(e.pointerId);
               e.stopPropagation();
             }}
