@@ -2,7 +2,7 @@
 title: Pin third-party GitHub Actions to commit SHAs
 type: technical-improvement
 issue: 148
-status: proposed
+status: approved
 ---
 
 # Task brief: Pinned GitHub Actions
@@ -10,6 +10,7 @@ status: proposed
 ## Links
 
 - Product brief: [product-brief.md](product-brief.md) (R1–R5). Issue: [#148](https://github.com/wygarner/streusel/issues/148). Product PR: [#151](https://github.com/wygarner/streusel/pull/151), merged.
+- Plan PR: [#152](https://github.com/wygarner/streusel/pull/152), approved by the maintainer and merged 2026-11-30.
 - No durable feature doc. System docs: [stack.md](../../docs/system-docs/engineering/stack.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md), [release-strategy.md](../../docs/system-docs/operations/release-strategy.md).
 
 ## Findings (2026-11-30)
@@ -69,8 +70,8 @@ git diff --check
 | Purpose | Branch | Issue link | PR | Status |
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #148 | #151 | merged |
-| This plan | `docs/146-149-task-briefs` | Refs #148 | this PR | open |
-| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | — | not started |
+| This plan | `docs/146-149-task-briefs` | Refs #148 | #152 | merged |
+| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | this PR | open |
 | Setting | none | comment on #148 | — | not started |
 
 Starts after #146's PR merges, because both edit `ci.yml`. The maintainer shuts #148 by hand after the setting is verified; R5 is recorded in #149.

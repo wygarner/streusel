@@ -1,0 +1,15 @@
+# Proposes updates to the pinned GitHub Actions: one grouped PR a week, reviewed by a person
+# (CONTRIBUTING.md § GitHub Actions). Other ecosystems are left out on purpose.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ['*']
+    labels: [technical-improvement]
+    commit-message:
+      prefix: ci

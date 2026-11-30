@@ -27,6 +27,14 @@ The `ci-ok` check must pass before a PR can merge. It covers every CI job except
 
 A maintainer approves workflow runs on outside contributors' PRs. PRs from forks can't read repository secrets, so the AI prompt eval is skipped on them.
 
+## GitHub Actions
+
+Every Action from outside this repository is pinned to a full commit SHA, with its release in a comment (`# v7.0.1`). GitHub refuses to run an unpinned one. Dependabot proposes updates weekly. Before merging an update, or adding an Action:
+
+1. Read the release notes, and compare the old and new commits.
+2. Check that the SHA is the commit the release tag points to in the Action's own repository: `git ls-remote --tags https://github.com/<owner>/<action>.git`. For an annotated tag, use the line ending in `^{}`.
+3. Check that the comment names that release.
+
 ## Rules the code must keep
 
 - Uploaded audio is temporary. Never store it, and never log filenames, prompts, track names or keys.
