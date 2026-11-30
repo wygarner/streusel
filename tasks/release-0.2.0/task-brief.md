@@ -81,7 +81,7 @@ R1–R8 each have a recorded result on #149. For PR A: `git diff --check`, relat
 |---|---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | `develop` | Refs #149 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | `develop` | Refs #149 | #152 | merged |
-| PR A: docs | `technical-improvement/149-release-docs` | `develop` | Refs #149 | this PR | open |
+| PR A: docs | `technical-improvement/149-release-docs` | `develop` | Refs #149 | #161 | open |
 | Release | `releases/0.2.0` | `production` | Refs #149 | — | not started |
 | Sign-off | `releases/0.2.0-signoff` | `production` | Refs #149 | — | not started |
 
