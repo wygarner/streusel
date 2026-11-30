@@ -112,7 +112,7 @@ The Python checks guard against accidental change; no Python file should differ.
 |---|---|---|---|---|
 | Product brief | `technical-improvement/140-public-repo-brief` | Refs #140 | #141 | merged |
 | This plan | `docs/140-public-repo-task-brief` | Refs #140 | #142 | merged |
-| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | this PR | open |
+| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | #143 | open |
 | Gate and publication (subtasks 3–4) | none | comment on #140 | — | not started |
 | PR B: record the result | `docs/140-public-repo-done` | Refs #140 | — | not started |
 
