@@ -14,7 +14,7 @@ The target user is a Streusel operator running their own fork on their own machi
 - A clean checkout can bring up web, API, conversion worker, and Postgres together and complete a synthesized end-to-end conversion.
 - Browser traffic reaches the web and API through one origin. The API and worker alone can access the shared temporary-upload volume; web and Postgres do not receive that mount.
 - Packaged images report the release commit through their health responses, enabling an operator to identify what is running.
-- A version-tag release produces multi-architecture images that an operator can pull rather than build on the host.
+- A version-tag release produces multi-architecture images. They are private ([#149](https://github.com/wygarner/streusel/issues/149)): an operator with access pulls them, and everyone else builds the same tag locally.
 - Running a release locally applies compatible migrations before the new services take traffic, starts the tagged stack, checks each required component's health, and verifies each reported release SHA matches the tagged commit.
 - A previously deployed tag remains available for rollback. An unsuccessful deployment must fail visibly rather than be presented as released.
 - The stack is reachable only from the machine running it. Streusel has no login and no access gate, so it never offers a public, tunneled, or other-machine address.
@@ -51,7 +51,7 @@ Localhost is the only access boundary. Streusel has no authentication, so exposi
 - **Assumption:** The existing API, worker, and web health contracts remain the authoritative way to verify components.
 - **Decision (operator, 2026-11-20, [#57](https://github.com/wygarner/streusel/issues/57)):** Streusel runs strictly on localhost with no accounts or authentication. The hosted instance, its tunnel and OAuth policy, and the optional operator token are retired.
 - **Assumption:** `MAX_UPLOAD_MB` remains an operator setting.
-- **Assumption:** Version-tagged images are still published so an operator can run a release without building it.
+- **Decision (operator, 2026-11-30, [#149](https://github.com/wygarner/streusel/issues/149)):** version-tagged images are published privately, because older worker images contain Demucs weights. Operators without access build from the tag.
 - **Engineering decision:** Container layout, compose details, release workflow mechanics, migration command wiring, registry configuration, and exact health-check implementation belong to engineering, subject to the required deployment and privacy behavior.
 
 ## Risks

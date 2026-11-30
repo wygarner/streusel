@@ -5,7 +5,8 @@
 #
 # Localhost only (#57): the web entry point is the one published port, on 127.0.0.1. There is no
 # authentication, so never publish another port or put a tunnel or public proxy in front of it.
-# A released version: STREUSEL_TAG=<version> docker compose up -d (release-strategy.md).
+# A released version: check out its tag and build it, or pull the private images with access
+# (docs/system-docs/operations/release-strategy.md, "Getting a version").
 # Uploads live on the `uploads` volume, mounted by the API and worker only (architecture.md § No audio
 # retention). Nothing else can see it.
 name: streusel
