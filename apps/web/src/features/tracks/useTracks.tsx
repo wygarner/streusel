@@ -1,30 +1,40 @@
 import type { TrackSection, TrackSummary } from '@streusel/shared';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, type ClientErrorCode } from '../../api/client';
 import {
   createLibraryTrack,
   createPattern,
   deleteTrack,
   getTrack,
+  listTracks,
   overwriteLibraryTrack,
   renameTrack,
 } from '../../api/tracks';
-import { navigate, ROUTE_PATHS } from '../../lib/router';
+import { createPath, navigate, replace, routeFromPath, type CreateTarget } from '../../lib/router';
 import { logTrackFailure, trackErrorMessage } from './messages';
 import { NameDialog, type NameRequest } from './NameDialog';
 import { importCopyName, trackName } from './names';
 import { useConfirm } from './useConfirm';
+import {
+  resolveTrackToken,
+  sectionFromTrackToken,
+  trackToken,
+  type UrlTrackSection,
+} from './track-url';
 
 /**
- * What the editor holds. Lives in the shell, never in the URL or browser storage (task brief E13).
+ * What the editor holds. Code and names live in the shell, never in the URL or browser storage;
+ * saved items carry only their content-free navigation token.
  * - `new`: never saved.
  * - `import-copy`: opened from Imports. Unsaved by definition: saving makes a new Library track.
  * - `library`: a saved Library track; `savedCode` is what the file holds.
  */
 export type CurrentTrack =
   | { kind: 'new' }
-  | { kind: 'import-copy'; importName: string }
-  | { kind: 'library'; name: string; savedCode: string };
+  | { kind: 'import-copy'; importName: string; token: string }
+  | { kind: 'library'; name: string; savedCode: string; token: string };
+
+export type TrackUrlState = 'idle' | 'loading' | 'not-found' | 'error';
 
 export interface TrackStatus {
   text: string;
@@ -48,7 +58,15 @@ export function suggestPatternName(selection: string): string {
  * The editor's code and current track, and every track action (saved-tracks task brief, subtasks
  * 9–10). Track names and code are never logged: failures log the action and API error code only.
  */
-export function useTracks({ starterCode }: { starterCode: string }) {
+export function useTracks({
+  starterCode,
+  createTarget,
+  createActive,
+}: {
+  starterCode: string;
+  createTarget: CreateTarget;
+  createActive: boolean;
+}) {
   const [code, setCode] = useState(starterCode);
   const [current, setCurrent] = useState<CurrentTrack>({ kind: 'new' });
   const [status, setStatus] = useState<TrackStatus | null>(null);
@@ -64,9 +82,15 @@ export function useTracks({ starterCode }: { starterCode: string }) {
   const [newImports, setNewImports] = useState<ReadonlySet<string>>(new Set());
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const [urlState, setUrlState] = useState<TrackUrlState>('idle');
+  const [urlRetry, setUrlRetry] = useState(0);
+  const urlRequest = useRef(0);
+  const previousTarget = useRef<CreateTarget>(createTarget);
 
   const codeRef = useRef(code);
   codeRef.current = code;
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const dirty = isDirty(current, code, starterCode);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -85,7 +109,8 @@ export function useTracks({ starterCode }: { starterCode: string }) {
         ? confirm({
             title: 'Discard unsaved changes?',
             description: 'The track in Create has changes that aren’t saved. They’ll be lost.',
-            confirmLabel: 'Discard changes',
+            confirmLabel: 'Leave without saving',
+            cancelLabel: 'Stay',
             destructive: true,
           })
         : Promise.resolve(true),
@@ -98,6 +123,87 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     return code;
   }, []);
 
+  const resetDocument = useCallback(() => {
+    setCode(starterCode);
+    setCurrent({ kind: 'new' });
+    setStatus(null);
+    loaded();
+  }, [loaded, starterCode]);
+
+  useEffect(() => {
+    if (!createActive) return;
+    const prior = previousTarget.current;
+    previousTarget.current = createTarget;
+
+    if (createTarget.kind === 'base') {
+      setUrlState('idle');
+      if (prior.kind !== 'base') resetDocument();
+      return;
+    }
+
+    if (createTarget.kind === 'invalid') {
+      urlRequest.current += 1;
+      resetDocument();
+      setUrlState('not-found');
+      return;
+    }
+
+    if (currentRef.current.kind !== 'new' && currentRef.current.token === createTarget.token) {
+      setUrlState('idle');
+      return;
+    }
+
+    const generation = ++urlRequest.current;
+    resetDocument();
+    setUrlState('loading');
+    const load = async () => {
+      const section = sectionFromTrackToken(createTarget.token);
+      if (!section) {
+        if (urlRequest.current === generation) setUrlState('not-found');
+        return;
+      }
+      try {
+        const match = await resolveTrackToken(createTarget.token, await listTracks(section));
+        if (!match) {
+          if (urlRequest.current === generation) setUrlState('not-found');
+          return;
+        }
+        const track = await getTrack(section, match.name);
+        if (urlRequest.current !== generation) return;
+        setCode(track.code);
+        setCurrent(
+          section === 'imports'
+            ? { kind: 'import-copy', importName: track.name, token: createTarget.token }
+            : {
+                kind: 'library',
+                name: track.name,
+                savedCode: track.code,
+                token: createTarget.token,
+              },
+        );
+        setStatus(null);
+        setUrlState('idle');
+        loaded();
+      } catch (error) {
+        if (urlRequest.current !== generation) return;
+        const errorCode = codeOf(error);
+        if (errorCode === 'not_found') setUrlState('not-found');
+        else {
+          logTrackFailure('url-open', errorCode);
+          setUrlState('error');
+        }
+      }
+    };
+    void load();
+  }, [
+    createActive,
+    createTarget.kind,
+    createTarget.kind === 'track' ? createTarget.token : '',
+    loaded,
+    resetDocument,
+    urlRetry,
+  ]);
+
   const createInLibrary = useCallback(
     (initialName: string) => {
       setNameRequest({
@@ -109,9 +215,11 @@ export function useTracks({ starterCode }: { starterCode: string }) {
           const saving = codeRef.current;
           try {
             const track = await createLibraryTrack(name, saving);
-            setCurrent({ kind: 'library', name: track.name, savedCode: saving });
+            const token = await trackToken('library', track.name);
+            setCurrent({ kind: 'library', name: track.name, savedCode: saving, token });
             setStatus({ text: `Saved to Library as “${track.name}”.`, error: false });
             bump();
+            replace(createPath(token));
             return null;
           } catch (e) {
             return fail('create', e);
@@ -139,7 +247,11 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     } catch (e) {
       const code = fail('overwrite', e);
       // Deleted or renamed elsewhere: keep the code, and the next Save asks for a name.
-      if (code === 'not_found') setCurrent({ kind: 'new' });
+      if (code === 'not_found') {
+        setCurrent({ kind: 'new' });
+        previousTarget.current = { kind: 'base' };
+        if (routeFromPath(window.location.pathname) === 'create') replace(createPath());
+      }
       setStatus({ text: trackErrorMessage(code), error: true });
     }
   }, [bump, createInLibrary, current, fail]);
@@ -150,6 +262,8 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     setCurrent({ kind: 'new' });
     setStatus(null);
     loaded();
+    previousTarget.current = { kind: 'base' };
+    replace(createPath());
   }, [confirmDiscard, loaded, starterCode]);
 
   /** Loads a saved track into Create (a copy, for an import) and goes there. Never plays it. */
@@ -158,15 +272,18 @@ export function useTracks({ starterCode }: { starterCode: string }) {
       if (!(await confirmDiscard())) return null;
       try {
         const track = await getTrack(section, name);
+        const urlSection = section as UrlTrackSection;
+        const token = await trackToken(urlSection, track.name);
         setCode(track.code);
         setCurrent(
           section === 'imports'
-            ? { kind: 'import-copy', importName: track.name }
-            : { kind: 'library', name: track.name, savedCode: track.code },
+            ? { kind: 'import-copy', importName: track.name, token }
+            : { kind: 'library', name: track.name, savedCode: track.code, token },
         );
         setStatus(null);
         loaded();
-        navigate(ROUTE_PATHS.create);
+        previousTarget.current = { kind: 'track', token };
+        await navigate(createPath(token), { bypassGuard: true });
         return null;
       } catch (e) {
         return fail('open', e);
@@ -183,7 +300,8 @@ export function useTracks({ starterCode }: { starterCode: string }) {
       setCurrent({ kind: 'new' });
       setStatus(null);
       loaded();
-      navigate(ROUTE_PATHS.create);
+      previousTarget.current = { kind: 'base' };
+      await navigate(createPath(), { bypassGuard: true });
     },
     [confirmDiscard, loaded],
   );
@@ -231,13 +349,19 @@ export function useTracks({ starterCode }: { starterCode: string }) {
         onSubmit: async (newName) => {
           try {
             const track = await renameTrack(section, name, newName);
-            setCurrent((c) =>
-              section === 'library' && c.kind === 'library' && c.name === name
-                ? { ...c, name: track.name }
-                : section === 'imports' && c.kind === 'import-copy' && c.importName === name
-                  ? { ...c, importName: track.name }
-                  : c,
-            );
+            const open = currentRef.current;
+            const matches =
+              (section === 'library' && open.kind === 'library' && open.name === name) ||
+              (section === 'imports' && open.kind === 'import-copy' && open.importName === name);
+            if (matches) {
+              const token = await trackToken(section as UrlTrackSection, track.name);
+              setCurrent(
+                open.kind === 'library'
+                  ? { ...open, name: track.name, token }
+                  : { ...open, importName: track.name, token },
+              );
+              if (routeFromPath(window.location.pathname) === 'create') replace(createPath(token));
+            }
             setNewImports((set) =>
               set.has(name) ? new Set([...set].map((n) => (n === name ? track.name : n))) : set,
             );
@@ -265,9 +389,15 @@ export function useTracks({ starterCode }: { starterCode: string }) {
       try {
         await deleteTrack(section, name);
         // The editor keeps its code, but it's no longer saved anywhere.
-        setCurrent((c) =>
-          section === 'library' && c.kind === 'library' && c.name === name ? { kind: 'new' } : c,
-        );
+        const open = currentRef.current;
+        const removedCurrent =
+          (section === 'library' && open.kind === 'library' && open.name === name) ||
+          (section === 'imports' && open.kind === 'import-copy' && open.importName === name);
+        if (removedCurrent) {
+          setCurrent({ kind: 'new' });
+          previousTarget.current = { kind: 'base' };
+          if (routeFromPath(window.location.pathname) === 'create') replace(createPath());
+        }
         bump();
         return null;
       } catch (e) {
@@ -293,11 +423,20 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     </>
   );
 
+  const startNewFromUrl = useCallback(() => {
+    urlRequest.current += 1;
+    previousTarget.current = { kind: 'base' };
+    resetDocument();
+    setUrlState('idle');
+    replace(createPath());
+  }, [resetDocument]);
+
   return {
     code,
     setCode: editCode,
     current,
     dirty,
+    urlState,
     status,
     savedVersion,
     loadId,
@@ -310,6 +449,9 @@ export function useTracks({ starterCode }: { starterCode: string }) {
     rename,
     remove,
     importSaved,
+    confirmLeave: confirmDiscard,
+    retryUrl: () => setUrlRetry((value) => value + 1),
+    startNewFromUrl,
     dialogs,
   };
 }

@@ -49,8 +49,44 @@ export function CreatePage({ active, tracks }: { active: boolean; tracks: Tracks
   // The preview-only sound player lives here, so the Sounds tab and the agent share its catalogue (#54).
   return (
     <SoundCatalogProvider>
-      <CreateWorkspace active={active} tracks={tracks} />
+      {active && tracks.urlState !== 'idle' && <TrackUrlState tracks={tracks} />}
+      <CreateWorkspace active={active && tracks.urlState === 'idle'} tracks={tracks} />
     </SoundCatalogProvider>
+  );
+}
+
+function TrackUrlState({ tracks }: { tracks: Tracks }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [tracks.urlState]);
+  const loading = tracks.urlState === 'loading';
+  const title = loading
+    ? 'Opening track…'
+    : tracks.urlState === 'not-found'
+      ? 'Track unavailable'
+      : 'Couldn’t open track';
+  return (
+    <section className="mx-auto flex h-full max-w-lg flex-col justify-center gap-4 px-6 text-center">
+      <h1 ref={heading} tabIndex={-1} data-page-heading="create" className="text-2xl font-bold">
+        {title}
+      </h1>
+      <p className="text-sm text-muted-foreground" role={loading ? 'status' : 'alert'}>
+        {loading
+          ? 'Loading the saved track from this Streusel instance.'
+          : tracks.urlState === 'not-found'
+            ? 'This saved track was deleted, renamed, or is not available on this instance.'
+            : 'The saved track could not be loaded. You can retry without exposing its name or code.'}
+      </p>
+      {!loading && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {tracks.urlState === 'error' && (
+            <Button variant="outline" onClick={tracks.retryUrl}>
+              Retry
+            </Button>
+          )}
+          <Button onClick={tracks.startNewFromUrl}>Start a new track</Button>
+        </div>
+      )}
+    </section>
   );
 }
 

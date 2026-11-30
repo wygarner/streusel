@@ -15,6 +15,7 @@ import {
   type Recorded,
 } from '../../test/fake-api';
 import { savedAgo } from './TrackList';
+import { trackToken } from './track-url';
 
 const SECRET_NAME = 'My Artist - Secret Track.wav';
 
@@ -168,6 +169,9 @@ describe('saving from Create', () => {
       expect.objectContaining({ name: 'Night bass', code: 's("bd*4")' }),
     ]);
     expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/create');
+    expect(window.location.search).toMatch(/^\?track=l_[A-Za-z0-9_-]{43}$/);
+    expect(window.location.href).not.toContain('Night');
 
     setEditor('s("bd*4, hh*8")');
     expect(screen.getByText(/Unsaved changes/)).toBeVisible();
@@ -230,12 +234,12 @@ describe('saving from Create', () => {
     await user.click(screen.getByRole('button', { name: 'New' }));
     let confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent('Discard unsaved changes?');
-    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Stay' }));
     expect(editorText()).toContain('my work');
 
     await user.click(screen.getByRole('button', { name: 'New' }));
     confirm = await screen.findByRole('alertdialog');
-    await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Leave without saving' }));
     expect(editorText()).toContain('Write your own pattern here');
   });
 
@@ -244,6 +248,101 @@ describe('saving from Create', () => {
     const user = renderApp('/create');
     await user.click(screen.getByRole('button', { name: 'New' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('Create track URLs', () => {
+  it('loads a Library track directly without playing or exposing its name', async () => {
+    const name = 'Private library title';
+    const token = await trackToken('library', name);
+    fakeApi({ tracks: new FakeTracks({ library: [{ name, code: 's("cp")' }] }) });
+    const user = renderApp(`/create?track=${token}`);
+    expect(await screen.findByText(name)).toBeVisible();
+    await waitFor(() => expect(editorText()).toContain('s("cp")'));
+    expect(window.location.href).not.toContain('Private');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+
+    setEditor('changed');
+    await goTo(user, 'Library');
+    const warning = await screen.findByRole('alertdialog');
+    expect(within(warning).getByRole('button', { name: 'Stay' })).toHaveFocus();
+    await user.click(within(warning).getByRole('button', { name: 'Stay' }));
+    expect(window.location.search).toBe(`?track=${token}`);
+    expect(editorText()).toContain('changed');
+  });
+
+  it('loads an Import URL as an unsaved copy and Save replaces it with a Library token', async () => {
+    const name = 'Private import title';
+    const importToken = await trackToken('imports', name);
+    fakeApi({ tracks: new FakeTracks({ imports: [{ name, code: 's("hh")' }] }) });
+    const user = renderApp(`/create?track=${importToken}`);
+    expect(await screen.findByText(`Copy of import “${name}”`)).toBeVisible();
+    expect(window.location.search).toBe(`?track=${importToken}`);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByText(/Saved to Library as/);
+    expect(window.location.search).toMatch(/^\?track=l_[A-Za-z0-9_-]{43}$/);
+    expect(window.location.search).not.toBe(`?track=${importToken}`);
+  });
+
+  it('shows unavailable for malformed or missing tokens and can start new', async () => {
+    fakeApi({});
+    const user = renderApp('/create?track=l_not-a-track-name');
+    expect(await screen.findByRole('heading', { name: 'Track unavailable' })).toBeVisible();
+    expect(document.body).not.toHaveTextContent('l_not-a-track-name');
+    await user.click(screen.getByRole('button', { name: 'Start a new track' }));
+    expect(window.location.pathname + window.location.search).toBe('/create');
+    expect(screen.getByText('Unsaved track')).toBeVisible();
+  });
+
+  it('shows a content-free error and retries the same URL safely', async () => {
+    const name = 'Never log this title';
+    const token = await trackToken('library', name);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fakeApi({
+      tracks: new FakeTracks({ library: [{ name, code: 's("sd")' }] }),
+      trackReplies: {
+        'GET /api/tracks/library': [
+          new Error('offline'),
+          json({
+            tracks: [{ section: 'library', name, savedAt: '2026-11-30T12:00:00.000Z' }],
+          }),
+        ],
+      },
+    });
+    const user = renderApp(`/create?track=${token}`);
+    expect(await screen.findByRole('heading', { name: 'Couldn’t open track' })).toBeVisible();
+    expect(document.body).not.toHaveTextContent(name);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(name);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(token);
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(name)).toBeVisible();
+    await waitFor(() => expect(editorText()).toContain('s("sd")'));
+    expect(window.location.search).toBe(`?track=${token}`);
+  });
+
+  it('registers the browser-native unload guard only while Create is dirty', async () => {
+    fakeApi({});
+    const user = renderApp('/create');
+    const clean = new Event('beforeunload', { cancelable: true });
+    expect(window.dispatchEvent(clean)).toBe(true);
+
+    setEditor('dirty');
+    const dirty = new Event('beforeunload', { cancelable: true });
+    expect(window.dispatchEvent(dirty)).toBe(false);
+    expect(dirty.defaultPrevented).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Leave without saving',
+      }),
+    );
+    const reset = new Event('beforeunload', { cancelable: true });
+    expect(window.dispatchEvent(reset)).toBe(true);
   });
 });
 
@@ -275,15 +374,23 @@ describe('Library and Imports lists', () => {
     );
     setEditor('unsaved work');
     await goTo(user, 'Library');
+    let confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Stay' }));
+    expect(window.location.pathname).toBe('/create');
+
+    await goTo(user, 'Library');
+    confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Leave without saving' }));
+    await screen.findByRole('button', { name: 'Open Newer' });
     await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
-    const confirm = await screen.findByRole('alertdialog');
-    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    confirm = await screen.findByRole('alertdialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Stay' }));
     expect(window.location.pathname).toBe('/library');
 
     await user.click(screen.getByRole('button', { name: 'Open Newer' }));
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Discard changes',
+        name: 'Leave without saving',
       }),
     );
     await waitFor(() => expect(window.location.pathname).toBe('/create'));

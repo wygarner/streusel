@@ -134,7 +134,7 @@ describe('side nav', () => {
     renderApp('/');
     const event = fireEvent.click(link('Library'), { ctrlKey: true });
     expect(event).toBe(true); // not prevented
-    expect(window.location.pathname).toBe('/');
+    expect(window.location.pathname).toBe('/create');
   });
 
   it('opens as a drawer on narrow screens and closes after navigating', async () => {
@@ -171,7 +171,7 @@ describe('pages and routing', () => {
   it('shows Create at / and redirects an unknown address to /create', async () => {
     const { unmount } = renderApp('/');
     expect(heading()).toHaveTextContent('Create');
-    expect(window.location.pathname).toBe('/');
+    expect(window.location.pathname).toBe('/create');
     unmount();
 
     const before = window.history.length;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTracks } from './features/tracks/useTracks';
 import { removeRetired } from './lib/storage';
 import { cn } from './lib/utils';
@@ -6,7 +6,8 @@ import { useConversion, type ConversionTimings } from './features/convert/useCon
 import { PAGE_LABELS } from './features/nav/items';
 import { MobileNav } from './features/nav/MobileNav';
 import { SideNav } from './features/nav/SideNav';
-import { redirect, ROUTE_PATHS, useRoute } from './lib/router';
+import { createPath, redirect, replace, ROUTE_PATHS, useRoute } from './lib/router';
+import { useUnsavedChanges } from './lib/useUnsavedChanges';
 import { CreatePage } from './pages/CreatePage';
 import { ImportsPage } from './pages/ImportsPage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -77,8 +78,12 @@ export interface AppProps {
  * conversion is still saved to Imports when it finishes while the user is elsewhere.
  */
 export function App({ sourceUrl, timings }: AppProps) {
-  const { route, known } = useRoute();
-  const tracks = useTracks({ starterCode: STARTER_CODE });
+  const { route, known, location, createTarget } = useRoute();
+  const tracks = useTracks({
+    starterCode: STARTER_CODE,
+    createTarget,
+    createActive: route === 'create',
+  });
   const conversion = useConversion({
     onSaved: tracks.importSaved,
     timings,
@@ -86,6 +91,11 @@ export function App({ sourceUrl, timings }: AppProps) {
   });
   // A browser-held AI key from before #57 is no longer used: don't leave it behind.
   useEffect(removeRetired, []);
+  useUnsavedChanges({
+    active: route === 'create',
+    dirty: tracks.dirty,
+    confirmLeave: tracks.confirmLeave,
+  });
   // Sounds loads its own player, so it mounts on the first visit only (Create's player isn't slowed
   // until then), then stays mounted and hidden like Create, keeping its loaded sounds.
   const [soundsVisited, setSoundsVisited] = useState(route === 'sounds');
@@ -95,6 +105,20 @@ export function App({ sourceUrl, timings }: AppProps) {
   useEffect(() => {
     if (!known) redirect(ROUTE_PATHS.create);
   }, [known]);
+
+  // Returning from another page keeps the mounted saved document and restores its canonical URL.
+  // A Back/Forward transition between two Create documents is left alone for URL loading below.
+  const previousRoute = useRef(route);
+  useLayoutEffect(() => {
+    const prior = previousRoute.current;
+    previousRoute.current = route;
+    if (!known || route !== 'create') return;
+    if (prior !== 'create' && createTarget.kind === 'base' && tracks.current.kind !== 'new') {
+      replace(createPath(tracks.current.token));
+      return;
+    }
+    if (createTarget.kind === 'base' && location !== createPath()) replace(createPath());
+  }, [createTarget.kind, known, location, route, tracks.current]);
 
   // Title per page. After an in-app navigation (not the first load), focus the page's heading.
   const firstRoute = useRef(true);
@@ -111,6 +135,8 @@ export function App({ sourceUrl, timings }: AppProps) {
   // `overflow-clip`, not `hidden`: a hidden container can still be scrolled by focus or
   // scrollIntoView; a clipped one can't (#86). The editor and panel content scroll inside it.
   const workspace = route === 'create';
+  const createHref =
+    tracks.current.kind === 'new' ? createPath() : createPath(tracks.current.token);
 
   return (
     <div className={cn('flex', workspace ? 'h-dvh overflow-clip' : 'min-h-screen')}>
@@ -118,10 +144,16 @@ export function App({ sourceUrl, timings }: AppProps) {
         route={route}
         sourceUrl={sourceUrl}
         autoCollapse={workspace}
+        createHref={createHref}
         className="hidden md:flex"
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <MobileNav route={route} sourceUrl={sourceUrl} className="md:hidden" />
+        <MobileNav
+          route={route}
+          sourceUrl={sourceUrl}
+          createHref={createHref}
+          className="md:hidden"
+        />
         <main
           className={cn(
             'w-full flex-1',
