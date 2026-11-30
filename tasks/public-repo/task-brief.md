@@ -72,7 +72,20 @@ Run right before the change, with no merges in between. Any failure stops the pr
 3. **Issues and PRs (R5):** fetch bodies, comments, reviews and review comments; scan with `gitleaks dir --redact`; search for attachments, home paths, email addresses and audio filenames; read every hit.
 4. **Actions (R5):** download all available run logs and unexpired artifacts to the scratchpad; scan them the same way.
 5. **Images (R6):** every `streusel-*` package reports `visibility: private`. In each package's settings, confirm that its visibility is managed separately from the repository's.
-6. **Clean clone (R3):** the README steps and `pnpm smoke` pass from a fresh clone.
+6. **Clean clone (R3):** the README steps and `pnpm smoke` pass from a fresh clone in the scratchpad. Run them isolated from the operator's own `streusel` stack: `docker-compose.yml` fixes the project name, so without these settings the clone would take over its containers, database volume and `:local` images.
+
+   ```sh
+   export COMPOSE_PROJECT_NAME=streusel-gate STREUSEL_PORT=8090 STREUSEL_TAG=gate
+   unset TRACKS_HOST_DIR ANTHROPIC_API_KEY
+   cp .env.example .env              # then set a throwaway POSTGRES_PASSWORD
+   docker compose config --format json | jq -r .name    # must print streusel-gate before going on
+   pnpm stack:up
+   docker compose run --rm worker fetch-models          # the maintainer reviews and accepts the terms
+   pnpm smoke http://127.0.0.1:8090
+   docker compose -p streusel-gate down -v              # removes only the gate's containers and volumes
+   ```
+
+   Don't copy the operator's `.env`. Remove the three `:gate` images afterwards. Nothing is pushed.
 7. **Ownership:** the maintainer confirms no employer or client has a claim on the code.
 8. **Go-ahead (R13):** the maintainer says explicitly to publish.
 
@@ -112,7 +125,8 @@ The Python checks guard against accidental change; no Python file should differ.
 |---|---|---|---|---|
 | Product brief | `technical-improvement/140-public-repo-brief` | Refs #140 | #141 | merged |
 | This plan | `docs/140-public-repo-task-brief` | Refs #140 | #142 | merged |
-| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | #143 | open |
+| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | #143 | merged |
+| Gate amendment: isolate the clean clone | `docs/140-public-repo-gate` | Refs #140 | this PR | open |
 | Gate and publication (subtasks 3–4) | none | comment on #140 | — | not started |
 | PR B: record the result | `docs/140-public-repo-done` | Refs #140 | — | not started |
 
