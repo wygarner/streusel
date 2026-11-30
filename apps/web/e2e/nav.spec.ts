@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Side nav and routing against the production build (`vite preview`, or the compose stack's Caddy
 // with E2E_BASE_URL): deep links, reloads, history, the collapse preference, phone width, and the
@@ -112,6 +112,54 @@ test('at phone width: no sideways scroll, and the nav is a drawer', async ({ pag
   await drawer.getByRole('link', { name: 'Library' }).click();
   await expect(drawer).toBeHidden();
   await expect(heading(page)).toHaveText('Library');
+});
+
+test('the source link names the license in full, unclipped, at every nav width', async ({
+  page,
+}) => {
+  const label = 'Source code (AGPL-3.0-or-later)';
+  /** Every line of the label lies inside the link, and the link inside the window. */
+  const fits = (link: Locator) =>
+    link.evaluate((a) => {
+      const box = a.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(a.querySelector('span')!);
+      const lines = [...text.getClientRects()];
+      return (
+        lines.length > 0 &&
+        box.right <= window.innerWidth &&
+        box.bottom <= window.innerHeight &&
+        lines.every(
+          (r) =>
+            r.left >= box.left &&
+            r.right <= box.right &&
+            r.top >= box.top &&
+            r.bottom <= box.bottom,
+        )
+      );
+    });
+
+  await page.goto('/library');
+  const link = page.getByRole('link', { name: label, exact: true });
+  await expect(link).toBeVisible();
+  expect(await fits(link), 'expanded side nav').toBe(true);
+
+  // Collapsed: the same square as the rail's other items, with the label as its name and tooltip.
+  await page.getByRole('button', { name: 'Side navigation' }).click();
+  await expect(link).toHaveAttribute('title', label);
+  await expect
+    .poll(async () => {
+      const box = await link.boundingBox();
+      return box && [Math.round(box.width), Math.round(box.height)];
+    })
+    .toEqual([39, 40]);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Streusel' });
+  const drawerLink = drawer.getByRole('link', { name: label, exact: true });
+  await expect(drawerLink).toBeVisible();
+  expect(await fits(drawerLink), 'phone menu').toBe(true);
 });
 
 test('the players stay the same opaque-origin sandboxes across page changes', async ({ page }) => {

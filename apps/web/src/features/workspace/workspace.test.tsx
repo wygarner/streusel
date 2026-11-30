@@ -53,7 +53,7 @@ describe('layout', () => {
     fakeApi({});
     renderApp();
     expect(screen.getByRole('heading', { level: 1, name: 'Create' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0)' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Source code (AGPL-3.0-or-later)' })).toHaveAttribute(
       'href',
       'https://example.org/src',
     );
