@@ -94,7 +94,7 @@ Run right before the change, with no merges in between. Any failure stops the pr
 Run in one sitting, in this order:
 
 1. `gh repo edit wygarner/streusel --visibility public --accept-visibility-change-consequences`
-2. Re-check the images: still private, and anonymous pull is still refused. If any became public, make it private at once.
+2. Re-check the images: still private, and anonymous pull is still refused. If the worker package became public, delete it at once with the maintainer's prior approval: GitHub's docs indicate a public package can't be made private again.
 3. Apply E2 (rulesets), E4 and E5 through the API; read each back.
 4. **Signed out (R1, R2):** README and license load, HTTPS clone works, and the app's source link opens.
 5. **Protection (R7):** read both rulesets back and confirm that they are active and target the right branches. Don't test with a real force-push.
@@ -126,9 +126,19 @@ The Python checks guard against accidental change; no Python file should differ.
 | Product brief | `technical-improvement/140-public-repo-brief` | Refs #140 | #141 | merged |
 | This plan | `docs/140-public-repo-task-brief` | Refs #140 | #142 | merged |
 | PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | #143 | merged |
-| Gate amendment: isolate the clean clone | `docs/140-public-repo-gate` | Refs #140 | this PR | open |
-| Gate and publication (subtasks 3–4) | none | comment on #140 | — | not started |
-| PR B: record the result | `docs/140-public-repo-done` | Refs #140 | — | not started |
+| Gate amendment: isolate the clean clone | `docs/140-public-repo-gate` | Refs #140 | #144 | merged |
+| Gate and publication (subtasks 3–4) | none | [gate results](https://github.com/wygarner/streusel/issues/140#issuecomment-7290019214) | — | done 2026-11-30 |
+| PR B: record the result | `docs/140-public-repo-done` | Refs #140 | this PR | open |
+
+## Publication record (2026-11-30)
+
+- **Published** at 19:53 UTC with `develop` at `466b71f`, after a clean preflight. The gate covered every ref, Issue, PR, run log and artifact that became public.
+- **Images:** the three packages stayed private, and anonymous pulls were refused.
+- **Protection:** rulesets on both branches are active with no bypass; read back, not tested with a push.
+- **Contributors:** every outside workflow run needs approval. Private vulnerability reporting, secret scanning and push protection are on.
+- **Signed out:** README, license, `SECURITY.md` and Issues load; HTTPS clone works; the app's source link opens.
+- **CI (R12):** green, all nine jobs, in [run 46500222912](https://github.com/wygarner/streusel/actions/runs/46500222912) on `466b71f`.
+- **Follow-ups:** required status checks (E3), now that CI runs; the in-app label still says `AGPL-3.0`; third-party Actions use version tags.
 
 ## Risks
 
