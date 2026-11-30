@@ -71,7 +71,7 @@ git diff --check
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #148 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | Refs #148 | #152 | merged |
-| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | this PR | open |
+| Pins, updates and docs | `technical-improvement/148-pin-actions` | Refs #148 | #158 | open |
 | Setting | none | comment on #148 | — | not started |
 
 Starts after #146's PR merges, because both edit `ci.yml`. The maintainer shuts #148 by hand after the setting is verified; R5 is recorded in #149.
