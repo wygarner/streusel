@@ -26,6 +26,8 @@ terms, asks before downloading about 84 MB directly from Meta, and verifies the 
 author's statements in [#327](https://github.com/facebookresearch/demucs/issues/327) and
 [#508](https://github.com/facebookresearch/demucs/issues/508).
 
+This builds Streusel from source. The published container images are private. `develop` is the latest code; check out a version tag to run a release ([how](docs/system-docs/operations/release-strategy.md#getting-a-version)).
+
 Details: [developer setup](docs/system-docs/engineering/developer-setup.md). Releases: [release strategy](docs/system-docs/operations/release-strategy.md).
 
 ## Docs

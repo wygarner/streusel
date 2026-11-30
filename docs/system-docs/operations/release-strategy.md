@@ -11,7 +11,7 @@ Every command below is a script in the root `package.json` or a plain `docker co
 | Command | Runs |
 |---|---|
 | `pnpm release:tag <version>` | `deploy/release-tag.sh`: tags `origin/production` as `v<version>`, which starts `release.yml` |
-| `STREUSEL_TAG=<version> docker compose pull` / `up -d --wait --no-build` | Runs the published images for that version. `migrate` runs before `api` and `worker` start |
+| `STREUSEL_TAG=<version> docker compose pull` / `up -d --wait --no-build` | Runs the published images for that version (private: needs access, see [Getting a version](#getting-a-version)). `migrate` runs before `api` and `worker` start |
 | `STREUSEL_TAG=<version> docker compose run --rm worker fetch-models` | Shows the Demucs terms, asks for confirmation, then downloads and verifies the model required by that version into the persistent local volume |
 | `EXPECT_RELEASE=<sha> pnpm smoke` | `deploy/smoke.sh`: web, API and worker `/health` must report `ok` and that commit; then the AI status boolean, a track and pattern round-trip, and a synthesized conversion with the uploads volume left empty |
 | `deploy/check-no-weights.sh <worker-image>` | Fails if an image contains a Demucs `*.th`/`*.ckpt` file or Hugging Face Demucs cache. Release CI runs it before pushing the worker image |
@@ -19,7 +19,7 @@ Every command below is a script in the root `package.json` or a plain `docker co
 
 ## Versioning
 
-Semver, `X.Y.Z`, tag `vX.Y.Z`. Major: breaking changes for self-hosters (config, data, or a required migration step). Minor: new features. Patch: fixes only. The first release is `0.1.0`.
+Semver, `X.Y.Z`, tag `vX.Y.Z`. Major: breaking changes for self-hosters (config, data, or a required migration step). Minor: new features. Patch: fixes only. **Before 1.0.0, a minor version may also contain breaking changes for self-hosters**, which its release notes list. The first release is `0.1.0`.
 
 ## Flow
 
@@ -39,21 +39,50 @@ Semver, `X.Y.Z`, tag `vX.Y.Z`. Major: breaking changes for self-hosters (config,
    Smoke fails unless web, API and worker all report `status: ok` and `$SHA`. Then open `http://127.0.0.1:8080`, convert a short track and play it. Look for errors with `pnpm stack:logs`.
 6. **Sign off.** In a follow-up PR into `production` (merge commit), record the verification and set `releases/X.Y.Z/metadata.md` to `released: true` with the `release-date`.
 
+## Getting a version
+
+The container images on GHCR are **private** (#149): a package's visibility covers all its versions, and the `v0.1.x` worker images contain Demucs weights. There are two ways to run a release. Both report the release commit, so `EXPECT_RELEASE` works with either.
+
+| Who | How, with the tag checked out |
+|---|---|
+| Anyone | **Build it:** leave `STREUSEL_TAG=local`, then `RELEASE=$(git rev-parse HEAD) pnpm stack:up` |
+| People given access to the images | **Pull it:** `docker login ghcr.io` with a `read:packages` token, then `STREUSEL_TAG=X.Y.Z docker compose pull` and `STREUSEL_TAG=X.Y.Z docker compose up -d --wait --no-build` |
+
+After either, the first time and whenever the model changes: `docker compose run --rm worker fetch-models` (with the same `STREUSEL_TAG`). If the existing checkpoint is still current, it exits immediately. Otherwise it shows the notice and asks before downloading.
+
 ## Upgrading (operators)
 
-Operators upgrade their own machine the same way: check out the tag, pull its images, run `STREUSEL_TAG=X.Y.Z docker compose run --rm worker fetch-models`, then start the stack with `STREUSEL_TAG=X.Y.Z docker compose up -d --wait --no-build`, optionally followed by `pnpm smoke`. If the existing checkpoint is still current, the fetch command exits immediately. If the release needs a different checkpoint, it shows the notice and asks before downloading it.
+1. **Back up first:** dump the database ([Backups and restore](#backups-and-restore)). If the new version adds a migration, that dump is the only way back.
+2. Check out the new tag, and apply any `.env` change from its release notes.
+3. Build or pull it ([Getting a version](#getting-a-version)). `migrate` runs before `api` and `worker` start.
+4. Run `fetch-models`, and optionally `EXPECT_RELEASE=$(git rev-parse HEAD) pnpm smoke`.
 
-Release notes for the first version containing #76 must say: **After upgrading, audio conversion is off until you run `docker compose run --rm worker fetch-models` once.** Release notes also call out any `.env` change.
+Release notes for the first version containing #76 must say: **After upgrading, audio conversion is off until you run `docker compose run --rm worker fetch-models` once.** Release notes also call out any `.env` change and whether the version adds a migration.
 
 **Upgrading across #57 (localhost-only):** `OPERATOR_TOKEN` and the hosted scripts are gone; the API ignores a leftover `OPERATOR_TOKEN` and logs a warning. Add `ANTHROPIC_API_KEY` to `.env` to use Chat. Never put a tunnel or public proxy in front of Streusel: it has no authentication.
 
 ## Rollback
 
-Run the previous version's images with that version's checkout and `.env`. First run `STREUSEL_TAG=<previous> docker compose run --rm worker fetch-models` in case that version requires a different checkpoint, then `STREUSEL_TAG=<previous> docker compose up -d --wait --no-build` and `EXPECT_RELEASE=<previous sha> pnpm smoke`. It does **not** undo migrations, which is why the migration rule below exists. Roll back the whole release (images, Compose file and `.env`) together: in particular, don't run a pre-#57 configuration with a post-#57 release or the other way round.
+Roll back the whole release (checkout, images and `.env`) together. In particular, don't run a pre-#57 configuration with a post-#57 release or the other way round.
+
+First see whether the newer version added a migration: `git diff --stat v<previous> v<current> -- apps/api/src/migrations`.
+
+**No new migration:** check out the previous tag, restore its `.env`, build or pull it ([Getting a version](#getting-a-version)), run `fetch-models`, then `EXPECT_RELEASE=<previous sha> pnpm smoke`.
+
+**New migration:** the previous version won't start on the upgraded database. Its `migrate` step fails because it doesn't have the newer migration, so `api` and `worker` never start. Restore the dump taken before the upgrade:
+
+1. Dump the current database too, in case you need to go forward again.
+2. `docker compose down`, then check out the previous tag and restore its `.env`.
+3. Remove the database volume (`docker volume rm streusel_pgdata`), start Postgres alone (`docker compose up -d --wait postgres`), and restore the pre-upgrade dump ([Backups and restore](#backups-and-restore)).
+4. Build or pull the previous version, run `fetch-models` if that version has it, and run smoke.
+
+Conversion jobs created since the upgrade are lost. Saved tracks and patterns are files outside the database and aren't touched.
+
+**Don't roll back to 0.1.x** unless you have to: it predates localhost-only operation (#57), and its worker images contain Demucs weights (#76).
 
 ## Migration rule
 
-Every migration must work with the image released before it, because rollback leaves the schema at its newer version.
+Every migration must keep the schema compatible with the code released before it, so that old and new processes can overlap during an upgrade. This alone doesn't make rollback work: see [Rollback](#rollback).
 
 - Add before you remove. Add a column or table in release N. Stop reading the old one in N. Drop it in N+1 at the earliest.
 - Never rename a column or table the previous release reads. Add the new one, backfill it, and drop the old one later.
@@ -87,10 +116,11 @@ Restore tracks while the API is stopped by putting the folder back at `TRACKS_HO
 Record each result in the sign-off PR before setting `released: true`.
 
 - [ ] `release.yml` is green for the tag, and `ghcr.io/wygarner/streusel-{web,api,worker}:X.Y.Z` exist for `linux/amd64` and `linux/arm64`.
+- [ ] All `streusel-*` packages are private, before the tag and after the images are pushed, and an anonymous pull of the new version is refused.
 - [ ] `deploy/check-no-weights.sh` passed for both published worker architectures before push.
 - [ ] The operator fetch command completed (or reported that the required verified model was already set up).
 - [ ] `EXPECT_RELEASE=<sha> pnpm smoke` passes against the published images.
 - [ ] `docker compose ps` shows only `web` with a published port, on `127.0.0.1`.
 - [ ] Save a Library track, restart the API, and confirm the track remains readable.
 - [ ] **Playback:** convert a short track, press Play, and hear it, in Chrome and in Safari. If Safari shows "Click to start audio" inside the player, note it in [player-sandbox.md § Starting audio](../engineering/player-sandbox.md).
-- [ ] **Clean clone:** `git clone` into a new folder, `cp .env.example .env` (set the password), `pnpm stack:up`, run `docker compose run --rm worker fetch-models`, then `pnpm smoke`.
+- [ ] **Clean clone:** `git clone` over HTTPS, signed out, into a new folder, check out the tag, `cp .env.example .env` (set the password), `pnpm stack:up`, run `docker compose run --rm worker fetch-models`, then `pnpm smoke`.

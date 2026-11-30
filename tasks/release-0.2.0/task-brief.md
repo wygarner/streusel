@@ -2,7 +2,7 @@
 title: Release 0.2.0 from current develop
 type: technical-improvement
 issue: 149
-status: proposed
+status: approved
 ---
 
 # Task brief: Release 0.2.0
@@ -10,6 +10,7 @@ status: proposed
 ## Links
 
 - Product brief: [product-brief.md](product-brief.md) (R1–R8). Issue: [#149](https://github.com/wygarner/streusel/issues/149). Product PR: [#151](https://github.com/wygarner/streusel/pull/151), merged.
+- Plan PR: [#152](https://github.com/wygarner/streusel/pull/152), approved by the maintainer and merged 2026-11-30.
 - Durable doc: [Deployable localhost stack and release path](../../docs/product-docs/features/deployment-and-release/README.md).
 - Runbook: [release-strategy.md](../../docs/system-docs/operations/release-strategy.md). Also [stack.md](../../docs/system-docs/engineering/stack.md) and [job-queue.md](../../docs/system-docs/engineering/job-queue.md).
 - Depends on #146, #147 and #148. Uses #148's pinned `release.yml` for the first time.
@@ -79,8 +80,8 @@ R1–R8 each have a recorded result on #149. For PR A: `git diff --check`, relat
 | Purpose | Branch | Target | Issue link | PR | Status |
 |---|---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | `develop` | Refs #149 | #151 | merged |
-| This plan | `docs/146-149-task-briefs` | `develop` | Refs #149 | this PR | open |
-| PR A: docs | `technical-improvement/149-release-docs` | `develop` | Refs #149 | — | not started |
+| This plan | `docs/146-149-task-briefs` | `develop` | Refs #149 | #152 | merged |
+| PR A: docs | `technical-improvement/149-release-docs` | `develop` | Refs #149 | this PR | open |
 | Release | `releases/0.2.0` | `production` | Refs #149 | — | not started |
 | Sign-off | `releases/0.2.0-signoff` | `production` | Refs #149 | — | not started |
 
