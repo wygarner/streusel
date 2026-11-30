@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Strudel visuals and sliders in Create (#68, task brief E4–E8). Patterns still run only in the
-// opaque-origin player; the frame itself is the visual area below the editor.
+// opaque-origin player; the frame itself is the visual area: in the side panel, or below the editor (#128).
 
 const PLAYER = 'iframe[title="Pattern player"]';
 
@@ -53,34 +53,331 @@ test.beforeEach(async ({ page }) => {
     window.addEventListener('message', (event) => {
       if (event.origin !== 'null') return;
       const type = (event.data as { type?: unknown } | null)?.type;
-      // Highlights stream every frame while playing (#97); they say nothing about restarts.
-      if (typeof type === 'string' && type !== 'highlight') seen.push(type);
+      // Highlights (#97) and the clock (#119) stream while playing; they say nothing about restarts.
+      if (typeof type === 'string' && type !== 'highlight' && type !== 'clock') seen.push(type);
     });
   });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
 });
 
-test('a piano roll draws in the player below the editor, and Stop clears it', async ({ page }) => {
+const ROLL = 'note("c3 e3 g3 b3").s("sawtooth").color("orange").pianoroll()';
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
+const sidePanel = (page: Page) => page.getByRole('complementary', { name: 'Side panel' });
+const editorBox = (page: Page) => box(page.getByTestId('code-editor'));
+const frameBox = (page: Page) => box(page.locator(PLAYER));
+
+/** The visual is at the bottom of the side panel, filling its width, under the tab content. */
+async function expectDocked(page: Page) {
+  await expect
+    .poll(async () => {
+      const [frame, panel] = [await frameBox(page), await box(sidePanel(page))];
+      return (
+        Math.abs(frame.x - panel.x) < 1 &&
+        Math.abs(frame.width - panel.width) < 1 &&
+        Math.abs(frame.y + frame.height - (panel.y + panel.height)) < 1 &&
+        frame.height >= 110
+      );
+    })
+    .toBe(true);
+}
+
+/** The visual is in the editor's column, under the editor and, when given, the Keys drawer. */
+async function expectBelowEditor(page: Page, keys = false) {
+  await expect
+    .poll(async () => {
+      const [frame, editor] = [await frameBox(page), await editorBox(page)];
+      const above = keys ? await box(page.locator('#create-keys-drawer').first()) : editor;
+      return (
+        Math.abs(frame.x - editor.x) < 1 &&
+        Math.abs(frame.width - editor.width) < 1 &&
+        frame.y >= above.y + above.height - 1 &&
+        frame.height >= 110
+      );
+    })
+    .toBe(true);
+}
+
+/** Every canvas's backing size matches the size it is shown at: nothing is stretched. */
+async function expectCrisp(page: Page, count = 1) {
+  await expect
+    .poll(() =>
+      page
+        .frameLocator(PLAYER)
+        .locator('body')
+        .evaluate((_body, expected) => {
+          const all = [...document.querySelectorAll('canvas')];
+          const rows = all.filter((c) => c.id.startsWith('inline-visual-'));
+          const shown = rows.length > 0 ? rows : all;
+          return (
+            shown.length === expected &&
+            shown.every((c) => {
+              const r = c.getBoundingClientRect();
+              return (
+                Math.abs(c.width - r.width * devicePixelRatio) <= 2 &&
+                Math.abs(c.height - r.height * devicePixelRatio) <= 2 &&
+                Math.abs(r.width - innerWidth) <= 1
+              );
+            })
+          );
+        }, count),
+    )
+    .toBe(true);
+}
+
+/** Counts loads of Create's player, and lists the evaluations it reported playing. */
+function watchPlayback(page: Page) {
+  let loads = 0;
+  page.on('framenavigated', (frame) => {
+    void frame
+      .frameElement()
+      .then((el) => el.getAttribute('title'))
+      .then((title) => {
+        if (title === 'Pattern player') loads++;
+      })
+      .catch(() => undefined);
+  });
+  return {
+    async expectUninterrupted() {
+      await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toBeVisible();
+      const seen = await page.evaluate(
+        () => (window as unknown as { __playerMessages: string[] }).__playerMessages,
+      );
+      expect(seen.filter((t) => t === 'playing')).toHaveLength(1);
+      expect(seen).not.toContain('stopped');
+      expect(seen).not.toContain('error');
+      expect(loads).toBe(0);
+    },
+  };
+}
+
+test('a piano roll draws at the bottom of the side panel, taking nothing from the editor or Keys, and Stop clears it (#128)', async ({
+  page,
+}) => {
   const frame = page.locator(PLAYER);
   await expect(frame).toHaveClass(/h-0/);
+  await setEditor(page, ROLL);
+  const keys = page.getByRole('button', { name: 'Keys', exact: true });
+  const closed = await editorBox(page);
+  await keys.click();
+  await expect(page.getByRole('region', { name: 'Keys' })).toBeVisible();
+  const open = await editorBox(page);
+  const tabContent = page.getByRole('tabpanel', { name: 'Chat' });
+  const tabBefore = await box(tabContent);
 
-  await setEditor(page, 'note("c3 e3 g3 b3").s("sawtooth").color("orange").pianoroll()');
   await play(page);
+  await expectDocked(page);
+  expect((await editorBox(page)).height).toBeCloseTo(open.height, 0);
+  await keys.click();
+  await expect(page.getByRole('region', { name: 'Keys' })).toHaveCount(0);
+  expect((await editorBox(page)).height).toBeCloseTo(closed.height, 0);
 
-  await expect(frame).not.toHaveClass(/h-0/);
-  const editorBox = (await page.getByTestId('code-editor').boundingBox())!;
-  const frameBox = (await frame.boundingBox())!;
-  expect(frameBox.height).toBeGreaterThanOrEqual(110);
-  expect(frameBox.y).toBeGreaterThanOrEqual(editorBox.y + editorBox.height - 1);
+  // The tab content ends above the visual, and the page doesn't scroll.
+  const tab = await box(tabContent);
+  expect(tab.y + tab.height).toBeLessThanOrEqual((await frameBox(page)).y + 1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+  ).toBeLessThanOrEqual(0);
   await expect.poll(() => playerHasDrawing(page), { timeout: 10_000 }).toBe(true);
 
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(frame).toHaveClass(/h-0/);
+  await expect(page.getByTestId('visual-slot')).toHaveCount(0);
   await expect.poll(() => playerHasDrawing(page)).toBe(false);
+  expect((await box(tabContent)).height).toBeCloseTo(tabBefore.height, 0);
 });
 
-test('an inline visual (._punchcard) also shows below the editor', async ({ page }) => {
+test('the track plays on while the layout changes, and the visual follows it (#128)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await setEditor(page, ROLL);
+  await play(page);
+  const playback = watchPlayback(page);
+  const toggle = page.getByRole('button', { name: 'Side panel' });
+  const handle = page.getByRole('separator', { name: 'Resize side panel' });
+  const check = async (docked: boolean, keys = false) => {
+    if (docked) await expectDocked(page);
+    else await expectBelowEditor(page, keys);
+    await expectCrisp(page);
+    await expect.poll(() => playerHasDrawing(page)).toBe(true);
+    await playback.expectUninterrupted();
+  };
+  await check(true);
+
+  // Keyboard resize, then a pointer drag to the left (the panel grows).
+  await handle.focus();
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowLeft');
+  await check(true);
+  const before = (await box(sidePanel(page))).width;
+  const grip = await box(handle);
+  const y = grip.y + 200;
+  await page.mouse.move(grip.x + 3, y);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 60, y, { steps: 8 });
+  await page.mouse.up();
+  expect((await box(sidePanel(page))).width).toBeLessThan(before - 30);
+  await check(true);
+
+  // Starting a drag level with the visual works too: the frame takes no pointer events.
+  const low = await box(handle);
+  const lowY = (await frameBox(page)).y + 40;
+  await page.mouse.move(low.x + 3, lowY);
+  await page.mouse.down();
+  await page.mouse.move(low.x - 60, lowY, { steps: 8 });
+  await page.mouse.up();
+  expect((await box(handle)).x).toBeLessThan(low.x - 30);
+  await check(true);
+
+  await page.getByRole('tab', { name: 'Reference' }).click();
+  await check(true);
+
+  // Dragged shut: below the editor. Shown again: back in the panel.
+  const wide = await box(handle);
+  await page.mouse.move(wide.x + 3, 200);
+  await page.mouse.down();
+  await page.mouse.move(page.viewportSize()!.width - 2, 200, { steps: 12 });
+  await page.mouse.up();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await check(false);
+  await toggle.click();
+  await check(true);
+
+  // Hidden with Keys open: below the drawer.
+  await page.getByRole('button', { name: 'Keys', exact: true }).click();
+  await check(true);
+  await toggle.click();
+  await check(false, true);
+  await toggle.click();
+  await check(true);
+
+  // Phone width and back, with Keys still open.
+  const desktopDrawer = await box(page.getByRole('region', { name: 'Keys' }));
+  const desktopPanel = await box(sidePanel(page));
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 800 });
+  await check(false, true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.setViewportSize(size);
+  await check(true);
+  // The drawer and panel get their own sizes back, not the phone's.
+  await expect
+    .poll(async () => {
+      const drawer = await box(page.getByRole('region', { name: 'Keys' }));
+      return Math.abs(drawer.height - desktopDrawer.height);
+    })
+    .toBeLessThan(5);
+  expect(Math.abs((await box(sidePanel(page))).width - desktopPanel.width)).toBeLessThan(5);
+});
+
+test('an open Keys drawer takes the phone or desktop height when the width changes (#128)', async ({
+  page,
+}) => {
+  const phone = { width: 390, height: 800 };
+  const size = page.viewportSize()!;
+  const keys = page.getByRole('region', { name: 'Keys' });
+  const height = async () => (await box(keys)).height;
+  await page.getByRole('button', { name: 'Keys', exact: true }).click();
+  await expect(keys).toBeVisible();
+  const desktop = await height();
+
+  for (let i = 0; i < 2; i++) {
+    await page.setViewportSize(phone);
+    // 60% of the screen's height (`phoneKeysHeight`).
+    await expect.poll(async () => Math.abs((await height()) - 480)).toBeLessThan(5);
+    await page.setViewportSize(size);
+    await expect.poll(async () => Math.abs((await height()) - desktop)).toBeLessThan(5);
+  }
+});
+
+test('a page loaded at phone width gets the remembered panel when widened, and playing carries on (#128)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.evaluate(() => localStorage.setItem('streusel.createPanelSize', '40'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
+  await setEditor(page, ROLL);
+  await play(page);
+  const playback = watchPlayback(page);
+  await expectBelowEditor(page);
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await expectDocked(page);
+  const { width } = await box(sidePanel(page));
+  expect(width).toBeGreaterThan(1300 * 0.37);
+  expect(width).toBeLessThan(1400 * 0.42);
+  expect(await page.evaluate(() => localStorage.getItem('streusel.createPanelSize'))).toBe('40');
+  await playback.expectUninterrupted();
+});
+
+test('a slider still rewrites its own literal after the width changes under edited code (#128)', async ({
+  page,
+}) => {
+  await setEditor(page, 'note("c3 e3").s("sawtooth").lpf(slider(800, 100, 4000, 10))');
+  await play(page);
+  // Move the literal after the evaluation, then cross the breakpoint both ways.
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.insertText('// edited\n');
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(sidePanel(page)).toHaveCount(0);
+  await page.setViewportSize(size);
+  await expect(sidePanel(page)).toBeVisible();
+  const slider = page.locator('.cm-strudel-slider input');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.cm-content')).toContainText(
+    /\/\/ edited.*lpf\(\s*slider\(810, 100, 4000, 10\)\)/s,
+  );
+});
+
+for (const deviceScaleFactor of [1, 2]) {
+  test.describe(`at device pixel ratio ${deviceScaleFactor}`, () => {
+    test.use({ deviceScaleFactor });
+    test('two inline visuals keep their shape when the frame is resized (#128)', async ({
+      page,
+    }) => {
+      await setEditor(
+        page,
+        'stack(note("c3 e3").s("sawtooth")._pianoroll(), note("g3 b3").s("triangle")._punchcard())',
+      );
+      await play(page);
+      await expectDocked(page);
+      await expectCrisp(page, 2);
+      await page.getByRole('button', { name: 'Side panel' }).click();
+      await expectBelowEditor(page);
+      // Past Strudel's own 200 ms resize handling, which used to undo the rows' layout.
+      await page.waitForTimeout(400);
+      await expectCrisp(page, 2);
+      await expect.poll(() => playerHasDrawing(page)).toBe(true);
+    });
+  });
+}
+
+test('a dialog paints above the docked visual (#128)', async ({ page }) => {
+  await setEditor(page, ROLL);
+  await play(page);
+  await expectDocked(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  // The overlay covers the whole page: at the frame, it is what's on top.
+  const f = await frameBox(page);
+  const top = await page.evaluate(
+    ([x, y]) => {
+      const frame = document.querySelector<HTMLElement>('iframe[title="Pattern player"]')!;
+      frame.style.pointerEvents = 'auto'; // so hit-testing sees the stacking order
+      return document.elementFromPoint(x!, y!)?.tagName;
+    },
+    [f.x + 10, f.y + 10],
+  );
+  expect(top).not.toBe('IFRAME');
+});
+
+test('an inline visual (._punchcard) also shows', async ({ page }) => {
   await setEditor(page, 'note("c3 e3 g3").s("triangle")._punchcard()');
   await play(page);
   await expect(page.locator(PLAYER)).not.toHaveClass(/h-0/);

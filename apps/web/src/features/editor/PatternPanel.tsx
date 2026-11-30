@@ -1,6 +1,7 @@
 import type { TrackClock } from '@streusel/pattern-gen';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MutableRefObject,
@@ -17,6 +18,7 @@ import {
 } from '../../components/ui/resizable';
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
+import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
 
@@ -25,7 +27,8 @@ export { DOWNLOAD_NAME } from '../../lib/download';
 /**
  * Create's editor pane (#46): one toolbar with every Create control, the editor filling the rest, and
  * the sandboxed player below it. The player is hidden unless audio needs a click or the playing code
- * draws a Strudel visual, which it draws inside its own frame (#68). Export is copy and download only.
+ * draws a Strudel visual, which it draws inside its own frame (#68): shown over the side panel's slot
+ * when there is one (#128), else below the editor. Export is copy and download only.
  */
 export function PatternPanel({
   code,
@@ -43,6 +46,8 @@ export function PatternPanel({
   drawer,
   below,
   playDisabledReason,
+  onVisualChange,
+  visualSlot = null,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -74,6 +79,8 @@ export function PatternPanel({
     id: string;
     label: string;
     open: boolean;
+    /** Changes when `height` means something else (phone or desktop): an open drawer then takes it. */
+    layout: string;
     height: number;
     minHeight: number;
     maxHeight: number;
@@ -86,6 +93,10 @@ export function PatternPanel({
   below?: ReactNode;
   /** When set, Play is disabled and this says why (e.g. while Keys records, #100). */
   playDisabledReason?: string;
+  /** Told whether a visual is showing (it isn't while the frame asks for a click to start audio). */
+  onVisualChange?: (showing: boolean) => void;
+  /** The element to show the visual over (#128). Null: below the editor and drawer. */
+  visualSlot?: HTMLElement | null;
 }) {
   const {
     frameRef,
@@ -98,6 +109,9 @@ export function PatternPanel({
     subscribeHighlights,
     trackClock,
   } = usePlayer();
+  const showingVisual = visual && status.kind !== 'audio_blocked';
+  useLayoutEffect(() => onVisualChange?.(showingVisual), [showingVisual, onVisualChange]);
+  const dock = useDockRect(visualSlot);
   const [notice, setNotice] = useState<string | null>(null);
   const drawerPanel = useRef<PanelImperativeHandle>(null);
   const drawerOpen = drawer?.open ?? false;
@@ -110,6 +124,18 @@ export function PatternPanel({
     if (!drawerOpen && !p.isCollapsed()) p.collapse();
     // Height changes come from the panel itself; only opening re-applies the stored height.
   }, [drawerOpen]);
+  const drawerLayout = drawer?.layout;
+  useEffect(() => {
+    // Two frames on, when the group has measured its new size: the panel turns pixels into a share of it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const p = drawerPanel.current;
+        if (p && drawerOpen && !p.isCollapsed()) p.resize(drawerHeight);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+    // Only a layout change re-applies the height, not opening (above) or the user's own resizing.
+  }, [drawerLayout]);
   const empty = code.trim().length === 0;
   useEffect(() => {
     if (stopRef) stopRef.current = stop;
@@ -253,6 +279,7 @@ export function PatternPanel({
           title="Pattern player"
           blocked={status.kind === 'audio_blocked'}
           visual={visual}
+          dock={dock}
           spacing={status.kind === 'audio_blocked' ? 'my-2 px-3' : ''}
         />
       </div>

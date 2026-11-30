@@ -10,6 +10,13 @@ const emptyRects = () => Object.assign([], { item: () => null }) as unknown as D
 Range.prototype.getClientRects ??= emptyRects;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
+// jsdom has no ResizeObserver either; nothing is ever resized in it.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // jsdom has no layout, so the side panel's resizable layout is a pass-through here (see the mock).
 vi.mock('react-resizable-panels', () => import('./resizable-mock'));
 
