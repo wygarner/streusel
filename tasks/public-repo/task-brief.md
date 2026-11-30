@@ -1,0 +1,124 @@
+---
+title: Make this repository public
+type: technical-improvement
+issue: 140
+status: proposed
+---
+
+# Task brief: Public repository
+
+## Links
+
+- Product brief: [product-brief.md](product-brief.md). Requirement numbers (R1–R13) below are its list.
+- Issue: [#140](https://github.com/wygarner/streusel/issues/140) (`technical-improvement`, open)
+- Product PR: [#141](https://github.com/wygarner/streusel/pull/141), merged.
+- No durable feature doc: app behavior doesn't change.
+- System docs: [stack.md](../../docs/system-docs/engineering/stack.md), [architecture.md](../../docs/system-docs/engineering/architecture.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md), [release-strategy.md](../../docs/system-docs/operations/release-strategy.md), [third-party-content.md](../../docs/third-party-content.md)
+
+## Findings that shape the plan (2026-11-30)
+
+- **Protection can't be set up in advance.** The rulesets API returns 403 on this private plan, and fork-PR approval returns 422 ("not allowed for private repositories"). Both follow the visibility change immediately.
+- **Forks already get no secrets.** `ci.yml` uses `pull_request`, with read-only permissions. The repository's default workflow permission is `read`. `prompt-eval` skips without its key.
+- **Images:** an anonymous GHCR token request for all three names returns 401, so they aren't publicly pullable. Their visibility couldn't be read: the `gh` token lacks `read:packages`.
+- **Actions:** 176 runs. The artifact API reports 75; the ones sampled are gitleaks reports. Logs haven't been checked.
+- **License mismatch:** `workers/convert/pyproject.toml` says `AGPL-3.0-or-later`, `stack.md` says `AGPL-3.0`, and no `package.json` states one.
+- **Clean clone:** the README quick start builds locally, so it needs no published image. It lacks the clone step.
+- **No webhooks, deploy keys or environments.** The only collaborator is the maintainer.
+- **Branches:** 52 remote. 45 are ancestors of `develop`. Of the other seven, `production` and `releases/*` are release history.
+
+## Engineering decisions
+
+| # | Decision | Why |
+|---|---|---|
+| E1 | **License: `AGPL-3.0-or-later`** in every `package.json`, the README and `stack.md`. `LICENSE` is unchanged. **Needs maintainer approval with this plan.** | It matches the worker's existing declaration and Strudel's own license |
+| E2 | **Rulesets on `develop` and `production`:** block deletion and force-push; require a PR with 0 approvals. `production` allows merge commits only. No bypass. | A sole maintainer can't approve their own PR. It also ends direct `docs:` commits to `develop`, which R7 requires |
+| E3 | **No required status checks yet.** Add them once CI runs reliably again. | CI can't start jobs now, so required checks would block every merge |
+| E4 | **Approve every outside contributor's workflow run** (`all_external_contributors`). | R8; the strictest setting |
+| E5 | **Also enable** private vulnerability reporting, secret scanning and push protection. | R10, and a backstop for R4. All free for public repositories |
+| E6 | **Keep every existing image private.** Nothing is deleted. | R6; deleting would remove the v0.1.x rollback path |
+| E7 | **Leave branches as they are.** | Deletion isn't required, and the two unmerged task branches may hold wanted work |
+| E8 | **No PR shuts the Issue.** The maintainer does it by hand after step 4. | The work ends with a settings change, not a merge |
+
+## Must not change
+
+App, API, worker, schemas, queue contract, upload deletion, localhost-only boundary, player sandbox, CI and release workflows, default branch, and repository name.
+
+- **Database migration:** none needed.
+- **Logging and alerting:** none. There are no new runtime failures. Audit output stays out of the repository, Issues and PRs; record only counts and pass/fail.
+
+## Subtasks
+
+### 1. Package metadata (PR A)
+
+Add `"license": "AGPL-3.0-or-later"` to the root, `apps/{api,web}` and `packages/{pattern-gen,prompts,shared,strudel-docs}` `package.json` files. Keep `private: true`. The lockfile must not change. (R11)
+
+### 2. Public-facing docs (PR A)
+
+- `stack.md`: replace the "Proposed. Nothing is built" status; license (E1); drop "worker CUDA" from Distribution (`release.yml` builds web, API and worker only); bring the repository layout up to date; point Issue tracking at `CONTRIBUTING.md` instead of the unwritten `development-workflow.md`.
+- `architecture.md`: replace the "Not yet implemented" status.
+- `.claude/commands/product.md`: the AI key stays with the operator's local server and never reaches the browser (#57).
+- `README.md`: `git clone` step, exact license name, and links to the two new files.
+- `CONTRIBUTING.md`: Issues and labels, branches and PRs into `develop`, local checks (link developer setup), AGPL terms with no contributor agreement, never commit audio or weights, and that fork PRs don't run the prompt eval.
+- `SECURITY.md`: report privately through GitHub; localhost-only scope; don't include audio or keys.
+- Sweep the other docs for statements that contradict the code. Fix facts only, and leave task briefs alone as history. (R9, R10)
+
+### 3. Pre-publication gate (no PR)
+
+Run right before the change, with no merges in between. Any failure stops the process. Record the result on #140 as counts and pass/fail only.
+
+1. `gh auth refresh -s read:packages` (maintainer).
+2. **Refs (R4):** fresh `git clone --mirror`, then `gitleaks git . --log-opts="--all" --redact`. Only the fingerprint in `.gitleaksignore` may appear. Record the `develop` SHA.
+3. **Issues and PRs (R5):** fetch bodies, comments, reviews and review comments; scan with `gitleaks dir --redact`; search for attachments, home paths, email addresses and audio filenames; read every hit.
+4. **Actions (R5):** download all available run logs and unexpired artifacts to the scratchpad; scan them the same way.
+5. **Images (R6):** every `streusel-*` package reports `visibility: private`. In each package's settings, confirm that its visibility is managed separately from the repository's.
+6. **Clean clone (R3):** the README steps and `pnpm smoke` pass from a fresh clone.
+7. **Ownership:** the maintainer confirms no employer or client has a claim on the code.
+8. **Go-ahead (R13):** the maintainer says explicitly to publish.
+
+### 4. Publish and verify (no PR)
+
+Run in one sitting, in this order:
+
+1. `gh repo edit wygarner/streusel --visibility public --accept-visibility-change-consequences`
+2. Re-check the images: still private, and anonymous pull is still refused. If any became public, make it private at once.
+3. Apply E2 (rulesets), E4 and E5 through the API; read each back.
+4. **Signed out (R1, R2):** README and license load, HTTPS clone works, and the app's source link opens.
+5. **Protection (R7):** read both rulesets back and confirm that they are active and target the right branches. Don't test with a real force-push.
+6. **CI (R12):** `gh workflow run ci.yml --ref develop`. If billing still blocks it, record that on #140.
+7. Update the `stack.md` row from "not yet done" to the date (PR B). The maintainer then shuts #140.
+
+**If something sensitive appears afterwards:** revoke the credential first, then set the repository back to private. That doesn't recall clones, forks or caches.
+
+## Success criteria
+
+R1–R13 each have a recorded result on #140, and no product behavior changed.
+
+## Test plan
+
+```sh
+pnpm install --frozen-lockfile
+git diff --exit-code pnpm-lock.yaml
+pnpm build && pnpm lint && pnpm typecheck && pnpm test
+(cd workers/convert && uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pytest -q)
+git diff --check
+```
+
+The Python checks guard against accidental change; no Python file should differ. Also check every relative link in the changed Markdown files.
+
+## Branches and PRs
+
+| Purpose | Branch | Issue link | PR | Status |
+|---|---|---|---|---|
+| Product brief | `technical-improvement/140-public-repo-brief` | Refs #140 | #141 | merged |
+| This plan | `docs/140-public-repo-task-brief` | Refs #140 | this PR | open |
+| PR A: metadata and docs (subtasks 1–2) | `technical-improvement/140-public-docs` | Refs #140 | — | not started |
+| Gate and publication (subtasks 3–4) | none | comment on #140 | — | not started |
+| PR B: record the result | `docs/140-public-repo-done` | Refs #140 | — | not started |
+
+## Risks
+
+- **Irreversible exposure:** the gate runs against the exact refs being published, immediately before.
+- **Image visibility:** checked before and right after; that's the only weights exposure.
+- **Unprotected minutes** between steps 4.1 and 4.3: nobody else has write access, so outsiders still can't push.
+- **CI may stay blocked:** local evidence continues to stand in, as it does now.
+- **Third-party Actions use version tags, not SHAs.** Existing, and outside this task; consider a follow-up Issue.
