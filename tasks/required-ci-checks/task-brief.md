@@ -58,10 +58,20 @@ git diff --check
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #146 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | Refs #146 | #152 | merged |
-| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | #153 | open |
-| Rulesets and probe | none | comment on #146 | — | not started |
+| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | #153 | merged |
+| Rulesets and probe | `probe/146-*`, deleted | Refs #146 | #155, #156 (shut unmerged) | done 2026-11-30 |
+| Record | `docs/146-required-ci-record` | Refs #146 | this PR | open |
 
 The maintainer shuts #146 by hand after the probe.
+
+## Result (2026-11-30)
+
+- **Rulesets:** `ci-ok` (app 15368) is required on `develop` and `production`. Read back: the other rules are unchanged and there is still no bypass.
+- **`develop`:** green at `0da82e0` in [run 46506941529](https://github.com/wygarner/streusel/actions/runs/46506941529), started by hand, including `ci-ok`.
+- **Lint failure (#155):** `typescript` and `ci-ok` failed; the PR was blocked.
+- **`changes` failure (#156):** the path-filtered jobs were skipped, `ci-ok` failed, and the PR was blocked.
+- **Docs-only:** the PR that adds this record is the control; its merge state is noted on #146.
+- **Not yet shown:** a fork PR (R5), the weekly run, and the release workflow (R6, in #149). On `production`, the rule was read back, not probed.
 
 ## Risks
 
