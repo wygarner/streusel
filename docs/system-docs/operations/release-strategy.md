@@ -2,7 +2,7 @@
 
 > **Source of truth:** `.github/workflows/release.yml`, `deploy/release-tag.sh`, `deploy/smoke.sh`, `docker-compose.yml`, the `scripts` in the root `package.json`. Decisions: [stack.md § Releases and upgrades, Branch model](../engineering/stack.md).
 
-Streusel is localhost-only (#57): there is no hosted instance to deploy to. A release is a set of verified images that operators run on their own machines.
+Streusel is localhost-only (#57): there is no hosted instance to deploy to. A release is a tagged commit whose images have been verified. Operators run those images, or build the same commit, on their own machines ([Getting a version](#getting-a-version)).
 
 A release is **done** only when CI on the tagged commit is green, its images are published, and the published images have been run and verified: every component healthy and reporting that commit. A tag or a set of images on its own is not a release.
 
@@ -41,7 +41,7 @@ Semver, `X.Y.Z`, tag `vX.Y.Z`. Major: breaking changes for self-hosters (config,
 
 ## Getting a version
 
-The container images on GHCR are **private** (#149): a package's visibility covers all its versions, and the `v0.1.x` worker images contain Demucs weights. There are two ways to run a release. Both report the release commit, so `EXPECT_RELEASE` works with either.
+The container images on GHCR are **private** (#149): a package's visibility covers all its versions, and the `v0.1.x` worker images contain Demucs weights. There are two ways to run a release. Both report the release commit, so from 0.2.0 `EXPECT_RELEASE` works with either (0.1.x smoke ignores it).
 
 | Who | How, with the tag checked out |
 |---|---|
@@ -52,7 +52,7 @@ After either, the first time and whenever the model changes: `docker compose run
 
 ## Upgrading (operators)
 
-1. **Back up first:** dump the database ([Backups and restore](#backups-and-restore)). If the new version adds a migration, that dump is the only way back.
+1. **Back up first:** dump the database ([Backups and restore](#backups-and-restore)), see `PostgreSQL database dump complete`, and note the file name. If the new version adds a migration, that dump is the only way back.
 2. Check out the new tag, and apply any `.env` change from its release notes.
 3. Build or pull it ([Getting a version](#getting-a-version)). `migrate` runs before `api` and `worker` start.
 4. Run `fetch-models`, and optionally `EXPECT_RELEASE=$(git rev-parse HEAD) pnpm smoke`.
@@ -71,10 +71,20 @@ First see whether the newer version added a migration: `git diff --stat v<previo
 
 **New migration:** the previous version won't start on the upgraded database. Its `migrate` step fails because it doesn't have the newer migration, so `api` and `worker` never start. Restore the dump taken before the upgrade:
 
-1. Dump the current database too, in case you need to go forward again.
-2. `docker compose down`, then check out the previous tag and restore its `.env`.
-3. Remove the database volume (`docker volume rm streusel_pgdata`), start Postgres alone (`docker compose up -d --wait postgres`), and restore the pre-upgrade dump ([Backups and restore](#backups-and-restore)).
-4. Build or pull the previous version, run `fetch-models` if that version has it, and run smoke.
+1. Dump the current database too, in case you need to go forward again ([Backups and restore](#backups-and-restore)). Each dump gets its own file name, so this doesn't replace the pre-upgrade dump.
+2. Check the pre-upgrade dump. **Stop if this doesn't print `PostgreSQL database dump complete`:** the next step deletes the database.
+   ```sh
+   DUMP=~/streusel-backups/streusel-YYYYMMDD-HHMMSS.sql.gz   # the one taken before the upgrade
+   gunzip -c "$DUMP" | tail -n 5 | grep 'PostgreSQL database dump complete'
+   ```
+3. Run `docker compose down`, check out the previous tag, and restore its `.env`.
+4. Replace the database with the pre-upgrade dump:
+   ```sh
+   docker volume rm streusel_pgdata
+   docker compose up -d --wait postgres
+   (set -o pipefail; gunzip -c "$DUMP" | docker compose exec -T postgres psql -q -U streusel -d streusel -v ON_ERROR_STOP=1 --single-transaction > /dev/null) && echo restored
+   ```
+5. Once it prints `restored`, build or pull the previous version ([Getting a version](#getting-a-version)), run `fetch-models` if that version has it, and run smoke.
 
 Conversion jobs created since the upgrade are lost. Saved tracks and patterns are files outside the database and aren't touched.
 
@@ -93,21 +103,19 @@ Every migration must keep the schema compatible with the code released before it
 
 Streusel runs no backup job: backups are the operator's responsibility. Two things hold state; neither contains audio.
 
-- **Database** (`streusel_pgdata` volume: job metadata and note events):
+- **Database** (`streusel_pgdata` volume: job metadata and note events). Dumps go outside the checkout, so they can't be committed or sent to an image build:
   ```sh
-  docker compose exec -T postgres pg_dump -U streusel streusel | gzip > streusel-$(date +%F).sql.gz
+  (
+    set -o pipefail; umask 077; mkdir -p ~/streusel-backups
+    f=~/streusel-backups/streusel-$(date +%Y%m%d-%H%M%S).sql.gz
+    docker compose exec -T postgres pg_dump -U streusel streusel | gzip > "$f" &&
+      gunzip -c "$f" | tail -n 5 | grep 'PostgreSQL database dump complete' && echo "$f"
+  )
   ```
+  The dump is good only if this prints `PostgreSQL database dump complete` and the file name.
 - **Saved tracks and patterns**: the `TRACKS_HOST_DIR` folder (`./tracks` by default). Copy or archive it like any other folder.
 
-To restore the database:
-
-```sh
-docker compose stop api worker
-gunzip -c streusel-YYYY-MM-DD.sql.gz | docker compose exec -T postgres psql -U streusel -d streusel -v ON_ERROR_STOP=1 --single-transaction
-docker compose start api worker
-```
-
-Restore into a fresh database volume (`docker compose down`, then remove the `streusel_pgdata` volume, then `docker compose up -d postgres`) when the existing schema is in the way.
+To restore the database into the version that is checked out, check the dump and replace the database as in steps 2 and 4 of [Rollback](#rollback), with `docker compose down` before step 4. Then start everything again (`docker compose up -d --wait`, adding `--no-build` if you run pulled images).
 
 Restore tracks while the API is stopped by putting the folder back at `TRACKS_HOST_DIR`, then start the API and check `/health`. Keep the `library/`, `imports/` and `patterns/` structure and make sure uid 10001 can write all three folders.
 
