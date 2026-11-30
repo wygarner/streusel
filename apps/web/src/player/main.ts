@@ -221,7 +221,14 @@ const keys = new KeysVoices({
 const JVBASS_SUSTAIN_LOOP = { begin: 0.172129, end: 0.220022 } as const;
 const metronome = new Metronome(ctx);
 let audioReady: Promise<void> | null = null;
-type Pending = Extract<ParentToPlayer, { type: 'evaluate' | 'preview' | 'take' | 'keys-load' }>;
+/** Audio has started, worklets included: a note can play without waiting for it. */
+let audioStarted = false;
+type Pending = Extract<ParentToPlayer, { type: 'evaluate' | 'preview' | 'take' }>;
+type MetronomeMsg = Extract<ParentToPlayer, { type: 'metronome' }>;
+/** Keys notes waiting for audio to start, by voice; `released` once their key-off has arrived. */
+const waitingNotes = new Map<number, { released: boolean }>();
+/** A metronome asked for before audio could start; it starts when audio does. */
+let waitingMetronome: MetronomeMsg | null = null;
 let pending: Pending | null = null;
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -236,19 +243,47 @@ async function startAudio(): Promise<boolean> {
   if (ctx.state !== 'running') return false;
   audioReady ??= webaudio.initAudio();
   await audioReady;
+  audioStarted = true;
+  startWaitingMetronome();
   return true;
 }
-async function withAudio(msg: Pending): Promise<boolean> {
-  if (await startAudio()) return true;
-  pending = msg;
+function startMetronome(msg: MetronomeMsg): void {
+  if (!metronome.start(msg.startAt, msg.bpm, msg.beats)) console.warn('Keys metronome rejected');
+}
+function startWaitingMetronome(): void {
+  const msg = waitingMetronome;
+  waitingMetronome = null;
+  if (!msg) return;
+  // Audio may have started after the time asked for: click from now on rather than refuse it.
+  const soonest = performance.timeOrigin + performance.now() + 50;
+  startMetronome({ ...msg, startAt: Math.max(msg.startAt, soonest) });
+}
+/** Ends every Keys note, including those still waiting for audio. */
+function endNotes(): void {
+  waitingNotes.clear();
+  keys.allOff();
+}
+/** Shows the start button, here and (by `audio_blocked`) the frame it's in. */
+function showBlocked(id?: string): void {
   document.body.classList.add('blocked');
   post({
     v: 1,
     type: 'error',
-    id: msg.id,
+    ...(id === undefined ? {} : { id }),
     code: 'audio_blocked',
     message: 'Click the player to start audio',
   });
+}
+/** Audio runs and nothing is waiting to play: takes the start button down here and in the app. */
+function clearBlocked(): void {
+  if (pending || !document.body.classList.contains('blocked')) return;
+  document.body.classList.remove('blocked');
+  post({ v: 1, type: 'ready' });
+}
+async function withAudio(msg: Pending): Promise<boolean> {
+  if (await startAudio()) return true;
+  pending = msg;
+  showBlocked(msg.id);
   return false;
 }
 async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Promise<void> {
@@ -334,7 +369,7 @@ async function playFixed(
   const generation = ++fixedGeneration;
   cancelPreview();
   // One sound at a time: a preview or a take also ends notes held on Keys (#100).
-  keys.allOff();
+  endNotes();
   repl.stop();
   clearVisuals();
   clearHighlights();
@@ -440,7 +475,11 @@ async function take(msg: Extract<ParentToPlayer, { type: 'take' }>): Promise<voi
     'Keys take',
   );
 }
-/** Loads a Keys sound so the first note doesn't wait. Answers `loaded` or `error`. */
+/**
+ * Loads a Keys sound so the first note doesn't wait. Answers `loaded` or `error`. Loading doesn't need
+ * audio to be running, and a drawer left open loads with the page, before any click could allow audio:
+ * so this only tries to start it, and the first note asks for a click if the browser still refuses.
+ */
 async function keysLoad(msg: Extract<ParentToPlayer, { type: 'keys-load' }>): Promise<void> {
   const entry = keysEntry(msg.group, msg.name);
   if (!entry) {
@@ -448,7 +487,7 @@ async function keysLoad(msg: Extract<ParentToPlayer, { type: 'keys-load' }>): Pr
     post({ v: 1, type: 'error', id: msg.id, code: 'unknown_sound', message: 'Unknown sound' });
     return;
   }
-  if (!(await withAudio(msg))) return;
+  void startAudio().catch(() => undefined);
   try {
     await preloadWithin(msg.group, entry);
   } catch {
@@ -464,7 +503,7 @@ async function keysLoad(msg: Extract<ParentToPlayer, { type: 'keys-load' }>): Pr
   }
   post({ v: 1, type: 'loaded', id: msg.id });
 }
-/** Starts a held note. Needs a running audio context (the drawer loads its sound first). */
+/** Starts a held note, starting audio first when needed (the first note after a page load). */
 function keyOn(msg: Extract<ParentToPlayer, { type: 'key-on' }>): void {
   const entry = keysEntry(msg.group, msg.name);
   if (!entry) {
@@ -481,34 +520,50 @@ function keyOn(msg: Extract<ParentToPlayer, { type: 'key-on' }>): void {
       console.warn('Keys note failed', { group: msg.group });
       return false;
     });
-  if (ctx.state === 'running') {
+  if (audioStarted && ctx.state === 'running') {
+    waitingNotes.delete(msg.voice);
     void play();
     return;
   }
-  // Only before audio has started (normally `keys-load` already started it).
-  void startAudio().then((started) => {
-    if (started) return play();
-    document.body.classList.add('blocked');
-    post({
-      v: 1,
-      type: 'error',
-      code: 'audio_blocked',
-      message: 'Click the player to start audio',
-    });
-    return false;
-  });
+  const waiting = { released: false };
+  waitingNotes.set(msg.voice, waiting);
+  void startAudio()
+    .then(async (started) => {
+      // Stopped, or the voice was pressed again, while waiting.
+      if (waitingNotes.get(msg.voice) !== waiting) return;
+      waitingNotes.delete(msg.voice);
+      if (!started) {
+        showBlocked();
+        return;
+      }
+      clearBlocked();
+      const playing = play();
+      // Released while waiting: it sounds only as a short note.
+      if (waiting.released) keys.off(msg.voice);
+      await playing;
+    })
+    .catch(() => console.warn('Keys note failed', { group: msg.group }));
 }
 
 document.getElementById('start')?.addEventListener('click', () => {
   document.body.classList.remove('blocked');
   const next = pending;
   pending = null;
-  if (!next) return;
+  if (!next) {
+    // A Keys note was blocked. It isn't replayed: this click only starts audio for the next one.
+    void startAudio()
+      .then((started) => {
+        if (started) post({ v: 1, type: 'ready' });
+        else showBlocked();
+      })
+      .catch(() => post({ v: 1, type: 'error', code: 'internal', message: 'Player error' }));
+    return;
+  }
   void run(next).catch(() =>
     post({ v: 1, type: 'error', id: next.id, code: 'internal', message: 'Player error' }),
   );
 });
-function run(msg: Pending): Promise<void> {
+function run(msg: Pending | Extract<ParentToPlayer, { type: 'keys-load' }>): Promise<void> {
   switch (msg.type) {
     case 'evaluate':
       return evaluate(msg);
@@ -532,22 +587,30 @@ window.addEventListener('message', (event) => {
     return;
   }
   if (msg.type === 'key-off') {
-    keys.off(msg.voice);
+    const waiting = waitingNotes.get(msg.voice);
+    if (waiting) waiting.released = true;
+    else keys.off(msg.voice);
     return;
   }
   if (msg.type === 'metronome') {
-    if (ctx.state !== 'running' || !metronome.start(msg.startAt, msg.bpm, msg.beats))
-      console.warn('Keys metronome rejected');
+    if (ctx.state === 'running') {
+      startMetronome(msg);
+      return;
+    }
+    waitingMetronome = msg;
+    void startAudio().catch(() => console.warn('Keys metronome rejected'));
     return;
   }
   if (msg.type === 'metronome-off') {
+    waitingMetronome = null;
     metronome.stop();
     return;
   }
   if (msg.type === 'stop') {
     fixedGeneration++;
     pending = null;
-    keys.allOff();
+    waitingMetronome = null;
+    endNotes();
     metronome.stop();
     cancelPreview();
     document.body.classList.remove('blocked');

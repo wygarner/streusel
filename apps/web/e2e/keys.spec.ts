@@ -810,3 +810,78 @@ test('a failed jvbass load keeps piano active and reports accessible text', asyn
   ).toHaveText('Couldn’t load jvbass. Still using piano.', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: /^Sound:/ })).toContainText('piano');
 });
+
+// ---- Audio the browser hasn't allowed yet: the drawer left open loads with the page.
+
+/**
+ * Loads Create with the drawer left open, in a browser that refuses audio in a frame until
+ * `__allowAudio` is set there (`click`: by a click inside it; otherwise by the test).
+ */
+async function openBlocked(page: Page, options: { click: boolean }) {
+  await routeSounds(page);
+  await instrument(page);
+  await page.addInitScript(({ click }) => {
+    const w = window as Window & { __allowAudio?: boolean };
+    if (w.parent === w) localStorage.setItem('streusel.keysOpen', '1');
+    const proto = BaseAudioContext.prototype;
+    const state = Object.getOwnPropertyDescriptor(proto, 'state')!.get!;
+    Object.defineProperty(proto, 'state', {
+      get(this: BaseAudioContext) {
+        return w.__allowAudio ? (state.call(this) as string) : 'suspended';
+      },
+    });
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function () {
+      return w.__allowAudio ? resume.call(this) : new Promise<void>(() => undefined);
+    };
+    if (click) window.addEventListener('click', () => (w.__allowAudio = true), { capture: true });
+  }, options);
+  await page.goto('/create');
+  await expect
+    .poll(async () => (await messages(page)).some((m) => m.type === 'loaded'), { timeout: 20_000 })
+    .toBe(true);
+  const handle = await page.locator('iframe[title="Panel sound player"]').elementHandle();
+  const frame = await handle?.contentFrame();
+  if (!frame) throw new Error('panel player frame not found');
+  // Past the player's wait for audio, so a late report would show.
+  await page.waitForTimeout(600);
+  const key = page
+    .getByRole('group', { name: /^Keyboard/ })
+    .getByRole('button', { name: /^E3, in scale/ });
+  return { frame, key, start: frame.getByRole('button', { name: 'Click to start audio' }) };
+}
+const blockedCount = async (page: Page) =>
+  (await messages(page)).filter((m) => m.code === 'audio_blocked').length;
+const sounding = async (frame: Frame) => (await audio(frame)).starts.filter((s) => !s.timer).length;
+
+test('a drawer left open never asks to start audio on page load; a blocked note does', async ({
+  page,
+}) => {
+  const { frame, key, start } = await openBlocked(page, { click: true });
+  expect(await blockedCount(page)).toBe(0);
+  await expect(start).toBeHidden();
+
+  await key.click();
+  await expect(start).toBeVisible();
+  const bar = page.locator('iframe[title="Panel sound player"]');
+  expect((await bar.boundingBox())!.height).toBeGreaterThan(0);
+  await start.click();
+  // The whole bar goes, not just its button.
+  await expect(start).toBeHidden();
+  await expect.poll(async () => (await bar.boundingBox())?.height ?? 0).toBe(0);
+  await resetAudio(frame);
+  await key.click();
+  await expect.poll(() => sounding(frame)).toBeGreaterThan(0);
+});
+
+test('a first note released before audio starts is short, never stuck', async ({ page }) => {
+  const { frame, key } = await openBlocked(page, { click: false });
+  await resetAudio(frame);
+  await key.hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await frame.evaluate(() => ((window as Window & { __allowAudio?: boolean }).__allowAudio = true));
+  await expect.poll(() => sounding(frame)).toBeGreaterThan(0);
+  await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
+  expect(await blockedCount(page)).toBe(0);
+});
