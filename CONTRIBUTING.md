@@ -23,6 +23,8 @@ pnpm lint && pnpm typecheck && pnpm test
 (cd workers/convert && uv sync --locked && uv run ruff check && uv run ruff format --check && uv run pytest -q)
 ```
 
+The `ci-ok` check must pass before a PR can merge. It covers every CI job except the AI prompt eval, which never blocks. Jobs that don't apply to your changes are skipped, and that counts as passing.
+
 A maintainer approves workflow runs on outside contributors' PRs. PRs from forks can't read repository secrets, so the AI prompt eval is skipped on them.
 
 ## Rules the code must keep
