@@ -10,6 +10,8 @@ Streusel runs on your own machine only (`127.0.0.1`). It has no accounts or logi
 
 ## Run it
 
+Start Docker first (OrbStack: `orbctl start`; Colima: `colima start`; or open Docker Desktop).
+
 ```sh
 cp .env.example .env            # set POSTGRES_PASSWORD (and ANTHROPIC_API_KEY for AI)
 pnpm stack:up                   # web, API, worker, Postgres (or: docker compose up --build)

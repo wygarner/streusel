@@ -9,7 +9,7 @@
 | Node | 24 (`.nvmrc`) | |
 | pnpm | `packageManager` in `package.json` | `corepack enable` installs it |
 | uv | current | Python worker. Python 3.12 is fetched by uv (`.python-version`) |
-| Docker | Compose v2.24+ | macOS: Colima or Docker Desktop. Colima: `brew install colima docker docker-compose`, then `brew services start colima` so it starts at login |
+| Docker | Compose v2.24+ | macOS: OrbStack, Colima or Docker Desktop. OrbStack: `brew install --cask orbstack`, then `orbctl start`. Colima: `brew install colima docker docker-compose`, then `brew services start colima` so it starts at login |
 
 The ML side of the worker (Demucs, Basic Pitch) runs only on Linux, inside the worker image. You can develop the rest of the worker natively on macOS.
 
@@ -17,6 +17,7 @@ The ML side of the worker (Demucs, Basic Pitch) runs only on Linux, inside the w
 
 ```sh
 cp .env.example .env              # set POSTGRES_PASSWORD (e.g. `openssl rand -hex 24`); ANTHROPIC_API_KEY for AI
+orbctl start                      # OrbStack only: start Docker if it is not running (Colima: `colima start`)
 pnpm stack:up                     # build and start everything; the first worker build takes a while (~3 GB)
 docker compose run --rm worker fetch-models  # review the Demucs terms, then download and verify once
 open http://127.0.0.1:8080
@@ -24,6 +25,8 @@ pnpm smoke                        # converts a synthesized fixture end to end
 pnpm stack:logs                   # follow the logs
 pnpm stack:down
 ```
+
+If `pnpm stack:up` fails with `Cannot connect to the Docker daemon`, Docker is not running. With OrbStack, run `orbctl start` (or `open -a OrbStack`), check that `orbctl status` prints `Running`, and retry. With Colima, run `colima start`. With Docker Desktop, open the app.
 
 `RELEASE=$(git rev-parse HEAD) pnpm stack:up` makes every `/health` report your commit. The fetched model persists in the named `models` volume across ordinary `down`/`up`. `docker compose down -v` deletes that volume along with the database and uploads, but not the bind-mounted `tracks/` folder.
 
