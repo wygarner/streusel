@@ -73,6 +73,27 @@ These rules apply to the Tracks, Patterns and Imports tabs.
   - *(Assumption)* Opening a different track also starts a new chat conversation (see [Chat tab](#chat-tab)).
 - **Lists never run code.** None of the tabs evaluates, plays or previews a track or pattern. Code shown as text is fine.
 
+### Track URLs and unsaved-change protection
+
+*Added 2026-11-30 (Wyatt). Brief: [tasks/create-track-url-unsaved-warning](../../../../tasks/create-track-url-unsaved-warning/product-brief.md).*
+
+- **A saved track opened in Create is represented in the URL.** The URL identifies the saved Library track or Import that is the source of the current file. It contains an opaque track identifier only: never track code, a track name, an upload filename, a prompt, or another piece of user content.
+  - Opening a Library track, from any page or from Create's Tracks tab, updates the URL to that track.
+  - Opening an Import updates the URL to that import even though the editor holds an unsaved copy and Save will create a new Library track.
+  - Saving a new or imported copy as a Library track updates the URL to the saved Library track without reloading the workspace or warning about navigation.
+  - **New** returns to the base Create URL with no track identifier.
+  - Insert does not change the URL because it does not change the current track.
+- **A track URL can be reloaded, bookmarked, pasted into the address bar, or opened in a new tab.** It opens that saved track in Create without playing it. A reload starts from the saved version, so the normal unsaved-change warning applies before any edited version is discarded. Chat remains in-memory only and is not restored.
+- **Unavailable track.** If a track URL identifies a track that was deleted or is otherwise unavailable, Create shows a clear not-found state with an action to start a new track. It does not guess another track, expose the identifier as a track name, or play anything.
+- **Unsaved-change warning.** When Create's existing unsaved indicator is active, Streusel warns before an action would leave Create or replace the current file. This includes:
+  - choosing another app page or following a link away from Create;
+  - browser Back or Forward when it would leave Create or open a different track;
+  - entering another address, reloading, closing the tab or window, or closing the browser; and
+  - New or Open, which already require confirmation.
+- **Dialog outcomes.** For navigation Streusel controls, the dialog offers **Stay** and **Leave without saving**. Stay is the safe default, dismissing the dialog has the same effect as Stay, and the current URL, editor contents, undo history, chat and playback state remain unchanged. Leave without saving continues the original action. Reload, tab/window close and other browser-controlled exits use the browser's own warning and wording; Streusel must not promise custom text there.
+- **What counts as unsaved.** The warning uses the same dirty state as the toolbar's unsaved indicator. Any editor-content change since the current Library track was last opened or successfully saved is unsaved, including manual, Insert, AI, Keys and slider edits. An imported copy and a new untitled file are unsaved when their current content has not been saved to Library. UI preferences, search text, panel state, playback state and chat alone do not trigger the warning.
+- A successful Library Save clears the warning until the file changes again. A failed Save does not. Returning the editor exactly to its saved contents clears the warning, whether by undo or another edit.
+
 ### Chat tab
 
 Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own Anthropic key and the same privacy boundary ([AI-assisted track creation](../ai-assisted-track-creation/README.md)).
@@ -198,6 +219,9 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 - Renaming or deleting tracks and imports from the panel. That stays on their pages.
 - Previewing or playing tracks, imports or patterns from the panel.
 - Changes to the player sandbox, its CSP, or how the AI key is stored.
+- Putting track code, track names, upload filenames, prompts or chat content in a URL.
+- Public sharing links, accounts, cross-instance track links or keeping an unsaved draft in the URL or browser storage.
+- Custom wording for the browser-controlled reload, close-tab, close-window or browser-exit warning.
 
 ## Acceptance criteria
 
@@ -251,6 +275,17 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 31. Stop removes the visual and gives the tab content its space back. A track without a visual shows nothing extra in either place.
 32. "Click to start audio" appears under the editor and works with the panel shown, hidden, and at phone width. The player-sandbox e2e passes unchanged, and nothing new is stored or logged.
 
+**Track URLs and unsaved changes**
+
+33. Opening a Library track or Import in Create puts an opaque identifier for that saved item in the URL. The URL contains no track code, track name, upload filename, prompt or chat content. Insert leaves the current URL unchanged.
+34. Saving an untitled file or imported copy updates the URL to the resulting Library track without reloading Create, losing editor or chat state, starting playback, or showing a leave-page warning. New returns to the base Create URL.
+35. Opening or reloading a valid track URL loads the saved item without playing it. A deleted or unavailable item shows a not-found state and a start-new action without substituting another track.
+36. With no unsaved changes, navigation, Back and Forward, reload and closing proceed without a warning.
+37. With unsaved changes, every attempt to leave Create or replace the current file warns first. App-controlled navigation offers Stay and Leave without saving; Stay and dismissal preserve the URL and all in-memory workspace state. Browser-controlled reload and exit use the browser's native warning.
+38. The warning follows the same dirty state as the visible unsaved indicator across manual, Insert, AI, Keys and slider edits, undo, successful and failed saves, imported copies and untitled files. Chat, playback and UI-preference changes alone do not mark the file unsaved.
+39. Choosing Leave without saving performs the originally requested navigation exactly once. Choosing Stay never changes browser history or causes a delayed navigation on the next action.
+40. URL handling and leave-page protection do not evaluate or play code, send anything to the AI provider, change the player sandbox, retain uploaded audio, or add track content to logs or browser storage.
+
 ## Privacy and security
 
 - **The AI key stays in the browser.** Chat uses the existing key store. The key goes only to the provider, never to Streusel's API or the player.
@@ -265,6 +300,8 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
   - Pattern names may contain song or artist names, so they are treated like track names: never logged, excluded from git by default, and covered by the hosted backup. If they are not covered, the docs must say so.
   - Engineering records the change in [architecture.md](../../../system-docs/engineering/architecture.md) (Saved tracks row) and [stack.md](../../../system-docs/engineering/stack.md) (backup row).
 - **New stored data in the browser.** Panel width and whether the panel is shown are non-sensitive UI preferences. Engineering adds them to the browser-storage table in [configuration-and-secrets.md](../../../system-docs/security/configuration-and-secrets.md). Nothing else new is stored in the browser: no chat, no selected tab, no search text.
+- **Track URL.** Browser history receives only an opaque saved-item identifier. Track code, names, upload filenames, prompts and chat content never enter the URL. The URL is navigation state, not a public share link or authorization boundary; Streusel remains localhost-only with no accounts. Engineering must confirm that request and error logging cannot turn the identifier into logged user content.
+- **Unsaved work remains in memory.** The warning does not persist drafts or chat. It only gives the user a choice before existing in-memory work is discarded. The current file must not be copied into browser storage to implement it.
 - **Audio is unaffected.** This feature does not touch uploads, conversion or the deletion guarantees.
 - **Access.** There are no accounts. Anyone past the instance's gate can see and manage all patterns, the same as tracks.
 
@@ -276,6 +313,7 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 - **Decision (Wyatt, 2026-11-20):** the panel gets a fifth tab, **Sounds**. Its Insert puts the sound's name inline at the cursor (not a starter line).
 - **Decision (Wyatt, 2026-11-23):** the panel gets a sixth tab, **Reference** (functions only; Copy and Insert, no playback). See [Strudel reference tab](../strudel-reference/README.md).
 - **Decision (Wyatt, 2026-11-30, #128):** the visual is shown **below the side panel** on desktop instead of below the editor and Keys. With the panel hidden, or at phone width, it stays below the editor and Keys. Its height is unchanged, and the audio-start bar stays under the editor.
+- **Decision (Wyatt, 2026-11-30):** the current saved track is represented in Create's URL, and users are warned before refreshing or navigating away from Create with unsaved changes.
 - **Decision (Wyatt, 2026-11-19):** Chat **applies AI changes directly** to the file, streaming, with undo. There is no diff to approve.
 - **Decision (carried from #8):** Anthropic only, the key stays in the browser, AI output never auto-plays, and there is no prompt or completion history.
 - **Assumptions:** these are marked inline above. The main ones:
@@ -286,6 +324,9 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
   - Open and New clear the chat;
   - a pattern needs a selection, and has no edit-in-place;
   - a mid-line Insert starts on a new line.
+  - "track in the URL" means an opaque identifier for a saved Library track or Import, never code or a user-visible name;
+  - the existing toolbar unsaved indicator defines when the warning is active;
+  - app-controlled warnings use Stay and Leave without saving, while browser-controlled exits use the browser's native warning.
 - **For engineering, not product:**
   - how the agent edits the file: whole-file rewrite or targeted edits, as long as the user sees the change stream in and can undo it;
   - the prompt and the multi-turn eval fixtures in `packages/prompts`;
@@ -296,6 +337,8 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
   - how lists refresh;
   - how the automatic nav collapse is kept separate from the stored preference;
   - the order of work relative to the saved-tracks web client.
+  - the URL shape and identifier format, URL/history synchronization, initial-load sequencing, unavailable-track lookup, and integration with router and browser lifecycle events;
+  - how one dirty-state source is shared by the toolbar, replacement confirmations and leave-page protection without changing the user-visible rules above.
 
 ## Open product questions
 
@@ -311,6 +354,10 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 - **More user code sent to the provider.** Multi-turn chat sends the file on every turn. That is acceptable, because the user starts every turn with their own key, but it must stay limited to the current file and conversation.
 - **Another kind of stored user content.** Patterns add a second saved collection, with the same path-handling, logging and backup risks as tracks.
 - **Small screens.** A full-height editor plus panel is tight on laptops and phones. Minimum widths and the hide toggle must keep the editor usable.
+- **Browser warning limitations.** Browsers control whether and how refresh/close warnings appear and do not allow reliable custom wording. The product must not imply otherwise.
+- **History loops or duplicate actions.** Cancelled Back/Forward navigation can corrupt history or make a later action navigate unexpectedly if state coordination is wrong.
+- **URL privacy regression.** Using names or code instead of an opaque identifier would place user content in browser history and potentially request logs.
+- **Stale or unavailable links.** A bookmarked track can later be renamed or deleted; stable identifiers and the not-found behavior need deliberate engineering design.
 
 ## Related constraints
 
