@@ -27,6 +27,7 @@ jobs:
       prompts: ${{ steps.filter.outputs.prompts }}
     steps:
       - uses: actions/checkout@v7
+      - run: exit 1 # probe
       # Only PRs are filtered; every other trigger (schedule, dispatch, release) runs every job.
       - id: filter
         if: github.event_name == 'pull_request'
