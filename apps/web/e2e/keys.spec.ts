@@ -24,6 +24,10 @@ type AudioLog = {
   }[];
   stops: { node: number; epoch: number; when: number; now: number }[];
   releases: { epoch: number; now: number }[];
+  /** Key presses in this frame: when the browser created the event, and when the page first saw it. */
+  keyDowns: { event: number; seen: number }[];
+  /** When `key-off` messages reached this frame. */
+  keyOffs: number[];
 };
 
 async function instrument(page: Page) {
@@ -33,7 +37,7 @@ async function instrument(page: Page) {
       __audio?: AudioLog;
     };
     const epoch = () => performance.timeOrigin + performance.now();
-    w.__audio = { starts: [], stops: [], releases: [] };
+    w.__audio = { starts: [], stops: [], releases: [], keyDowns: [], keyOffs: [] };
     const log = w.__audio;
     const ids = new WeakMap<object, number>();
     let next = 0;
@@ -99,6 +103,18 @@ async function instrument(page: Page) {
       if (value === 0) log.releases.push({ epoch: epoch(), now: time });
       return target.call(this, value, time, constant);
     };
+    window.addEventListener(
+      'keydown',
+      (e) => log.keyDowns.push({ event: performance.timeOrigin + e.timeStamp, seen: epoch() }),
+      { capture: true },
+    );
+    window.addEventListener(
+      'message',
+      (e) => {
+        if ((e.data as { type?: unknown } | null)?.type === 'key-off') log.keyOffs.push(epoch());
+      },
+      { capture: true },
+    );
     if (window.parent === window) {
       w.__playerMessages = [];
       window.addEventListener('message', (event) => {
@@ -140,15 +156,20 @@ function send(page: Page, message: Record<string, unknown>): Promise<number> {
   }, message);
 }
 
-const audio = (frame: Frame) =>
+const audio = (frame: Frame | Page) =>
   frame.evaluate(() => (window as Window & { __audio: AudioLog }).__audio);
-const resetAudio = (frame: Frame) =>
+const resetAudio = (frame: Frame | Page) =>
   frame.evaluate(() => {
     const log = (window as Window & { __audio: AudioLog }).__audio;
     log.starts = [];
     log.stops = [];
     log.releases = [];
+    log.keyDowns = [];
+    log.keyOffs = [];
   });
+/** How far this frame's epoch clock (`timeOrigin + now()`) is behind the wall clock, in ms. */
+const clockOffset = (frame: Frame | Page) =>
+  frame.evaluate(() => Date.now() - (performance.timeOrigin + performance.now()));
 const messages = (page: Page) =>
   page.evaluate(
     () =>
@@ -565,11 +586,23 @@ for (const sound of [
     const firstStarts = await sounding();
 
     // The computer key, with the mouse still holding C3, cuts it off.
-    const pressedAt = await page.evaluate(() => performance.timeOrigin + performance.now());
+    await resetAudio(page);
     await page.keyboard.down('KeyD');
     await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
     const cut = await audio(frame);
-    expect(cut.releases[0]!.epoch - pressedAt, 'cut off promptly').toBeLessThan(70);
+    // Timed from the key event itself, so the test's own delay in sending it doesn't count. A failure
+    // says where the time went (#135).
+    const key = (await audio(page)).keyDowns[0]!;
+    const released = cut.releases[0]!.epoch;
+    const offMessage = cut.keyOffs[0];
+    const ms = (n: number | undefined) => (n === undefined ? 'not seen' : `${n.toFixed(1)} ms`);
+    const steps = [
+      `event to page ${ms(key.seen - key.event)}`,
+      `page to key-off in player ${ms(offMessage && offMessage - key.seen)}`,
+      `key-off to release ${ms(offMessage && released - offMessage)}`,
+      `wall clock ahead by: page ${ms(await clockOffset(page))}, player ${ms(await clockOffset(frame))}`,
+    ].join('; ');
+    expect(released - key.event, `cut off promptly (${steps})`).toBeLessThan(70);
     await expect.poll(sounding).toBeGreaterThan(firstStarts);
     await expect(first).toHaveAttribute('aria-pressed', 'false');
     await expect(second).toHaveAttribute('aria-pressed', 'true');
