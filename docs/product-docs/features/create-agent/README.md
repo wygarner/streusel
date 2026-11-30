@@ -25,7 +25,7 @@ The result:
 
 ## Target user
 
-Someone writing a track in Create with their own Anthropic key: today the operator of the hosted instance, later self-hosters. They want an assistant that uses the same sounds and material they can see, explains its musical choices when asked, and writes idiomatic Strudel.
+Someone writing a track in Create as the operator of their own local Streusel instance, with their own Anthropic key on its API. They want an assistant that uses the same sounds and material they can see, explains its musical choices when asked, and writes idiomatic Strudel.
 
 ## User-facing behavior
 

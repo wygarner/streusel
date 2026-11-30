@@ -1,7 +1,7 @@
 # Architecture Principles
 
-> **Status:** Not yet implemented. These are the day-one decisions from the bootstrap guide (§2). Nothing below is built yet.
-> **Source of truth:** this file, until code exists. Stack choices live in [stack.md](stack.md).
+> **Status:** Implemented. Stack choices live in [stack.md](stack.md).
+> **Source of truth:** this file for principles; the code for behavior.
 
 ## What Streusel is
 

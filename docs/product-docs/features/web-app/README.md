@@ -1,7 +1,7 @@
 # Web app: audio conversion and safe pattern playback
 
 **Issue:** [#7](https://github.com/wygarner/streusel/issues/7)  
-**Status:** Implemented (PR for #7). Updated for localhost-only operation by [#57](https://github.com/wygarner/streusel/issues/57).
+**Status:** Implemented (PR for #7). Updated for localhost-only operation by [#57](https://github.com/wygarner/streusel/issues/57). Saved tracks and patterns came later: see [Saved tracks](../saved-tracks/README.md) and [Create workspace](../create-workspace/README.md).
 
 ## User problem and outcome
 

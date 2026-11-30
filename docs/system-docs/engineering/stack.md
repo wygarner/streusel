@@ -1,15 +1,15 @@
 # Stack Decision Record
 
-> **Status:** Proposed. Nothing is built yet. Rows marked **Open** need a decision before the first implementation task.
+> **Status:** Implemented, unless a row says otherwise.
 > Every later doc, agent prompt and CI job refers to this file. When a decision changes, update this file in the same PR.
 > Architecture principles: [architecture.md](architecture.md).
 
 | Area | Decision | Why |
 |---|---|---|
-| **License** | AGPL-3.0 (in `LICENSE`). The app links to its source. | Strudel (`@strudel/*`, `superdough`) is AGPL-3.0-or-later and Streusel bundles it. Every operator's fork must keep that link pointing at its own source. |
+| **License** | AGPL-3.0-or-later (`LICENSE`, every `package.json`, `workers/convert/pyproject.toml`). The app links to its source. | Strudel (`@strudel/*`, `superdough`) is AGPL-3.0-or-later and Streusel bundles it. Every operator's fork must keep that link pointing at its own source. |
 | **Languages and runtime versions** | TypeScript on Node 24 LTS for the web client, API and shared packages. Python 3.12 for the conversion worker. Pinned at the root (`.nvmrc`/`package.json#engines`, `.python-version`). | The ML tooling for stem separation and transcription is Python. Everything else is TS, so Strudel code generation can be shared with the browser. |
 | **Package manager / workspace tool** | pnpm workspaces for TS (one `pnpm-lock.yaml`). uv for the worker (one `uv.lock`). | Strudel itself uses pnpm, so contributors from that community already know it. CI and every image install with the same lockfiles (§4 build gotchas). |
-| **Client framework and build tool** | React + Vite single-page app. Editor: `@strudel/codemirror`. Playback: `@strudel/core`, `@strudel/mini`, `@strudel/transpiler`, `@strudel/webaudio` (`superdough`) and `@strudel/soundfonts` 1.3.0. | Strudel's packages are framework-agnostic ES modules. Vite builds a static bundle that any host or container can serve. |
+| **Client framework and build tool** | React + Vite single-page app. Editor: plain CodeMirror (`@strudel/codemirror` is not used: it bundles the evaluator; see [player-sandbox.md](player-sandbox.md)). Playback: `@strudel/core`, `@strudel/mini`, `@strudel/tonal`, `@strudel/draw` and `@strudel/transpiler` 1.2.6; `@strudel/webaudio` (`superdough`) and `@strudel/soundfonts` 1.3.0. | Strudel's packages are framework-agnostic ES modules. Vite builds a static bundle that any host or container can serve. |
 | **Component library** | shadcn/ui on Radix + Tailwind. Create's resizable side panel uses `react-resizable-panels` (what shadcn's Resizable wraps) and its tabs use `@radix-ui/react-tabs` (#46). | Accessible primitives that we own in the repo. No runtime dependency on a vendor theme. The panels library provides the separator's keyboard resizing and ARIA, so there is no hand-written splitter. |
 | **API style and server framework** | REST + JSON on Fastify. Input is validated with zod schemas from `packages/shared`. | A small API (jobs, tracks and health). Fastify has built-in streaming multipart and JSON-schema support. |
 | **Database, ORM / query layer, migration tool** | Postgres 16, accessed with Kysely. Migrations are Kysely migration files, run as a pre-release step. Postgres holds job records and generated note events and code, but no audio. | One stateful service for self-hosters. Postgres also serves as the queue (next row). |
@@ -27,35 +27,38 @@
 | **Backup, off-account export, RPO and RTO** | The operator's responsibility; Streusel runs no backup job. What to back up (the `pgdata` volume via `pg_dump` and the `TRACKS_HOST_DIR` folder) and how to restore: [release-strategy.md § Backups and restore](../operations/release-strategy.md#backups-and-restore). Audio is never stored. | Job output is regenerable; saved tracks and patterns are user-authored files the operator can back up like any other folder. |
 | **Releases and upgrades** | A release is a version tag on `production`. `release.yml` runs the full CI suite on the tagged commit, builds each image locally, checks the worker contains no Demucs weights, then pushes the checked images to GHCR. The release is verified by running the published images (`STREUSEL_TAG=<version>`), where Compose runs migrations in the one-off `migrate` container before `api` and `worker` start. The operator explicitly fetches the required weights, then runs `EXPECT_RELEASE=<sha> pnpm smoke`, which fails unless web, API and worker `/health` report the tag's commit (the guide's deployed-commit check). Operators upgrade the same way. Rollback is running the previous tag and fetching its required model if it differs. Procedure: [release-strategy.md](../operations/release-strategy.md). | Nothing is built on an operator's machine for a release: everyone runs the same verified images, while each operator obtains the unredistributed checkpoint directly from Meta. |
 | **Config switch mechanism** | Env vars only. List: [architecture.md § Containment](architecture.md#principles). A restart picks up a change. | Self-hosters can't be asked to run a flag service. |
-| **Issue tracking** | GitHub Issues with the labels `new-feature`, `enhancement`, `technical-improvement` and `bug-fix`. PRs link issues with `Closes #N`. No Jira. | Open-source contributors expect Issues. The guide's Jira workflows (§11) are replaced by a lighter Issues workflow (to be written in `development-workflow.md`). |
+| **Issue tracking** | GitHub Issues with the labels `new-feature`, `enhancement`, `technical-improvement` and `bug-fix`. PRs link issues with `Closes #N`. No Jira. | Open-source contributors expect Issues. The guide's Jira workflows (§11) are replaced by a lighter Issues workflow ([CONTRIBUTING.md](../../../CONTRIBUTING.md)). |
 | **Branch model** | `production` (releases), `develop` (default, integration), task branches PR into `develop`. No daily-branch layer. CI runs on every PR into `develop`. | The guide allows dropping the daily layer when CI is cheap. A small repo with one main contributor doesn't need batching. |
 | **Public repo** | This repository, by **changing its visibility** (not yet done). Its history, Issues and PRs stay. Changed 2026-11-30: the original choice was a clean-history copy. Requirements before the change: [product brief](../../../tasks/public-repo/product-brief.md). | A copy would break Issue and PR links and lose their history. The maintainer accepted the history becoming public. |
-| **Distribution** | Container images per release (web, API, worker CPU, worker CUDA) on GHCR, tagged by version and commit SHA, plus `docker-compose.yml` for self-hosting. Images and release artifacts contain no Demucs weights; operators fetch the verified checkpoint directly from Meta into a local persistent volume. | Self-hosting is a product goal, without redistributing research-only model weights. |
+| **Distribution** | Container images per release (web, API, CPU worker) on GHCR, tagged by version and commit SHA, plus `docker-compose.yml` for self-hosting. A CUDA worker image is not built yet. Since #76, images and release artifacts contain no Demucs weights; operators fetch the verified checkpoint directly from Meta into a local persistent volume. | Self-hosting is a product goal, without redistributing research-only model weights. |
 | **Hosting per component** | The operator's own machine, localhost only (#57). `docker-compose.yml` runs web (Caddy), API, CPU worker and Postgres, with a shared uploads volume. Only the web port is published, on `127.0.0.1:${STREUSEL_PORT}`. `${TRACKS_HOST_DIR:-./tracks}` is bind-mounted at `/tracks` on the API only; `tracks-init` prepares its three section folders (`library/`, `imports/`, `patterns/`) for uid 10001. On macOS Docker runs in OrbStack, Colima or Docker Desktop. The worker uses `WORKER_DEVICE=cpu` by default. | One command to run everything, with no host-side setup beyond Docker. |
 | **Network boundary** | None beyond localhost. No tunnel, public URL, reverse proxy or LAN exposure is supported or documented: the app has no authentication, so exposing it would give anyone who reaches it the operator's tracks and Anthropic credits (#57). | The product is single-operator and local by design. |
 | **Image architecture** | CI builds `linux/amd64` and `linux/arm64` images. | Operators run Streusel on both Intel and Apple Silicon/ARM machines. |
 
-## Repository layout (planned)
+## Repository layout
 
 ```
 streusel/
 ├── apps/
-│   ├── web/              # React + Vite SPA, Strudel editor, sandbox iframe
-│   └── api/              # Fastify REST API, job enqueue, upload handling
+│   ├── web/              # React + Vite SPA, editor, sandboxed player
+│   └── api/              # Fastify REST API: jobs, uploads, saved tracks, AI proxy
 ├── workers/
 │   └── convert/          # Python: Demucs + Basic Pitch → note events
 ├── packages/
-│   ├── shared/           # contracts: job states, note-event schema, API types (no runtime deps)
+│   ├── shared/           # contracts: job states, note-event schema, API types
 │   ├── pattern-gen/      # note events → Strudel code (pure TS)
-│   └── prompts/          # AI prompts + eval harness
-├── deploy/               # Caddyfile, smoke.sh, compose.dev.yml, release-tag.sh
-├── docker-compose.yml    # the whole stack; Dockerfiles sit next to each app (apps/*/Dockerfile, workers/convert/Dockerfile)
-├── docs/system-docs/
-├── tasks/
-├── releases/
-├── tracks/              # git-ignored user tracks: library/, imports/ and patterns/
+│   ├── prompts/          # AI prompts + eval harness
+│   └── strudel-docs/     # bundled Strudel docs + example-song index
+├── deploy/               # Caddyfile, smoke.sh, compose.dev.yml, release scripts
+├── docker-compose.yml    # the whole stack; Dockerfiles sit next to each app
+├── docs/                 # product-docs/ and system-docs/
+├── patches/              # pnpm patches
+├── tasks/                # product and engineering briefs
+├── tracks/               # git-ignored user tracks: library/, imports/ and patterns/
 └── .github/
 ```
+
+`releases/` holds release records, on `production` and release branches.
 
 ## Open decisions
 
