@@ -47,13 +47,14 @@ function rowCanvas(index: number): CanvasRenderingContext2D | null {
   canvas.id = id;
   canvas.style.cssText = 'pointer-events:none;width:100%;position:fixed;left:0';
   document.body.prepend(canvas);
+  layoutRows();
   const ctx = draw.getDrawContext(id) as CanvasRenderingContext2D | null;
   return ctx;
 }
 
 /**
- * Lays the inline rows out top to bottom: once the evaluation has registered them all, and whenever
- * the frame is resized (the visuals redraw on their next frame).
+ * Lays the inline rows out top to bottom: as each is added, so code that fails later leaves them in
+ * shape (#131), and whenever the frame is resized (the visuals redraw on their next frame).
  */
 function layoutRows(): void {
   const count = inlineRows.length;
@@ -148,7 +149,6 @@ export function beforeEvaluate(): void {
 
 /** After a successful evaluation: whether to show the visual area, and the sliders to show in the editor. */
 export function afterEvaluate(widgets: unknown[]): { visual: boolean; sliders: SliderSpec[] } {
-  layoutRows();
   if (!visualUsed) draw.cleanupDraw(true);
   sliderValues.clear();
   knownSliders.clear();
