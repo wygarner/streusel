@@ -152,6 +152,76 @@ describe('layout', () => {
   });
 });
 
+describe('visual slot (#128)', () => {
+  /** A `matchMedia` whose width can be switched while the app is running. */
+  function switchableWidth() {
+    let desktop = true;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      get matches() {
+        return desktop;
+      },
+      media: q,
+      // Only the app's width query: CodeMirror listens for `print` with an event argument.
+      addEventListener: (_: string, l: () => void) => q.includes('min-width') && listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    }));
+    return (next: boolean) =>
+      act(() => {
+        desktop = next;
+        for (const l of listeners) l();
+      });
+  }
+
+  it('is there only while a visual plays beside a shown panel; the player and editor never remount', async () => {
+    const setDesktop = switchableWidth();
+    fakeApi({});
+    const user = renderApp();
+    const frame = screen.getByTitle('Pattern player') as HTMLIFrameElement;
+    const editor = view();
+    const fromPlayer = (data: unknown) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', { data, origin: 'null', source: frame.contentWindow }),
+        );
+      });
+    const slot = () => screen.queryByTestId('visual-slot');
+    const toggle = () => screen.getByRole('button', { name: 'Side panel' });
+
+    fromPlayer({ v: 1, type: 'ready' });
+    fromPlayer({ v: 1, type: 'playing', id: 'e1' });
+    expect(slot()).toBeNull(); // no visual
+    fromPlayer({ v: 1, type: 'playing', id: 'e2', visual: true });
+    expect(panel()).toContainElement(slot());
+    await user.click(tab('Patterns'));
+    expect(panel()).toContainElement(slot());
+
+    await user.click(toggle());
+    expect(slot()).toBeNull();
+    await user.click(toggle());
+    expect(slot()).not.toBeNull();
+
+    setDesktop(false);
+    expect(slot()).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEYS.createPanelOpen)).toBe('1');
+    await user.click(toggle());
+    expect(await screen.findByRole('dialog', { name: 'Side panel' })).not.toContainElement(frame);
+    expect(slot()).toBeNull();
+    setDesktop(true);
+    expect(panel()).toContainElement(slot());
+
+    fromPlayer({ v: 1, type: 'error', id: 'e3', code: 'audio_blocked', message: 'x' });
+    expect(slot()).toBeNull();
+    fromPlayer({ v: 1, type: 'playing', id: 'e3', visual: true });
+    expect(slot()).not.toBeNull();
+    fromPlayer({ v: 1, type: 'stopped' });
+    expect(slot()).toBeNull();
+
+    expect(screen.getByTitle('Pattern player')).toBe(frame);
+    expect(view()).toBe(editor);
+  });
+});
+
 describe('Tracks and Imports tabs', () => {
   it('Insert puts the code at the cursor as one step, marks unsaved, and never plays', async () => {
     fakeApi({ tracks: seeded() });

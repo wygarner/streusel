@@ -1,7 +1,7 @@
 // Strudel's own visuals and sliders, inside the sandboxed player (#68, task brief E5–E7).
 // Everything here runs in the opaque-origin frame. The frame itself is the visual area: Create shows it
-// below the editor while a visual is active. The parent only ever learns `visual: boolean` and the
-// sliders' positions in the code it sent.
+// in the side panel (#128) or below the editor while a visual is active. The parent only ever learns
+// `visual: boolean` and the sliders' positions in the code it sent.
 import * as core from '@strudel/core';
 import * as draw from '@strudel/draw';
 import { registerWidgetType } from '@strudel/transpiler';
@@ -36,13 +36,25 @@ function track(name: string): void {
   };
 }
 
+/**
+ * A row's canvas. Made here, so Strudel's `getDrawContext` finds it instead of creating one: its own
+ * canvases get a debounced resize listener that resets them to the frame's full height, undoing
+ * `layoutRows` (#128).
+ */
 function rowCanvas(index: number): CanvasRenderingContext2D | null {
   const id = `inline-visual-${index}`;
+  const canvas = document.createElement('canvas');
+  canvas.id = id;
+  canvas.style.cssText = 'pointer-events:none;width:100%;position:fixed;left:0';
+  document.body.prepend(canvas);
   const ctx = draw.getDrawContext(id) as CanvasRenderingContext2D | null;
   return ctx;
 }
 
-/** Lays the inline rows out top to bottom once the evaluation has registered them all. */
+/**
+ * Lays the inline rows out top to bottom: once the evaluation has registered them all, and whenever
+ * the frame is resized (the visuals redraw on their next frame).
+ */
 function layoutRows(): void {
   const count = inlineRows.length;
   inlineRows.forEach((id, index) => {
@@ -51,6 +63,7 @@ function layoutRows(): void {
     const ratio = window.devicePixelRatio || 1;
     canvas.style.top = `${(index * 100) / count}%`;
     canvas.style.height = `${100 / count}%`;
+    canvas.width = Math.max(1, Math.round(window.innerWidth * ratio));
     canvas.height = Math.max(1, Math.round((window.innerHeight / count) * ratio));
   });
 }
@@ -99,6 +112,7 @@ export function setupVisuals(): Record<string, unknown> {
     registerWidgetType(`_${name}`);
     proto[`_${name}`] = inline(name) as PatternProto[string];
   }
+  window.addEventListener('resize', layoutRows);
   return { ...draw, sliderWithID };
 }
 

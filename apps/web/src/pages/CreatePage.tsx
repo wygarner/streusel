@@ -19,7 +19,7 @@ import {
   phoneKeysHeight,
   useKeysPrefs,
 } from '../features/keys/useKeysPrefs';
-import { PlayerFrame } from '../features/player/PlayerFrame';
+import { PlayerFrame, VISUAL_HEIGHT } from '../features/player/PlayerFrame';
 import { SoundCatalogProvider, useSoundCatalog } from '../features/sounds/useSoundCatalog';
 import type { Tracks } from '../features/tracks/useTracks';
 import { PanelSheet } from '../features/workspace/PanelSheet';
@@ -27,6 +27,7 @@ import { SidePanel } from '../features/workspace/SidePanel';
 import { useIsDesktop } from '../features/workspace/useIsDesktop';
 import { PANEL_MAX, usePanelPrefs } from '../features/workspace/usePanelPrefs';
 import { useConfirm } from '../features/tracks/useConfirm';
+import { cn } from '../lib/utils';
 import { PageHeading } from './PageHeading';
 
 const PANEL_ID = 'create-side-panel';
@@ -62,14 +63,21 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const panel = useRef<PanelImperativeHandle>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const panelShown = desktop ? prefs.open : sheetOpen;
+  const panelDocked = desktop && prefs.open;
 
   // Keep the library's panel in step with the remembered visibility (the toggle sets the preference).
+  // At phone width it stays mounted but collapsed and empty: the panel is a sheet there.
   useEffect(() => {
     const p = panel.current;
     if (!p) return;
-    if (prefs.open && p.isCollapsed()) p.expand();
-    if (!prefs.open && !p.isCollapsed()) p.collapse();
-  }, [prefs.open, desktop]);
+    if (panelDocked && p.isCollapsed()) p.resize(`${prefs.size}%`);
+    if (!panelDocked && !p.isCollapsed()) p.collapse();
+    // The width comes from the panel itself; only showing it re-applies the stored one.
+  }, [panelDocked]);
+
+  // The playing track's visual is shown over this slot at the bottom of the side panel (#128).
+  const [visual, setVisual] = useState(false);
+  const [visualSlot, setVisualSlot] = useState<HTMLElement | null>(null);
 
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
@@ -145,10 +153,13 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onPlay={() => stopSoundsRef.current?.()}
       stopRef={stopCreateRef}
       clockRef={createClockRef}
+      onVisualChange={setVisual}
+      visualSlot={visualSlot}
       drawer={{
         id: KEYS_ID,
         label: 'Keys drawer',
         open: keysPrefs.open,
+        layout: desktop ? 'desktop' : 'phone',
         // At phone width the drawer is a bottom sheet over most of the editor (not stored).
         height: desktop ? keysPrefs.height : phoneKeysHeight(window.innerHeight),
         minHeight: KEYS_HEIGHT_MIN,
@@ -279,50 +290,58 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
           {status.text}
         </p>
       )}
-      {desktop ? (
-        <ResizableGroup
-          className="min-h-0 flex-1"
-          defaultLayout={{
-            editor: 100 - (prefs.open ? prefs.size : 0),
-            panel: prefs.open ? prefs.size : 0,
-          }}
-          onLayoutChanged={(layout, meta) => {
-            const size = layout.panel ?? 0;
-            if (!meta.isUserInteraction) return;
-            if (size > 0) prefs.setSize(size);
-            if (size > 0 !== prefs.open) prefs.setOpen(size > 0);
-          }}
+      {/* One layout at every width: remounting the editor pane would reload the player, stopping the
+          track (#128). The `false` placeholders keep the panels where they are. */}
+      <ResizableGroup
+        className="min-h-0 flex-1"
+        defaultLayout={{
+          editor: 100 - (panelDocked ? prefs.size : 0),
+          panel: panelDocked ? prefs.size : 0,
+        }}
+        onLayoutChanged={(layout, meta) => {
+          const size = layout.panel ?? 0;
+          if (!desktop || !meta.isUserInteraction) return;
+          if (size > 0) prefs.setSize(size);
+          if (size > 0 !== prefs.open) prefs.setOpen(size > 0);
+        }}
+      >
+        <ResizablePanel id="editor" minSize="50">
+          {editorPane}
+        </ResizablePanel>
+        {desktop && <ResizableHandle aria-label="Resize side panel" />}
+        <ResizablePanel
+          id="panel"
+          panelRef={panel}
+          collapsible
+          collapsedSize={0}
+          minSize={280}
+          maxSize={String(PANEL_MAX)}
+          className={desktop ? 'border-l border-border' : undefined}
         >
-          <ResizablePanel id="editor" minSize="50">
-            {editorPane}
-          </ResizablePanel>
-          <ResizableHandle aria-label="Resize side panel" />
-          <ResizablePanel
-            id="panel"
-            panelRef={panel}
-            collapsible
-            collapsedSize={0}
-            minSize={280}
-            maxSize={String(PANEL_MAX)}
-            className="border-l border-border"
-          >
-            <aside id={PANEL_ID} aria-label="Side panel" className="h-full min-h-0">
-              {sidePanel}
+          {desktop && (
+            <aside id={PANEL_ID} aria-label="Side panel" className="flex h-full min-h-0 flex-col">
+              <div className="min-h-0 flex-1">{sidePanel}</div>
+              {visual && panelDocked && (
+                <div
+                  ref={setVisualSlot}
+                  data-testid="visual-slot"
+                  aria-hidden
+                  className={cn('shrink-0', VISUAL_HEIGHT)}
+                />
+              )}
             </aside>
-          </ResizablePanel>
-        </ResizableGroup>
-      ) : (
-        <>
-          <div className="min-h-0 flex-1">{editorPane}</div>
-          <PanelSheet
-            id={PANEL_ID}
-            open={sheetOpen}
-            onClose={closeSheet}
-            returnFocus={() => toggleRef.current}
-          >
-            {sidePanel}
-          </PanelSheet>
-        </>
+          )}
+        </ResizablePanel>
+      </ResizableGroup>
+      {!desktop && (
+        <PanelSheet
+          id={PANEL_ID}
+          open={sheetOpen}
+          onClose={closeSheet}
+          returnFocus={() => toggleRef.current}
+        >
+          {sidePanel}
+        </PanelSheet>
       )}
     </div>
   );

@@ -77,6 +77,76 @@ describe('sandboxed player', () => {
   });
 });
 
+describe('visual slot (#128)', () => {
+  const RECT = { left: 800, top: 500, width: 400, height: 200 };
+  const slotOf = (rect: typeof RECT) => {
+    const slot = document.createElement('div');
+    slot.getBoundingClientRect = () => rect as DOMRect;
+    return slot;
+  };
+  const panelWith = (slot: HTMLElement | null, onVisualChange?: (v: boolean) => void) => (
+    <PatternPanel
+      code={CODE}
+      onCodeChange={() => {}}
+      visualSlot={slot}
+      onVisualChange={onVisualChange}
+    />
+  );
+  function setupSlot(slot: HTMLElement | null) {
+    const showing: boolean[] = [];
+    const onVisualChange = (v: boolean) => void showing.push(v);
+    const { rerender } = render(panelWith(slot, onVisualChange));
+    const frame = screen.getByTitle('Pattern player') as HTMLIFrameElement;
+    const fromPlayer = (data: unknown) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', { data, origin: 'null', source: frame.contentWindow }),
+        );
+      });
+    return {
+      frame,
+      fromPlayer,
+      showing,
+      setSlot: (s: HTMLElement | null) => rerender(panelWith(s, onVisualChange)),
+    };
+  }
+
+  it('shows a visual over the slot, and below the editor without one, in the same iframe', () => {
+    const { frame, fromPlayer, setSlot } = setupSlot(slotOf(RECT));
+    expect(frame.style.position).toBe(''); // nothing to show yet
+    fromPlayer({ v: 1, type: 'playing', id: 'e1', visual: true });
+    expect(frame.style.position).toBe('fixed');
+    expect(frame.style.left).toBe('800px');
+    expect(frame.style.width).toBe('400px');
+    expect(frame.className).toContain('pointer-events-none');
+
+    setSlot(null);
+    expect(frame.style.position).toBe('');
+    expect(frame.className).not.toContain('h-0');
+    setSlot(slotOf({ ...RECT, width: 0 })); // the panel was dragged shut
+    expect(frame.style.position).toBe('');
+    setSlot(slotOf(RECT));
+    expect(frame.style.position).toBe('fixed');
+    expect(screen.getByTitle('Pattern player')).toBe(frame);
+
+    fromPlayer({ v: 1, type: 'stopped' });
+    expect(frame.style.position).toBe('');
+    expect(frame.className).toContain('h-0');
+  });
+
+  it('keeps the click-to-start frame under the editor, and reports when a visual shows', () => {
+    const { frame, fromPlayer, showing } = setupSlot(slotOf(RECT));
+    fromPlayer({ v: 1, type: 'playing', id: 'e1', visual: true });
+    fromPlayer({ v: 1, type: 'error', id: 'e2', code: 'audio_blocked', message: 'x' });
+    expect(frame.style.position).toBe('');
+    expect(frame.className).toContain('h-12');
+    expect(frame.className).not.toContain('pointer-events-none');
+    fromPlayer({ v: 1, type: 'playing', id: 'e2', visual: true });
+    fromPlayer({ v: 1, type: 'stopped' });
+    expect(showing).toEqual([false, true, false, true, false]);
+  });
+});
+
 describe('playback highlighting', () => {
   // In CODE, `bd` is at 13–15 and `sd` at 16–18.
   const marks = () =>
