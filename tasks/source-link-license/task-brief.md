@@ -47,7 +47,7 @@ No Python is touched. Full CI must be green.
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #147 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | Refs #147 | #152 | merged |
-| Label and tests | `technical-improvement/147-source-link-license` | the closing PR for #147 | #154 | open |
+| Label and tests | `technical-improvement/147-source-link-license` | the closing PR for #147 | #154 | merged |
 
 Independent of #146 and #148.
 
