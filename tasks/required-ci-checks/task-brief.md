@@ -2,7 +2,7 @@
 title: Require CI checks before merging into develop and production
 type: technical-improvement
 issue: 146
-status: proposed
+status: approved
 ---
 
 # Task brief: Required CI checks
@@ -10,6 +10,7 @@ status: proposed
 ## Links
 
 - Product brief: [product-brief.md](product-brief.md) (R1–R8 are its list). Issue: [#146](https://github.com/wygarner/streusel/issues/146). Product PR: [#151](https://github.com/wygarner/streusel/pull/151), merged.
+- Plan PR: [#152](https://github.com/wygarner/streusel/pull/152), approved by the maintainer and merged 2026-11-30.
 - No durable feature doc. System docs: [stack.md](../../docs/system-docs/engineering/stack.md), [release-strategy.md](../../docs/system-docs/operations/release-strategy.md).
 
 ## Findings
@@ -56,8 +57,8 @@ git diff --check
 | Purpose | Branch | Issue link | PR | Status |
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #146 | #151 | merged |
-| This plan | `docs/146-149-task-briefs` | Refs #146 | this PR | open |
-| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | — | not started |
+| This plan | `docs/146-149-task-briefs` | Refs #146 | #152 | merged |
+| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | this PR | open |
 | Rulesets and probe | none | comment on #146 | — | not started |
 
 The maintainer shuts #146 by hand after the probe.

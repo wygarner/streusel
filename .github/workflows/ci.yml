@@ -276,3 +276,41 @@ jobs:
       - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The one check the branch rules require. GitHub counts a skipped job as passing, so this job reads the
+  # results itself: path-filtered jobs may be skipped only on a PR, and only when `changes` worked.
+  # Add every new blocking job to `needs`: a job that isn't listed doesn't block merging. prompt-eval is
+  # left out on purpose (architecture.md § AI features).
+  ci-ok:
+    if: always()
+    needs:
+      - changes
+      - typescript
+      - python
+      - worker-image
+      - worker-image-arm64
+      - audit
+      - compose-e2e
+      - secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every blocking job passed or was skipped on purpose
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          report=$(jq -r --arg event "$EVENT" '
+            to_entries[] | .key as $job | .value.result as $result
+            | (if $result == "success" then true
+               elif $result != "skipped" then false
+               elif $job == "changes" or $job == "audit" then false
+               elif $job == "secret-scan" then $event == "push"
+               else $event == "pull_request" end) as $ok
+            | "\(if $ok then "ok" else "FAIL" end) \($job): \($result)"' <<< "$NEEDS")
+          echo "$report"
+          if [ -z "$report" ] || grep -q '^FAIL' <<< "$report"; then
+            echo "::error::A blocking CI job failed, was cancelled, or was skipped unexpectedly."
+            exit 1
+          fi
