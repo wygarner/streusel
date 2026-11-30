@@ -358,6 +358,33 @@ for (const deviceScaleFactor of [1, 2]) {
   });
 }
 
+test('an inline visual keeps its shape when the code fails after creating it (#131)', async ({
+  page,
+}) => {
+  await setEditor(page, ROLL);
+  await play(page);
+  await expectDocked(page);
+  for (const [code, rows] of [
+    ['stack(note("c3 e3").s("sawtooth")._pianoroll(), undefinedThing)', 1],
+    [
+      'stack(note("c3").s("sawtooth")._pianoroll(), note("g3").s("triangle")._punchcard(), undefinedThing)',
+      2,
+    ],
+  ] as const) {
+    await setEditor(page, code);
+    await page.getByRole('button', { name: /^(Play|Update)$/ }).click();
+    await expect(page.getByRole('region', { name: 'Editor' }).getByRole('alert')).toContainText(
+      'undefinedThing',
+    );
+    await expectCrisp(page, rows);
+  }
+  // The next successful run draws as usual.
+  await setEditor(page, 'note("c3 e3").s("sawtooth")._pianoroll()');
+  await play(page);
+  await expectCrisp(page, 1);
+  await expect.poll(() => playerHasDrawing(page)).toBe(true);
+});
+
 test('a dialog paints above the docked visual (#128)', async ({ page }) => {
   await setEditor(page, ROLL);
   await play(page);
