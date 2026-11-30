@@ -58,7 +58,7 @@ git diff --check
 |---|---|---|---|---|
 | Product brief | `docs/146-149-product-briefs` | Refs #146 | #151 | merged |
 | This plan | `docs/146-149-task-briefs` | Refs #146 | #152 | merged |
-| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | this PR | open |
+| `ci-ok` and docs | `technical-improvement/146-required-ci-checks` | Refs #146 | #153 | open |
 | Rulesets and probe | none | comment on #146 | — | not started |
 
 The maintainer shuts #146 by hand after the probe.
