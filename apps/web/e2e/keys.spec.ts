@@ -41,10 +41,18 @@ async function instrument(page: Page) {
       if (!ids.has(node)) ids.set(node, ++next);
       return ids.get(node)!;
     };
+    // superdough drops a sample that would start late (Keys then retries it): it stops the source before
+    // ever starting it, which throws, then runs a silent start/stop so `onended` fires
+    // (releaseAudioNode). Such a source never sounds, so it isn't logged (#132). A source that was
+    // started first always is, so a real early stop still shows.
+    const started = new WeakSet<object>();
+    const dropped = new WeakSet<object>();
     // AudioBufferSourceNode has its own start(when, offset, duration); hook it as well as the base.
     for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
       const start = proto.start as (this: AudioScheduledSourceNode, ...args: number[]) => void;
       proto.start = function (this: AudioScheduledSourceNode, when?: number, ...rest: number[]) {
+        if (dropped.has(this)) return start.call(this, when ?? 0, ...rest);
+        started.add(this);
         const ctx = this.context as AudioContext;
         log.starts.push({
           node: idOf(this),
@@ -74,6 +82,10 @@ async function instrument(page: Page) {
     const proto = AudioScheduledSourceNode.prototype;
     const stop = proto.stop;
     proto.stop = function (this: AudioScheduledSourceNode, when?: number) {
+      if (!started.has(this)) {
+        dropped.add(this);
+        return stop.call(this, when);
+      }
       log.stops.push({
         node: idOf(this),
         epoch: epoch(),
@@ -159,6 +171,40 @@ const SOUNDS: [group: string, name: string][] = [
   ['dirt-samples', 'jvbass'],
 ];
 
+/** Waits for `name`'s key-on to sound, then checks that nothing has released or stopped it. */
+async function expectHeld(page: Page, frame: Frame, name: string) {
+  await expect
+    .poll(async () => (await audio(frame)).starts.filter((s) => !s.timer).length, {
+      message: `${name} starts`,
+    })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+  const held = await audio(frame);
+  // Only the nodes this note started count (superdough also tidies up after earlier sounds).
+  const ours = new Set(held.starts.filter((s) => !s.timer).map((s) => s.node));
+  expect(ours.size, `${name} started a sound`).toBeGreaterThan(0);
+  expect(held.releases, `${name} is still held`).toHaveLength(0);
+  if (name === 'jvbass') {
+    const looped = held.starts.find((start) => ours.has(start.node) && start.loop);
+    expect(looped, 'jvbass loops while held').toBeDefined();
+    // The attack and decay are outside the repeated region: holding extends the tone instead of
+    // replaying the full sample as a series of audible notes.
+    expect(looped?.loopBegin).toBeGreaterThan(0.1);
+    expect(looped?.loopEnd).toBeLessThan(0.3);
+  }
+  // Every stop scheduled so far for this note is the hold cap, or a sample's natural end.
+  for (const stop of held.stops.filter((s) => ours.has(s.node))) {
+    const started = held.starts.find((s) => s.node === stop.node)!;
+    const natural = started.buffer === null ? Infinity : started.when + started.buffer;
+    expect(
+      // the hold cap, or no earlier than the sample's end, or cleanup after it already ended
+      stop.when - stop.now > 10 || Math.max(stop.when, stop.now) >= natural - 0.02,
+      `${name} not stopped early`,
+    ).toBe(true);
+  }
+  return { held, ours };
+}
+
 test('a held key sounds until release, for synths, samples and soundfonts', async ({ page }) => {
   test.setTimeout(60_000);
   const frame = await openPlayer(page);
@@ -166,35 +212,7 @@ test('a held key sounds until release, for synths, samples and soundfonts', asyn
     await load(page, `k${100 + i}`, group, name);
     await resetAudio(frame);
     await send(page, { type: 'key-on', voice: i, group, name, midi: 60 });
-    await expect
-      .poll(async () => (await audio(frame)).starts.filter((s) => !s.timer).length, {
-        message: `${name} starts`,
-      })
-      .toBeGreaterThan(0);
-    await page.waitForTimeout(600);
-    const held = await audio(frame);
-    // Only the nodes this note started count (superdough also tidies up after earlier sounds).
-    const ours = new Set(held.starts.filter((s) => !s.timer).map((s) => s.node));
-    expect(ours.size, `${name} started a sound`).toBeGreaterThan(0);
-    expect(held.releases, `${name} is still held`).toHaveLength(0);
-    if (name === 'jvbass') {
-      const looped = held.starts.find((start) => ours.has(start.node) && start.loop);
-      expect(looped, 'jvbass loops while held').toBeDefined();
-      // The attack and decay are outside the repeated region: holding extends the tone instead of
-      // replaying the full sample as a series of audible notes.
-      expect(looped?.loopBegin).toBeGreaterThan(0.1);
-      expect(looped?.loopEnd).toBeLessThan(0.3);
-    }
-    // Every stop scheduled so far for this note is the hold cap, or a sample's natural end.
-    for (const stop of held.stops.filter((s) => ours.has(s.node))) {
-      const started = held.starts.find((s) => s.node === stop.node)!;
-      const natural = started.buffer === null ? Infinity : started.when + started.buffer;
-      expect(
-        // the hold cap, or no earlier than the sample's end, or cleanup after it already ended
-        stop.when - stop.now > 10 || Math.max(stop.when, stop.now) >= natural - 0.02,
-        `${name} not stopped early`,
-      ).toBe(true);
-    }
+    const { held, ours } = await expectHeld(page, frame, name);
 
     const offAt = await send(page, { type: 'key-off', voice: i });
     await expect.poll(async () => (await audio(frame)).releases.length).toBeGreaterThan(0);
@@ -206,6 +224,41 @@ test('a held key sounds until release, for synths, samples and soundfonts', asyn
     await send(page, { type: 'stop' });
   }
   expect((await messages(page)).filter((m) => m.type === 'error')).toEqual([]);
+});
+
+test('a sample dropped for starting late is retried, and the dropped source never counts (#132)', async ({
+  page,
+}) => {
+  const [group, name] = ['piano', 'piano'];
+  const frame = await openPlayer(page);
+  await load(page, 'k150', group, name);
+  // Hold the main thread past the key's lead while the sample's source is being made, once.
+  await frame.evaluate(() => {
+    const w = window as Window & { __lateDrops?: number };
+    w.__lateDrops = 0;
+    const proto = BaseAudioContext.prototype;
+    const create = proto.createBufferSource;
+    proto.createBufferSource = function (this: BaseAudioContext) {
+      if (w.__lateDrops === 0) {
+        w.__lateDrops = 1;
+        const until = this.currentTime + 0.03;
+        const deadline = performance.now() + 2000;
+        while (this.currentTime < until && performance.now() < deadline);
+      }
+      return create.call(this);
+    };
+  });
+  await resetAudio(frame);
+  await send(page, { type: 'key-on', voice: 0, group, name, midi: 60 });
+  await expectHeld(page, frame, name);
+  const sounding = (await audio(frame)).starts.filter((s) => !s.timer);
+  expect(
+    await frame.evaluate(() => (window as Window & { __lateDrops?: number }).__lateDrops),
+  ).toBe(1);
+  // The retry's lead, not the first attempt's: the first one really was dropped.
+  expect(sounding).toHaveLength(1);
+  expect(sounding[0]!.when - sounding[0]!.now).toBeGreaterThan(0.02);
+  await send(page, { type: 'key-off', voice: 0 });
 });
 
 test('Streusel adds little latency to a note (median ≤ 40 ms, p95 ≤ 70 ms)', async ({ page }) => {
