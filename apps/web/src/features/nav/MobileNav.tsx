@@ -16,10 +16,12 @@ export function MobileNav({
   route,
   sourceUrl,
   className,
+  createHref,
 }: {
   route: Route;
   sourceUrl: string;
   className?: string;
+  createHref?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -57,7 +59,7 @@ export function MobileNav({
                 </Button>
               </DialogPrimitive.Close>
             </div>
-            <NavLinks route={route} onNavigate={() => setOpen(false)} />
+            <NavLinks route={route} createHref={createHref} onNavigate={() => setOpen(false)} />
             <div className="mt-auto">
               <SourceLink href={sourceUrl} />
             </div>

@@ -269,7 +269,7 @@ describe('Tracks and Imports tabs', () => {
     await user.click(tab('Tracks'));
     await user.click(await within(panel()).findByRole('button', { name: 'Open Night bass' }));
     const confirm = await screen.findByRole('alertdialog');
-    await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(doc()).toBe('note("c2 g1").s("sawtooth")'));
     expect(
       within(screen.getByRole('toolbar', { name: 'Track' })).getByText('Night bass'),

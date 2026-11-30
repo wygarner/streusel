@@ -22,11 +22,13 @@ export function SideNav({
   sourceUrl,
   autoCollapse = false,
   className,
+  createHref,
 }: {
   route: Route;
   sourceUrl: string;
   autoCollapse?: boolean;
   className?: string;
+  createHref?: string;
 }) {
   const [stored, setStored] = useState(() => readStored(STORAGE_KEYS.navCollapsed) === '1');
   const [expandedHere, setExpandedHere] = useState(false);
@@ -77,7 +79,7 @@ export function SideNav({
           )}
         </Button>
       </div>
-      <NavLinks id={LINKS_ID} route={route} collapsed={collapsed} />
+      <NavLinks id={LINKS_ID} route={route} collapsed={collapsed} createHref={createHref} />
       <div className="mt-auto">
         <SourceLink href={sourceUrl} collapsed={collapsed} />
       </div>

@@ -6,6 +6,7 @@ export interface ConfirmOptions {
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
 }
 
@@ -34,7 +35,7 @@ export function useConfirm() {
         </DialogDescription>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={() => finish(false)} autoFocus>
-            Cancel
+            {pending?.cancelLabel ?? 'Cancel'}
           </Button>
           <Button
             variant={pending?.destructive ? 'destructive' : 'default'}

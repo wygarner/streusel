@@ -400,7 +400,8 @@ describe('chat', () => {
     await screen.findByText('Ok.');
     await user.click(screen.getByRole('button', { name: 'New' }));
     const discard = screen.queryByRole('alertdialog');
-    if (discard) await user.click(within(discard).getByRole('button', { name: 'Discard changes' }));
+    if (discard)
+      await user.click(within(discard).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(conversation()).not.toBeInTheDocument());
 
     await send(user);
@@ -408,7 +409,8 @@ describe('chat', () => {
     await user.click(screen.getByRole('tab', { name: 'Tracks' }));
     await user.click(await screen.findByRole('button', { name: 'Open Other' }));
     const confirm = screen.queryByRole('alertdialog');
-    if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    if (confirm)
+      await user.click(within(confirm).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(doc()).toBe('s("cp")'));
     await user.click(screen.getByRole('tab', { name: 'Chat' }));
     await screen.findByLabelText('Message');
@@ -426,7 +428,8 @@ describe('chat', () => {
     await user.click(screen.getByRole('tab', { name: 'Tracks' }));
     await user.click(await screen.findByRole('button', { name: 'Open Other' }));
     const confirm = screen.queryByRole('alertdialog');
-    if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
+    if (confirm)
+      await user.click(within(confirm).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(doc()).toBe('s("cp")'));
     expect(view().state.facet(EditorState.readOnly)).toBe(false);
     await new Promise((r) => setTimeout(r, 20));
@@ -474,6 +477,11 @@ describe('isolation (#57)', () => {
 
     // A conversion afterwards (on Imports, #40). Its auto-save sends only the conversion's code.
     await user.click(screen.getAllByRole('link', { name: 'Imports' })[0]!);
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Leave without saving',
+      }),
+    );
     await user.upload(
       screen.getByLabelText('Audio file'),
       new File([new Uint8Array([1])], 'a.wav', { type: 'audio/wav' }),

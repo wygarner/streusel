@@ -51,7 +51,7 @@ test('convert on Imports → listed → open in Create → plays; the list survi
   ).toHaveCount(1);
 
   await page.getByRole('button', { name: /^Open Import / }).click();
-  await expect(page).toHaveURL(/\/create$/);
+  await expect(page).toHaveURL(/\/create\?track=i_[A-Za-z0-9_-]{43}$/);
   await expect(page.getByText(/^Copy of import/)).toBeVisible();
   const play = page.getByRole('button', { name: 'Play' });
   await expect(play).toBeEnabled({ timeout: 20_000 });
@@ -104,6 +104,88 @@ test('keyboard only: save, rename and delete', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByText('Nothing saved yet')).toBeVisible();
   expect(sections.library).toEqual([]);
+});
+
+test('a saved track URL reloads the same track without exposing its name or playing', async ({
+  page,
+}) => {
+  const sections = await mockApi(page);
+  sections.library!.push({
+    name: 'Private bookmarked track',
+    code: 'note("c3 e3 g3").s("triangle")',
+    savedAt: '2026-11-30T12:00:00.000Z',
+  });
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Open Private bookmarked track' }).click();
+  await expect(page).toHaveURL(/\/create\?track=l_[A-Za-z0-9_-]{43}$/);
+  expect(page.url()).not.toContain('Private');
+  const bookmarked = page.url();
+  await expect(page.locator('.cm-content')).toContainText('note("c3 e3 g3")');
+  await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toHaveCount(0);
+
+  await page.reload();
+  await expect(page).toHaveURL(bookmarked);
+  await expect(page.getByText('Private bookmarked track', { exact: true })).toBeVisible();
+  await expect(page.locator('.cm-content')).toContainText('note("c3 e3 g3")');
+  await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toHaveCount(0);
+});
+
+test('dirty Create navigation can stay or leave, and reload uses beforeunload', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto('/create');
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('s("bd") // unsaved');
+  await expect(page.getByText(/Unsaved changes/)).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Library' }).click();
+  const warning = page.getByRole('alertdialog');
+  await expect(warning.getByRole('button', { name: 'Stay' })).toBeFocused();
+  await warning.getByRole('button', { name: 'Stay' }).click();
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(page.locator('.cm-content')).toContainText('unsaved');
+
+  const browserWarningPromise = page.waitForEvent('dialog');
+  const reload = page.reload().catch(() => null);
+  const browserWarning = await browserWarningPromise;
+  expect(browserWarning.type()).toBe('beforeunload');
+  await browserWarning.accept();
+  await reload;
+  await expect(page.locator('.cm-content')).toContainText('Written with Streusel Create');
+
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('s("bd") // leave this time');
+
+  await nav(page).getByRole('link', { name: 'Library' }).click();
+  await warning.getByRole('button', { name: 'Leave without saving' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+});
+
+test('dirty Back restores Create on Stay and replays once on Leave', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/library');
+  await nav(page).getByRole('link', { name: 'Create' }).click();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('s("sd") // history guard');
+
+  await page.evaluate(() => history.back());
+  const warning = page.getByRole('alertdialog');
+  await expect(warning).toBeVisible();
+  await warning.getByRole('button', { name: 'Stay' }).click();
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(page.locator('.cm-content')).toContainText('history guard');
+
+  await page.evaluate(() => history.back());
+  await expect(warning).toBeVisible();
+  await warning.getByRole('button', { name: 'Leave without saving' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(page.locator('.cm-content')).toContainText('history guard');
 });
 
 test('at phone width: Library, Imports and the dialogs fit without sideways scroll', async ({

@@ -11,12 +11,15 @@ export function NavLinks({
   route,
   collapsed = false,
   onNavigate,
+  createHref,
   id,
 }: {
   route: Route;
   collapsed?: boolean;
   /** Called after an in-place navigation (the phone drawer closes itself). */
   onNavigate?: () => void;
+  /** Canonical current-track URL while a saved document remains open in Create. */
+  createHref?: string;
   id?: string;
 }) {
   return (
@@ -24,14 +27,15 @@ export function NavLinks({
       <ul className="space-y-1">
         {NAV_ITEMS.map(({ route: r, label, path, icon: Icon }) => {
           const active = r === route;
+          const href = r === 'create' ? (createHref ?? path) : path;
           return (
             <li key={r}>
               <a
-                href={path}
+                href={href}
                 aria-current={active ? 'page' : undefined}
                 onClick={(e) => {
-                  followLink(e, path);
-                  if (e.defaultPrevented) onNavigate?.();
+                  const navigation = followLink(e, href);
+                  if (navigation) void navigation.then((moved) => moved && onNavigate?.());
                 }}
                 className={cn(
                   'group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
