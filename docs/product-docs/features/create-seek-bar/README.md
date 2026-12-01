@@ -1,7 +1,7 @@
 # Create seek bar: pause, resume and jump to a section
 
-**Issue:** [#173](https://github.com/wygarner/streusel/issues/173)  
-**Status:** Implemented (#173). Product brief: [tasks/create-seek-bar/product-brief.md](../../../../tasks/create-seek-bar/product-brief.md)  
+**Issues:** [#173](https://github.com/wygarner/streusel/issues/173), [#176](https://github.com/wygarner/streusel/issues/176) (section looping)  
+**Status:** Implemented (#173, #176). Product brief: [tasks/create-seek-bar/product-brief.md](../../../../tasks/create-seek-bar/product-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Player sandbox](../../../system-docs/engineering/player-sandbox.md)
 
 ## User problem and outcome
@@ -30,7 +30,7 @@ The person arranging or studying a track longer than a short loop in Create, who
 | Playing | **Update**, **Pause**, **Stop** | Update applies the editor's code at the current position, as today. Pause holds the position. |
 | Paused | **Resume**, **Stop** | Resume plays the editor's code from the held position |
 
-- **Stop** always ends playback and returns the position to bar 1.
+- **Stop** always ends playback and returns the position to bar 1, or to the looped section's first bar ([below](#looping-a-section)).
 - **Pause** starts no new notes. Notes and reverb or delay tails already sounding may ring out. *(Assumption.)*
 - **Resume includes edits made while paused**, because it plays what the editor holds, as Play does. If that code has an error, the error shows as today, nothing plays, and the track stays paused at its position.
 - The status reads **Paused** while paused.
@@ -66,6 +66,21 @@ The person arranging or studying a track longer than a short loop in Create, who
 - **If the map shrinks** past a held position, the position moves to bar 1.
 - **Without a song map,** the bar spans 64 bars and doubles when playback goes past the end. Text reads **Bar 12**, with no total. *(Assumption.)*
 
+### Looping a section
+
+*Added 2026-12-01 (Wyatt), [#176](https://github.com/wygarner/streusel/issues/176).* Details below are assumptions to be confirmed by approving the implementation.
+
+- **Loop section** is a toggle at the left of the seek bar, shown when there is a song map. While it is on, the section the track is in repeats until it is turned off.
+- **Playing:** it applies at once, without a restart or re-evaluation, and the track keeps its place. The loop point is exactly in time. Turning it off plays on from that place into the next section. Within about 0.35 s of the loop point, the change may apply one pass later.
+- **Stopped or paused:** the next Play or Resume starts at the position and loops its section.
+- **Seeking moves the loop** to the section it lands in.
+- **Stop, or anything that stops playback,** returns to the looped section's first bar, and looping stays on. **Open and New** turn it off.
+- **When the song map changes,** the loop becomes the section the position is in. Without a readable map nothing loops, and looping comes back with the map.
+- **Past the last bar,** turning it on first returns to the same displayed bar in the first pass.
+- Each pass plays exactly the same content, random choices included. Notes and tails may ring over the loop point.
+- Its name is "Loop section", its pressed state is exposed, and turning it on or off is announced once.
+- Nothing is stored, and the code isn't changed.
+
 ### Keyboard and accessibility
 
 - The seek bar is a slider with the accessible name "Position", and its value text matches the position text. Left/Right moves one bar, Page Up/Down eight bars, Home/End to the first/last bar.
@@ -76,7 +91,7 @@ The person arranging or studying a track longer than a short loop in Create, who
 
 ## Non-goals
 
-- Looping a section, or a loop range (a likely follow-up).
+- A loop range other than one section.
 - Seeking within a bar, or audible scrubbing.
 - Stopping automatically at the end of the song.
 - Showing a waveform.
@@ -103,6 +118,10 @@ The person arranging or studying a track longer than a short loop in Create, who
 14. Seeking and pausing leave the code, cursor, selection, scroll, undo history and unsaved state unchanged.
 15. The bar works by pointer, touch and keyboard as described, and nothing scrolls sideways at phone width.
 16. The player-isolation e2e passes, the app still contains no pattern evaluator, and nothing new is stored, sent to the server or logged.
+17. With Loop section on, a section repeats in time, with the content it has in the song, until turned off. Turning it on or off doesn't evaluate.
+18. Turning it off continues into the next section from the same place.
+19. Seeking to another section loops that one. Stop returns to the looped section's first bar, and Play loops it again. Open and New turn it off.
+20. A piano roll shows the loop coming round.
 
 ## Privacy and security
 

@@ -240,3 +240,80 @@ test('at phone width nothing scrolls sideways', async ({ page }) => {
   const group = (await page.getByRole('group', { name: 'Track position' }).boundingBox())!;
   expect(group.x + group.width).toBeLessThanOrEqual(390);
 });
+
+test('a section loops in time, and turning it off plays on', async ({ page }) => {
+  // Four bars at two a second: a b (looped) c d, each its own pitch.
+  await setEditor(
+    page,
+    '// Song map: a 1 | b 2 | c 1\nsetcps(2)\nnote("<45 57 59 69>").s("sawtooth").decay(.1).sustain(0).color("orange").pianoroll()',
+  );
+  await page.getByRole('button', { name: 'b, bar 2' }).click();
+  const loop = page.getByRole('button', { name: 'Loop section' });
+  await loop.click();
+  await play(page, /^Play$/);
+  await expect
+    .poll(async () => (await starts(page)).length, { timeout: 15_000 })
+    .toBeGreaterThan(8);
+  const looped = await starts(page);
+  expect(looped.map((s) => s.hz)).toEqual(looped.map((_, i) => (i % 2 ? 247 : 220)));
+  const gaps = looped.slice(1).map((s, i) => s.at - looped[i]!.at);
+  for (const gap of gaps) expect(Math.abs(gap - 500)).toBeLessThan(15);
+  for (let i = 0; i < 10; i++) {
+    expect([2, 3]).toContain(await bar(page));
+    await page.waitForTimeout(100);
+  }
+  expect(await seen(page, 'playing')).toBe(1);
+
+  await loop.click();
+  await expect
+    .poll(async () => (await starts(page)).some((s) => s.hz === 440), { timeout: 5_000 })
+    .toBe(true);
+  // In order from where it was: each pitch is followed by the next of the song.
+  const all = (await starts(page)).map((s) => s.hz);
+  expect(all[all.indexOf(440) - 1]).toBe(247);
+  const after = await starts(page);
+  for (const gap of after.slice(1).map((s, i) => s.at - after[i]!.at))
+    expect(Math.abs(gap - 500)).toBeLessThan(15);
+});
+
+test('the loop starts again after Stop, and follows a section chosen while it plays', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  await page.getByRole('button', { name: 'Loop section' }).click();
+  await play(page, /^Play$/);
+  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await expect.poll(async () => (await starts(page)).some((s) => s.hz === DROP)).toBe(true);
+  // Near the section's end, it goes back to its start.
+  await slider(page).press('End');
+  await expect.poll(() => bar(page), { timeout: 5_000 }).toBe(80);
+  await expect.poll(() => bar(page), { timeout: 5_000 }).toBe(61);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  expect(await bar(page)).toBe(61);
+});
+
+test('a looped section’s piano roll shows it coming round', async ({ page }) => {
+  // Only the looped bar has notes: anything drawn ahead of the playhead is a later pass.
+  await setEditor(
+    page,
+    '// Song map: a 1 | b 1 | c 6\nsetcps(2)\nnote("<~ 57 ~!6>").s("sawtooth").color("orange").pianoroll()',
+  );
+  await page.getByRole('button', { name: 'b, bar 2' }).click();
+  await page.getByRole('button', { name: 'Loop section' }).click();
+  await play(page, /^Play$/);
+  await page.waitForTimeout(1_000);
+  const ahead = () =>
+    page
+      .frameLocator(PLAYER)
+      .locator('body')
+      .evaluate(() => {
+        const c = document.querySelector('canvas')!;
+        if (c.width === 0 || c.height === 0) return false;
+        const from = Math.floor(c.width * 0.75);
+        const d = c.getContext('2d')!.getImageData(from, 0, c.width - from, c.height).data;
+        return d.some((value, i) => i % 4 === 3 && value > 0);
+      });
+  expect(await ahead()).toBe(true);
+  await page.getByRole('button', { name: 'Loop section' }).click();
+  await expect.poll(ahead, { timeout: 2_000, intervals: [50] }).toBe(false);
+});

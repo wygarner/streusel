@@ -1,5 +1,6 @@
 import type { TrackClock } from '@streusel/pattern-gen';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { inLoop, songCycle, type LoopRange } from '../../protocol/loop';
 import {
   KEYS_ID,
   readFromPlayer,
@@ -111,7 +112,10 @@ export function usePlayer() {
   const sentFrom = useRef(0);
   const anchor = useRef<TrackClock | null>(null);
   const tempo = useRef<number | null>(null);
-  const seeking = useRef<{ cycle: number; until: number } | null>(null);
+  const seeking = useRef<{ cycle: number; within: number; until: number } | null>(null);
+  // The looped section. The player's clock counts on past its end; `songCycle` brings it back.
+  const loopRef = useRef<LoopRange | null>(null);
+  const sentLoop = useRef<LoopRange | null>(null);
   const [playedCode, setPlayedCode] = useState<string | null>(null);
   const setMode = useCallback((next: TransportMode) => {
     modeRef.current = next;
@@ -129,8 +133,8 @@ export function usePlayer() {
       setHeld(cycle);
       clock.current = null;
       anchor.current = null;
-      seeking.current = { cycle, until: performance.now() + SEEK_SETTLE_MS };
-      sendToPlayer(target, { v: 1, type: 'seek', cycle });
+      seeking.current = { cycle, within: 1e-6, until: performance.now() + SEEK_SETTLE_MS };
+      sendToPlayer(target, { v: 1, type: 'seek', cycle, loop: loopRef.current });
     },
     [setHeld],
   );
@@ -191,7 +195,11 @@ export function usePlayer() {
             const started = modeRef.current !== 'playing';
             setMode('playing');
             // Moved while it was starting.
-            if (started && heldRef.current !== sentFrom.current) sendSeek(heldRef.current);
+            if (
+              started &&
+              (heldRef.current !== sentFrom.current || loopRef.current !== sentLoop.current)
+            )
+              sendSeek(heldRef.current);
           }
           if (msg.id === takeId.current) setTakeStart({ id: msg.id, at: msg.at ?? null });
           setStatus({ kind: 'playing' });
@@ -215,7 +223,7 @@ export function usePlayer() {
             const waiting = seeking.current;
             if (
               waiting &&
-              Math.abs(msg.cycle - waiting.cycle) > 1e-6 &&
+              Math.abs(msg.cycle - waiting.cycle) > waiting.within &&
               performance.now() < waiting.until
             )
               break;
@@ -270,8 +278,17 @@ export function usePlayer() {
     const id = `e${++seq.current}`;
     evaluated.current = { id, code };
     const from = modeRef.current === 'playing' ? 0 : heldRef.current;
+    const loop = modeRef.current === 'playing' ? null : loopRef.current;
     sentFrom.current = from;
-    sendToPlayer(target, { v: 1, type: 'evaluate', id, code, ...(from > 0 ? { from } : {}) });
+    sentLoop.current = loop;
+    sendToPlayer(target, {
+      v: 1,
+      type: 'evaluate',
+      id,
+      code,
+      ...(from > 0 ? { from } : {}),
+      ...(loop ? { loop } : {}),
+    });
   }, []);
 
   /** Create: holds the playing track where it is (#173). `play` resumes it. */
@@ -280,9 +297,13 @@ export function usePlayer() {
     if (target && modeRef.current === 'playing') sendToPlayer(target, { v: 1, type: 'pause' });
   }, []);
 
-  /** Create: moves the track to a cycle; when it isn't playing, the next Play or Resume starts there. */
+  /**
+   * Create: moves the track to a cycle; when it isn't playing, the next Play or Resume starts there.
+   * `loop` replaces the looped section.
+   */
   const seek = useCallback(
-    (cycle: number) => {
+    (cycle: number, loop: LoopRange | null = loopRef.current) => {
+      loopRef.current = loop;
       if (modeRef.current === 'playing') sendSeek(cycle);
       else setHeld(cycle);
     },
@@ -294,8 +315,37 @@ export function usePlayer() {
     const a = anchor.current;
     if (modeRef.current !== 'playing' || !a) return { cycle: heldRef.current, cps: tempo.current };
     const elapsed = Math.max(0, (epochNow() - a.at) / 1000);
-    return { cycle: a.cycle + elapsed * a.cps, cps: a.cps };
+    return { cycle: songCycle(a.cycle + elapsed * a.cps, loopRef.current), cps: a.cps };
   }, []);
+
+  /** Create: loops a section (from where the track is, if that is in it), or stops looping. */
+  const setLoop = useCallback(
+    (loop: LoopRange | null) => {
+      const before = loopRef.current;
+      if (before?.start === loop?.start && before?.end === loop?.end) return;
+      const { cycle, cps } = position();
+      if (modeRef.current !== 'playing') {
+        loopRef.current = loop;
+        if (loop && !inLoop(heldRef.current, loop)) setHeld(loop.start);
+        return;
+      }
+      loopRef.current = loop;
+      if (loop && !inLoop(cycle, loop)) {
+        sendSeek(loop.start);
+        return;
+      }
+      const a = anchor.current;
+      if (a && cps !== null && a.cycle + ((epochNow() - a.at) / 1000) * a.cps - cycle > 0.5) {
+        // It has gone round: the player moves its clock back to the song's place, and so does this.
+        clock.current = null;
+        anchor.current = { at: epochNow(), cycle, cps };
+        seeking.current = { cycle, within: 1 + cps, until: performance.now() + SEEK_SETTLE_MS };
+      }
+      const target = frameRef.current?.contentWindow;
+      if (target) sendToPlayer(target, { v: 1, type: 'loop', loop });
+    },
+    [position, sendSeek, setHeld],
+  );
 
   /** Sends a dragged slider value. Coalesced to one message per slider per animation frame. */
   const setSlider = useCallback((sliderId: SliderId, value: number) => {
@@ -407,7 +457,8 @@ export function usePlayer() {
     takeId.current = null;
     setTakeStart(null);
     setMode('stopped');
-    setHeld(0);
+    // Stop while looping goes back to the loop's start, to hear it again.
+    setHeld(loopRef.current?.start ?? 0);
     // The next track may have another tempo.
     tempo.current = null;
     anchor.current = null;
@@ -427,6 +478,7 @@ export function usePlayer() {
     play,
     pause,
     seek,
+    setLoop,
     position,
     mode,
     held,

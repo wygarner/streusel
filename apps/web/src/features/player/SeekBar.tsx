@@ -1,4 +1,6 @@
+import { Repeat } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { barOf, DEFAULT_SPAN, formatTime, sectionAt, spanFor, type SongMap } from './songMap';
 import type { TrackPosition } from './usePlayer';
@@ -16,6 +18,8 @@ export function SeekBar({
   resetKey,
   position,
   onSeek,
+  looping,
+  onToggleLoop,
 }: {
   map: SongMap | null;
   /** Whether the track is playing, so the position moves by itself. */
@@ -25,6 +29,9 @@ export function SeekBar({
   position: () => TrackPosition;
   /** Moves to this bar, counted from 0. */
   onSeek: (bar: number) => void;
+  /** Whether the section the track is in repeats. Only offered with a song map. */
+  looping: boolean;
+  onToggleLoop: () => void;
 }) {
   const [, refresh] = useState(0);
   useEffect(() => {
@@ -94,6 +101,23 @@ export function SeekBar({
       aria-label="Track position"
       className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-1.5"
     >
+      {map && (
+        <Button
+          size="sm"
+          variant={looping ? 'default' : 'outline'}
+          className="size-8 shrink-0 px-0"
+          aria-label="Loop section"
+          aria-pressed={looping}
+          title="Loop section"
+          onClick={() => {
+            onToggleLoop();
+            refresh((n) => n + 1);
+            setAnnouncement(looping ? 'Loop off' : `Looping ${current?.name ?? ''}`);
+          }}
+        >
+          <Repeat className="size-4" aria-hidden />
+        </Button>
+      )}
       <div className="min-w-0 flex-1">
         {map && (
           <div className="flex h-5 w-full overflow-hidden rounded-sm border border-border">

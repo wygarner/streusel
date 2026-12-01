@@ -64,6 +64,8 @@ declare module '@strudel/webaudio' {
     onEvalError?: (err: unknown) => void;
     afterEval?: (result: { meta?: { widgets?: unknown[] } }) => void;
     onToggle?: (started: boolean) => void;
+    /** Wraps each evaluated pattern before it plays. */
+    editPattern?: (pattern: import('@strudel/core').Pattern) => import('@strudel/core').Pattern;
   }): Repl;
   export function getAudioContext(): AudioContext;
   export function initAudio(options?: unknown): Promise<void>;

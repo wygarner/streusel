@@ -1,7 +1,9 @@
 import * as core from '@strudel/core';
 import * as miniModule from '@strudel/mini';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { songCycle } from '../protocol/loop';
 import { trackClock } from './clock';
+import { looped, setLoop } from './loop';
 import { hasTicked, heldCycle, isStarted, seekTo, startFrom } from './transport';
 
 // Strudel's own scheduler on a clock moved by hand: these fields are internals an upgrade could change.
@@ -53,7 +55,8 @@ beforeEach(async () => {
     },
   });
   scheduler.setCps(0.5);
-  await scheduler.setPattern(pattern());
+  setLoop(null);
+  await scheduler.setPattern(looped(pattern() as core.Pattern));
 });
 const run = (seconds: number) => {
   for (let i = 0; i < Math.round(seconds * 10); i++) {
@@ -141,5 +144,67 @@ describe('transport (#173)', () => {
       expect(heldCycle(bad)).toBeNull();
       expect(isStarted(bad)).toBe(false);
     }
+  });
+});
+
+describe('looping a section', () => {
+  const LOOP = { start: 58, end: 62 };
+
+  it('repeats exactly, in time, with the song’s own content', async () => {
+    await scheduler.start();
+    run(130);
+    const reached = heard(58, 62);
+    scheduler.stop();
+    events = [];
+    setLoop(LOOP);
+    startFrom(scheduler, 58);
+    await scheduler.start();
+    run(30);
+    const pass = (n: number) =>
+      events
+        .filter((e) => e.cycle >= 58 + 4 * n && e.cycle < 62 + 4 * n)
+        .map((e) => `${(e.cycle - 4 * n).toFixed(4)}:${String(e.value)}`)
+        .sort();
+    for (const n of [0, 1, 2]) expect(pass(n)).toEqual(reached);
+    // One bar is 2 s: every event is heard when the steady clock says.
+    const zero = events[0]!.time - events[0]!.cycle * 2;
+    for (const e of events) expect(e.time - e.cycle * 2).toBeCloseTo(zero, 3);
+    expect(songCycle(heldCycle(scheduler)!, LOOP)).toBeGreaterThanOrEqual(58);
+    expect(songCycle(heldCycle(scheduler)!, LOOP)).toBeLessThan(62);
+  });
+
+  it('a one-bar loop, and a query over several passes, split correctly', () => {
+    setLoop({ start: 2, end: 3 });
+    const p = looped(mini('<a b c d>') as core.Pattern) as unknown as {
+      queryArc(b: number, e: number, controls?: object): Hap[];
+    };
+    const list = (b: number, e: number) =>
+      p
+        .queryArc(b, e)
+        .map((h) => `${h.whole.begin.valueOf()}${String(h.value)}`)
+        .sort();
+    expect(list(0, 6)).toEqual(['0a', '1b', '2c', '3c', '4c', '5c']);
+    expect(list(4, 5)).toEqual(['4c']);
+    setLoop(null);
+    expect(list(0, 5)).toEqual(['0a', '1b', '2c', '3d', '4a']);
+  });
+
+  it('collects visual painters once, however many passes a query covers', () => {
+    const painters: unknown[] = [];
+    const source = new (
+      core.Pattern as unknown as new (
+        q: (s: { controls: { painters: unknown[] } }) => unknown[],
+      ) => core.Pattern
+    )((s) => {
+      s.controls.painters.push('p');
+      return [];
+    });
+    setLoop({ start: 0, end: 1 });
+    (looped(source) as unknown as { queryArc(b: number, e: number, c: object): unknown }).queryArc(
+      0,
+      4,
+      { painters },
+    );
+    expect(painters).toEqual(['p']);
   });
 });

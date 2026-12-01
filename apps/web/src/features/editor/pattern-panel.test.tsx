@@ -297,12 +297,12 @@ describe('transport and seek bar (#173)', () => {
     await t.start();
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
     fireEvent.change(slider(), { target: { value: '60' } });
-    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 60 });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 60, loop: null });
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
     expect(text()).toBe('Bar 61 of 80 · <b>drop</b>');
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 60, cps: 0.001 });
     fireEvent.keyDown(slider(), { key: 'PageDown' });
-    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 52 });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 52, loop: null });
   });
 
   it('seeks once, when a drag ends, and not when it is cancelled', async () => {
@@ -316,7 +316,7 @@ describe('transport and seek bar (#173)', () => {
     fireEvent.change(slider(), { target: { value: '45' } });
     fireEvent.pointerUp(window);
     expect(t.sent()).toBe(sent + 1);
-    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 45 });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 45, loop: null });
     fireEvent.pointerDown(slider());
     fireEvent.change(slider(), { target: { value: '10' } });
     fireEvent.pointerCancel(window);
@@ -328,7 +328,7 @@ describe('transport and seek bar (#173)', () => {
     await t.click('Play');
     fireEvent.change(slider(), { target: { value: '7' } });
     t.fromPlayer({ type: 'playing', id: 'e1' });
-    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 7 });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 7, loop: null });
   });
 
   it('shows the playing code’s sections while playing and the editor’s otherwise', async () => {
@@ -375,5 +375,99 @@ describe('transport and seek bar (#173)', () => {
     await t.click('Pause');
     t.fromPlayer({ type: 'paused', id: 'e1', cycle: 85 });
     expect(text()).toBe('Bar 6 of 80 · intro');
+  });
+
+  describe('looping a section', () => {
+    const loopButton = () => screen.getByRole('button', { name: 'Loop section' });
+
+    it('plays the section the position is in, goes round, and Stop returns to its start', async () => {
+      const t = transport();
+      fireEvent.change(slider(), { target: { value: '40' } });
+      await t.user.click(loopButton());
+      expect(loopButton()).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByText('Looping build')).toBeInTheDocument();
+      await t.click('Play');
+      expect(t.last()).toMatchObject({ from: 40, loop: { start: 30, end: 60 } });
+      t.fromPlayer({ type: 'playing', id: 'e1' });
+      // The clock counts on; the song has gone round twice.
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 105, cps: 0.001 });
+      await t.click('Pause');
+      t.fromPlayer({ type: 'paused', id: 'e1', cycle: 45 });
+      expect(text()).toBe('Bar 46 of 80 · build');
+      await t.click('Stop');
+      expect(text()).toBe('Bar 31 of 80 · build');
+    });
+
+    it('turns on and off while playing without evaluating, keeping the song’s place', async () => {
+      const t = transport();
+      await t.start();
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 35, cps: 0.001 });
+      await t.user.click(loopButton());
+      expect(t.last()).toEqual({ v: 1, type: 'loop', loop: { start: 30, end: 60 } });
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 75, cps: 0.001 });
+      await t.user.click(loopButton());
+      expect(t.last()).toEqual({ v: 1, type: 'loop', loop: null });
+      // A clock from before the change doesn't move the position; the one after it does.
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 75, cps: 0.001 });
+      await t.click('Update');
+      expect(text()).toBe('Bar 46 of 80 · build');
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 45.2, cps: 0.001 });
+      expect(text()).toBe('Bar 46 of 80 · build');
+    });
+
+    it('follows a seek to another section', async () => {
+      const t = transport();
+      await t.user.click(loopButton());
+      await t.start();
+      await t.user.click(screen.getByRole('button', { name: 'build, bar 31' }));
+      expect(t.last()).toEqual({
+        v: 1,
+        type: 'seek',
+        cycle: 30,
+        loop: { start: 30, end: 60 },
+      });
+    });
+
+    it('follows the song map, and is not offered without one', async () => {
+      const t = transport();
+      await t.user.click(loopButton());
+      t.edit('// Song map: a 8 | b 8\ns("bd")');
+      await t.click('Play');
+      expect(t.last()).toMatchObject({ loop: { start: 0, end: 8 } });
+      t.fromPlayer({ type: 'playing', id: 'e1' });
+      await t.click('Stop');
+      t.fromPlayer({ type: 'stopped' });
+      t.edit('s("bd")');
+      expect(screen.queryByRole('button', { name: 'Loop section' })).toBeNull();
+      await t.click('Play');
+      expect(t.last()).not.toHaveProperty('loop');
+    });
+
+    it('a loop turned on while the track is starting applies once it plays', async () => {
+      const t = transport();
+      await t.click('Play');
+      await t.user.click(loopButton());
+      t.fromPlayer({ type: 'playing', id: 'e1' });
+      expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 0, loop: { start: 0, end: 30 } });
+    });
+
+    it('past the last bar, returns to the first pass to loop', async () => {
+      const t = transport();
+      await t.start();
+      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 85, cps: 0.001 });
+      await t.user.click(loopButton());
+      expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 5, loop: { start: 0, end: 30 } });
+    });
+
+    it('Open and New end it', async () => {
+      const t = transport();
+      fireEvent.change(slider(), { target: { value: '40' } });
+      await t.user.click(loopButton());
+      t.edit(code('s("hh")'), 1);
+      expect(loopButton()).toHaveAttribute('aria-pressed', 'false');
+      expect(text()).toBe('Bar 1 of 80 · intro');
+      await t.click('Play');
+      expect(t.last()).not.toHaveProperty('loop');
+    });
   });
 });
