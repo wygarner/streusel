@@ -2,7 +2,7 @@
 title: "Create: seek bar with pause and resume"
 type: enhancement
 issue: 173
-status: in review
+status: approved
 ---
 
 # Product brief: Create seek bar

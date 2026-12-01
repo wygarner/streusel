@@ -1,0 +1,242 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Create's seek bar, pause and resume (#173), in the real player and sandbox.
+
+const PLAYER = 'iframe[title="Pattern player"]';
+const MAP = '// Song map: intro 30 | build 30 | drop 20';
+// One bar a second. Each section plays its own pitch, so a heard note says where the track is.
+const SONG = `${MAP}\nsetcps(1)\nstack(note("45*4").mask("<1!30 0!50>"), note("57*4").mask("<0!30 1!30 0!20>"), note("69*4").mask("<0!60 1!20>")).s("sawtooth").decay(.1).sustain(0)`;
+const [INTRO, BUILD, DROP] = [110, 220, 440];
+
+interface Start {
+  at: number;
+  hz: number;
+}
+
+async function setEditor(page: Page, code: string) {
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(code);
+}
+async function play(page: Page, name = /^(Play|Update|Resume)$/) {
+  await page.getByRole('button', { name }).click();
+  const start = page.frameLocator(PLAYER).getByRole('button', { name: 'Click to start audio' });
+  const playing = page.getByRole('status').filter({ hasText: 'Playing' });
+  const first = await Promise.race([
+    start.waitFor({ timeout: 15_000 }).then(() => 'start' as const),
+    playing.waitFor({ timeout: 15_000 }).then(() => 'playing' as const),
+  ]);
+  if (first === 'start') await start.click();
+  await expect(playing).toBeVisible({ timeout: 15_000 });
+}
+/** Every oscillator the player has started: when it starts (epoch ms) and its pitch. */
+const starts = (page: Page) =>
+  page
+    .frameLocator(PLAYER)
+    .locator('body')
+    .evaluate(() => (window as unknown as { __starts: Start[] }).__starts);
+const epoch = (page: Page) => page.evaluate(() => performance.timeOrigin + performance.now());
+const slider = (page: Page) => page.getByRole('slider', { name: 'Position' });
+const bar = async (page: Page) =>
+  Number(/^Bar (\d+)/.exec((await slider(page).getAttribute('aria-valuetext'))!)![1]);
+/** The pitches starting after `since`. */
+const pitches = async (page: Page, since: number) => [
+  ...new Set((await starts(page)).filter((s) => s.at > since).map((s) => s.hz)),
+];
+const seen = (page: Page, type: string) =>
+  page.evaluate(
+    (t) => (window as unknown as { __seen: string[] }).__seen.filter((s) => s === t).length,
+    type,
+  );
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
+  await page.addInitScript(() => {
+    const w = window as unknown as { __starts: Start[]; __seen: string[] };
+    w.__starts = [];
+    w.__seen = [];
+    const original = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when = 0) {
+      w.__starts.push({
+        at:
+          performance.timeOrigin +
+          performance.now() +
+          Math.max(0, when - this.context.currentTime) * 1000,
+        hz: Math.round(this.frequency.value),
+      });
+      original.call(this, when);
+    };
+    window.addEventListener('message', (event) => {
+      const type = (event.data as { type?: unknown } | null)?.type;
+      if (event.origin === 'null' && typeof type === 'string') w.__seen.push(type);
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
+  await setEditor(page, SONG);
+});
+
+test('pause holds the place, resume continues from it with the edits, and Stop goes back to bar 1', async ({
+  page,
+}) => {
+  await play(page);
+  await expect.poll(() => bar(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+  const asked = await epoch(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Paused' })).toBeVisible();
+  const clicked = await epoch(page);
+  const held = await bar(page);
+  await page.waitForTimeout(2_000);
+  const late = (await starts(page)).map((s) => s.at - clicked).filter((ms) => ms > 400);
+  expect(late).toEqual([]);
+  expect(clicked - asked).toBeLessThan(2_000);
+  expect(await bar(page)).toBe(held);
+
+  // Seeking while paused is silent. Edits made while paused are heard on Resume.
+  const quiet = (await starts(page)).length;
+  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await page.waitForTimeout(500);
+  expect((await starts(page)).length).toBe(quiet);
+  await setEditor(page, SONG.replace('69*4', '81*4'));
+  const resumed = await epoch(page);
+  await play(page, /^Resume$/);
+  await expect.poll(() => pitches(page, resumed)).toEqual([880]);
+  expect(await bar(page)).toBeGreaterThanOrEqual(61);
+
+  await page.getByRole('button', { name: 'Stop' }).click();
+  expect(await bar(page)).toBe(1);
+  await page.waitForTimeout(500);
+  const again = await epoch(page);
+  await play(page, /^Play$/);
+  await expect.poll(() => pitches(page, again)).toEqual([INTRO]);
+});
+
+test('resume continues from the paused place, however long the pause', async ({ page }) => {
+  await play(page);
+  await expect.poll(() => bar(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  const held = await bar(page);
+  await page.waitForTimeout(4_000);
+  await play(page, /^Resume$/);
+  expect((await bar(page)) - held).toBeLessThanOrEqual(2);
+  await expect.poll(() => bar(page)).toBeGreaterThan(held);
+});
+
+test('a seek while playing jumps within half a second, without evaluating again', async ({
+  page,
+}) => {
+  await play(page);
+  await expect.poll(async () => (await starts(page)).length).toBeGreaterThan(4);
+  for (const [name, hz, first] of [
+    ['drop, bar 61', DROP, 61],
+    ['build, bar 31', BUILD, 31],
+  ] as const) {
+    const asked = await epoch(page);
+    await page.getByRole('button', { name }).click();
+    await expect
+      .poll(async () => (await starts(page)).some((s) => s.at > asked && s.hz === hz))
+      .toBe(true);
+    const heard = (await starts(page)).find((s) => s.at > asked && s.hz === hz)!;
+    // The click itself takes a moment; the scheduler's share is checked in transport.test.ts.
+    expect(heard.at - asked).toBeLessThan(700);
+    await expect.poll(() => bar(page)).toBeGreaterThanOrEqual(first);
+    expect(await bar(page)).toBeLessThan(first + 5);
+    // Nothing from the place it left.
+    await page.waitForTimeout(600);
+    expect(await pitches(page, heard.at + 1)).toEqual([hz]);
+  }
+  expect(await seen(page, 'playing')).toBe(1);
+  expect(await seen(page, 'stopped')).toBe(0);
+});
+
+test('play from a bar chosen while stopped, by mouse drag and by keyboard', async ({ page }) => {
+  const box = (await slider(page).boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.9, box.y - 60);
+  await page.mouse.up();
+  expect(await bar(page)).toBeGreaterThan(61);
+  await slider(page).press('Home');
+  expect(await bar(page)).toBe(1);
+  await slider(page).press('PageUp');
+  await slider(page).press('ArrowRight');
+  expect(await bar(page)).toBe(10);
+  await slider(page).press('End');
+  expect(await bar(page)).toBe(80);
+  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  const asked = await epoch(page);
+  await play(page, /^Play$/);
+  await expect.poll(() => pitches(page, asked)).toEqual([BUILD]);
+  // The file is untouched: still exactly the code typed.
+  expect((await page.locator('.cm-line').allTextContents()).join('\n')).toBe(SONG);
+});
+
+test('the piano roll freezes on pause and follows a seek and a resume', async ({ page }) => {
+  await setEditor(page, `${SONG}.color("orange").pianoroll()`);
+  await play(page);
+  const shot = () =>
+    page
+      .frameLocator(PLAYER)
+      .locator('body')
+      .evaluate(() => document.querySelector('canvas')!.toDataURL());
+  /** Whether anything is drawn in the right half, ahead of the playhead. */
+  const ahead = () =>
+    page
+      .frameLocator(PLAYER)
+      .locator('body')
+      .evaluate(() => {
+        const c = document.querySelector('canvas')!;
+        if (c.width === 0 || c.height === 0) return false;
+        const from = Math.floor(c.width * 0.75);
+        const d = c.getContext('2d')!.getImageData(from, 0, c.width - from, c.height).data;
+        return d.some((value, i) => i % 4 === 3 && value > 0);
+      });
+  await expect.poll(ahead).toBe(true);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await page.waitForTimeout(200);
+  const frozen = await shot();
+  await page.waitForTimeout(600);
+  expect(await shot()).toBe(frozen);
+
+  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await play(page, /^Resume$/);
+  await page.waitForTimeout(400);
+  expect(await ahead()).toBe(true);
+  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  await page.waitForTimeout(500);
+  expect(await ahead()).toBe(true);
+  // Highlights follow: the code sounding is the build's.
+  await expect
+    .poll(async () => (await page.locator('.cm-strudel-playing').allTextContents()).join())
+    .toContain('57');
+});
+
+test('leaving Create ends a pause and returns to bar 1', async ({ page }) => {
+  await play(page);
+  await expect.poll(() => bar(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  // The typed code is unsaved: leaving asks, and the code is kept on the way back or not, either way
+  // playback has ended.
+  await page.getByRole('link', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
+  await page.getByRole('link', { name: 'Create' }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  expect(await bar(page)).toBe(1);
+});
+
+test('at phone width nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(slider(page)).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+  const group = (await page.getByRole('group', { name: 'Track position' }).boundingBox())!;
+  expect(group.x + group.width).toBeLessThanOrEqual(390);
+});

@@ -152,9 +152,25 @@ export const TakeMessage = z
   .refine((t) => isKeysSound(t), { message: 'sound is not eligible for Keys' });
 export type TakeMessage = z.infer<typeof TakeMessage>;
 
+/** Bounds of the `clock` message and seeks: far beyond any real session, small enough to stay exact. */
+export const MAX_CLOCK_CYCLE = 1e7;
+export const MAX_CLOCK_CPS = 10;
+const cycle = z.number().finite().min(0).max(MAX_CLOCK_CYCLE);
+
 /** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
-  z.object({ v, type: z.literal('evaluate'), id, code: z.string().max(MAX_CODE_CHARS) }),
+  /** `from` (#173): the cycle to start at. Ignored when a track is already playing. */
+  z.object({
+    v,
+    type: z.literal('evaluate'),
+    id,
+    code: z.string().max(MAX_CODE_CHARS),
+    from: cycle.optional(),
+  }),
+  /** Holds Create's playing track (#173), answered by `paused`. A player with none ignores it. */
+  z.object({ v, type: z.literal('pause') }),
+  /** Moves Create's playing track to a cycle, without re-evaluating (#173). */
+  z.object({ v, type: z.literal('seek'), cycle }),
   z.object({ v, type: z.literal('preview'), id, group: GroupId, name: SoundName }),
   z.object({ v, type: z.literal('stop') }),
   /** A dragged slider's new value. Create's player only; the preview players ignore it. */
@@ -210,10 +226,6 @@ export const PLAYER_ERROR_CODES = [
   'unknown_sound',
 ] as const;
 
-/** Bounds of the `clock` message: far beyond any real session, small enough to stay exact. */
-export const MAX_CLOCK_CYCLE = 1e7;
-export const MAX_CLOCK_CPS = 10;
-
 /** Player → parent. */
 export const PlayerToParent = z.discriminatedUnion('type', [
   z.object({ v, type: z.literal('ready') }),
@@ -239,7 +251,7 @@ export const PlayerToParent = z.discriminatedUnion('type', [
     type: z.literal('clock'),
     id,
     at: epochMs,
-    cycle: z.number().finite().min(0).max(MAX_CLOCK_CYCLE),
+    cycle,
     cps: z.number().finite().positive().max(MAX_CLOCK_CPS),
   }),
   /** The sliders in the code just evaluated (empty when there are none). Untrusted: rendered as numbers only. */
@@ -260,6 +272,8 @@ export const PlayerToParent = z.discriminatedUnion('type', [
     ranges: z.array(HighlightRange).max(MAX_HIGHLIGHTS),
   }),
   z.object({ v, type: z.literal('stopped'), id: id.optional() }),
+  /** Create's track is held at `cycle` (#173). Untrusted: only where it is shown and resumes. */
+  z.object({ v, type: z.literal('paused'), id, cycle }),
   /** A `keys-load` finished: the sound is ready to play without a wait (#100). */
   z.object({ v, type: z.literal('loaded'), id: keysId }),
   z.object({

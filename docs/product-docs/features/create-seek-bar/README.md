@@ -1,7 +1,7 @@
 # Create seek bar: pause, resume and jump to a section
 
 **Issue:** [#173](https://github.com/wygarner/streusel/issues/173)  
-**Status:** Draft, not yet approved or implemented. Product brief: [tasks/create-seek-bar/product-brief.md](../../../../tasks/create-seek-bar/product-brief.md)  
+**Status:** Implemented (#173). Product brief: [tasks/create-seek-bar/product-brief.md](../../../../tasks/create-seek-bar/product-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Player sandbox](../../../system-docs/engineering/player-sandbox.md)
 
 ## User problem and outcome
@@ -87,7 +87,7 @@ The person arranging or studying a track longer than a short loop in Create, who
 
 ## Acceptance criteria
 
-1. While a track plays, Pause stops new notes within 0.3 s, the status reads Paused, and the bar stops moving. Resume continues from the paused bar, not bar 1.
+1. While a track plays, Pause stops new notes within 0.4 s (Strudel has already scheduled up to 0.35 s ahead; changed from 0.3 s during implementation), the status reads Paused, and the bar stops moving. Resume continues from the paused bar, not bar 1.
 2. Edits made while paused are heard after Resume. With an error in them, the error shows, nothing plays, and the track stays paused at the same bar.
 3. Stop, while playing or paused, returns the position to bar 1, and Play starts there.
 4. While stopped, seeking to bar 61 and pressing Play starts at bar 61.

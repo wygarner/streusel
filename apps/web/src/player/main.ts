@@ -32,12 +32,15 @@ import {
   beforeEvaluate,
   clearVisuals,
   createDrawer,
+  freezeVisuals,
+  redrawVisuals,
   setSlider,
   setupVisuals,
 } from './visuals';
 import { trackClock } from './clock';
 import { activeRanges, rangesKey } from './highlights';
 import { KeysVoices, Metronome } from './keys';
+import { hasTicked, heldCycle, isStarted, seekTo, startFrom } from './transport';
 
 type SoundData = {
   type?: string;
@@ -295,8 +298,13 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   const previous = new WeakSet<object>(
     drawer.visibleHaps.filter((hap): hap is object => typeof hap === 'object' && hap !== null),
   );
+  const from = msg.from ?? 0;
+  const starting = !isStarted(repl.scheduler);
+  if (starting) startFrom(repl.scheduler, from);
   await repl.evaluate(msg.code);
   if (lastEvalError) {
+    // A failed Resume leaves the track paused: no visual may run on with the scheduler stopped.
+    if (paused) freezeVisuals();
     post({ v: 1, type: 'error', id: msg.id, code: 'eval', message: errorMessage(lastEvalError) });
     return;
   }
@@ -306,12 +314,65 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   lastHighlight = '';
   staleHaps = previous;
   post({ v: 1, type: 'sliders', id: msg.id, sliders });
+  paused = false;
   post({ v: 1, type: 'playing', id: msg.id, visual });
+  if (starting && from > 0) void afterJump();
   // The scheduler re-anchors on its next tick after a start or tempo change (#119).
   setTimeout(postClock, CLOCK_FIRST_MS);
 }
 
-/** Where the playing track is, for Keys' clip alignment (#119). Only Create's player evaluates. */
+/** Create's track is paused (#173): the scheduler is stopped, and the last frame and marks stay. */
+let paused = false;
+let jump = 0;
+/** Once the scheduler has ticked at its new position: refills the visuals and reports the clock. */
+async function afterJump(): Promise<void> {
+  const mine = ++jump;
+  for (let i = 0; i < 50 && !hasTicked(repl.scheduler); i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  if (mine !== jump || !isStarted(repl.scheduler)) return;
+  drawer.visibleHaps = [];
+  drawer.lastFrame = null;
+  drawer.invalidate(repl.scheduler);
+  redrawVisuals();
+  postClock();
+}
+function seek(cycle: number): void {
+  // Only Create's player ever has an evaluation, so preview-only players ignore this.
+  if (highlightId === null || !isStarted(repl.scheduler)) return;
+  if (seekTo(repl.scheduler, cycle)) void afterJump();
+  else console.warn('Seek unavailable');
+}
+function pause(): void {
+  if (highlightId === null || !isStarted(repl.scheduler)) return;
+  const cycle = heldCycle(repl.scheduler);
+  if (cycle === null) {
+    console.warn('Seek unavailable');
+    stopAll();
+    return;
+  }
+  jump++;
+  paused = true;
+  repl.stop();
+  freezeVisuals();
+  post({ v: 1, type: 'paused', id: highlightId, cycle });
+}
+function stopAll(): void {
+  fixedGeneration++;
+  jump++;
+  paused = false;
+  pending = null;
+  waitingMetronome = null;
+  endNotes();
+  metronome.stop();
+  cancelPreview();
+  document.body.classList.remove('blocked');
+  repl.stop();
+  clearVisuals();
+  clearHighlights();
+  post({ v: 1, type: 'stopped' });
+}
+
+/** Where the playing track is, for Create's position (#173) and Keys' clip alignment (#119). Only Create's player evaluates. */
 const CLOCK_FIRST_MS = 250;
 const CLOCK_EVERY_MS = 2_000;
 function postClock(): void {
@@ -582,6 +643,14 @@ window.addEventListener('message', (event) => {
     setSlider(msg.sliderId, msg.value);
     return;
   }
+  if (msg.type === 'seek') {
+    seek(msg.cycle);
+    return;
+  }
+  if (msg.type === 'pause') {
+    pause();
+    return;
+  }
   if (msg.type === 'key-on') {
     keyOn(msg);
     return;
@@ -607,17 +676,7 @@ window.addEventListener('message', (event) => {
     return;
   }
   if (msg.type === 'stop') {
-    fixedGeneration++;
-    pending = null;
-    waitingMetronome = null;
-    endNotes();
-    metronome.stop();
-    cancelPreview();
-    document.body.classList.remove('blocked');
-    repl.stop();
-    clearVisuals();
-    clearHighlights();
-    post({ v: 1, type: 'stopped' });
+    stopAll();
     return;
   }
   void run(msg).catch(() =>

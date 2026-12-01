@@ -22,6 +22,8 @@ declare module '@strudel/draw' {
     drawTime: number[];
     /** The events the drawer keeps for the current window (including ones from the previous pattern). */
     visibleHaps: unknown[];
+    /** The last frame's time; null makes the next frame start afresh. */
+    lastFrame: number | null;
     start(scheduler: unknown): void;
     stop(): void;
     invalidate(scheduler?: unknown): void;

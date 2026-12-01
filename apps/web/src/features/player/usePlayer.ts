@@ -19,8 +19,20 @@ export type PlayerStatus =
   | { kind: 'ready' }
   | { kind: 'starting' }
   | { kind: 'playing' }
+  | { kind: 'paused' }
   | { kind: 'audio_blocked' }
   | { kind: 'error'; message: string; code?: (typeof PLAYER_ERROR_CODES)[number] };
+
+/** Create's track (#173). Kept apart from `status`, which an error replaces while the track plays on. */
+export type TransportMode = 'stopped' | 'playing' | 'paused';
+/** Where Create's track is, in cycles. `cps` is null until the player has reported a tempo. */
+export interface TrackPosition {
+  cycle: number;
+  cps: number | null;
+}
+/** How long clocks from before a seek are ignored, if none from after it arrives. */
+const SEEK_SETTLE_MS = 1_000;
+const epochNow = () => performance.timeOrigin + performance.now();
 
 /** The sound most recently sent for preview. `id` matches the player's `playing`/`stopped`/`error`. */
 export interface PreviewTarget {
@@ -90,6 +102,38 @@ export function usePlayer() {
   const [takeStart, setTakeStart] = useState<{ id: string; at: number | null } | null>(null);
   // Create (#119): where the playing track is, from its untrusted `clock` messages.
   const clock = useRef<TrackClock | null>(null);
+  // Create's transport (#173). `held` is where a stopped or paused track starts; `anchor` is the last
+  // clock, kept through errors (the old pattern plays on) so the position keeps moving.
+  const [mode, setModeState] = useState<TransportMode>('stopped');
+  const modeRef = useRef<TransportMode>('stopped');
+  const [held, setHeldState] = useState(0);
+  const heldRef = useRef(0);
+  const sentFrom = useRef(0);
+  const anchor = useRef<TrackClock | null>(null);
+  const tempo = useRef<number | null>(null);
+  const seeking = useRef<{ cycle: number; until: number } | null>(null);
+  const [playedCode, setPlayedCode] = useState<string | null>(null);
+  const setMode = useCallback((next: TransportMode) => {
+    modeRef.current = next;
+    setModeState(next);
+  }, []);
+  const setHeld = useCallback((cycle: number) => {
+    heldRef.current = cycle;
+    setHeldState(cycle);
+  }, []);
+  /** Moves the playing track. Clocks from before the move are stale. */
+  const sendSeek = useCallback(
+    (cycle: number) => {
+      const target = frameRef.current?.contentWindow;
+      if (!target) return;
+      setHeld(cycle);
+      clock.current = null;
+      anchor.current = null;
+      seeking.current = { cycle, until: performance.now() + SEEK_SETTLE_MS };
+      sendToPlayer(target, { v: 1, type: 'seek', cycle });
+    },
+    [setHeld],
+  );
 
   useEffect(() => {
     const emitHighlights = (highlights: Highlights | null) => {
@@ -141,7 +185,14 @@ export function usePlayer() {
           setStatus({ kind: 'ready' });
           break;
         case 'playing':
-          if (evaluated.current?.id === msg.id) playingCode.current = evaluated.current;
+          if (evaluated.current?.id === msg.id) {
+            playingCode.current = evaluated.current;
+            setPlayedCode(evaluated.current.code);
+            const started = modeRef.current !== 'playing';
+            setMode('playing');
+            // Moved while it was starting.
+            if (started && heldRef.current !== sentFrom.current) sendSeek(heldRef.current);
+          }
           if (msg.id === takeId.current) setTakeStart({ id: msg.id, at: msg.at ?? null });
           setStatus({ kind: 'playing' });
           setVisual(msg.visual === true);
@@ -160,12 +211,36 @@ export function usePlayer() {
         }
         case 'clock':
           // Only about the evaluation that is playing; anything else is stale.
-          if (playingCode.current?.id === msg.id)
+          if (playingCode.current?.id === msg.id && modeRef.current === 'playing') {
+            const waiting = seeking.current;
+            if (
+              waiting &&
+              Math.abs(msg.cycle - waiting.cycle) > 1e-6 &&
+              performance.now() < waiting.until
+            )
+              break;
+            seeking.current = null;
             clock.current = { at: msg.at, cycle: msg.cycle, cps: msg.cps };
+            anchor.current = clock.current;
+            tempo.current = msg.cps;
+          }
+          break;
+        case 'paused':
+          if (playingCode.current?.id === msg.id && modeRef.current === 'playing') {
+            clock.current = null;
+            anchor.current = null;
+            seeking.current = null;
+            setHeld(msg.cycle);
+            setMode('paused');
+            setStatus({ kind: 'paused' });
+          }
           break;
         case 'stopped':
           playingCode.current = null;
           clock.current = null;
+          anchor.current = null;
+          seeking.current = null;
+          setMode('stopped');
           setTakeStart(null);
           emitHighlights(null);
           setStatus({ kind: 'ready' });
@@ -186,7 +261,7 @@ export function usePlayer() {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [setMode, setHeld, sendSeek]);
 
   const play = useCallback((code: string) => {
     const target = frameRef.current?.contentWindow;
@@ -194,7 +269,32 @@ export function usePlayer() {
     setStatus({ kind: 'starting' });
     const id = `e${++seq.current}`;
     evaluated.current = { id, code };
-    sendToPlayer(target, { v: 1, type: 'evaluate', id, code });
+    const from = modeRef.current === 'playing' ? 0 : heldRef.current;
+    sentFrom.current = from;
+    sendToPlayer(target, { v: 1, type: 'evaluate', id, code, ...(from > 0 ? { from } : {}) });
+  }, []);
+
+  /** Create: holds the playing track where it is (#173). `play` resumes it. */
+  const pause = useCallback(() => {
+    const target = frameRef.current?.contentWindow;
+    if (target && modeRef.current === 'playing') sendToPlayer(target, { v: 1, type: 'pause' });
+  }, []);
+
+  /** Create: moves the track to a cycle; when it isn't playing, the next Play or Resume starts there. */
+  const seek = useCallback(
+    (cycle: number) => {
+      if (modeRef.current === 'playing') sendSeek(cycle);
+      else setHeld(cycle);
+    },
+    [sendSeek, setHeld],
+  );
+
+  /** Create: where the track is now. */
+  const position = useCallback((): TrackPosition => {
+    const a = anchor.current;
+    if (modeRef.current !== 'playing' || !a) return { cycle: heldRef.current, cps: tempo.current };
+    const elapsed = Math.max(0, (epochNow() - a.at) / 1000);
+    return { cycle: a.cycle + elapsed * a.cps, cps: a.cps };
   }, []);
 
   /** Sends a dragged slider value. Coalesced to one message per slider per animation frame. */
@@ -306,9 +406,15 @@ export function usePlayer() {
     previewId.current = null;
     takeId.current = null;
     setTakeStart(null);
+    setMode('stopped');
+    setHeld(0);
+    // The next track may have another tempo.
+    tempo.current = null;
+    anchor.current = null;
+    seeking.current = null;
     const target = frameRef.current?.contentWindow;
     if (target) sendToPlayer(target, { v: 1, type: 'stop' });
-  }, []);
+  }, [setMode, setHeld]);
 
   return {
     frameRef,
@@ -319,6 +425,12 @@ export function usePlayer() {
     visual,
     sliders,
     play,
+    pause,
+    seek,
+    position,
+    mode,
+    held,
+    playedCode,
     preview,
     stop,
     setSlider,
