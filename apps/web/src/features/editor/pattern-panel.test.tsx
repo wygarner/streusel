@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DOWNLOAD_NAME, PatternPanel } from './PatternPanel';
@@ -206,5 +206,174 @@ describe('export', () => {
     await user.click(screen.getByRole('button', { name: 'Download .js' }));
     expect(click).toHaveBeenCalled();
     expect(await created[0]!.text()).toBe(CODE);
+  });
+});
+
+describe('transport and seek bar (#173)', () => {
+  const MAP = '// Song map: intro 30 | build 30 | <b>drop</b> 20';
+  const code = (text: string) => `${MAP}\n${text}`;
+  function transport(initial = code('s("bd")')) {
+    const user = userEvent.setup();
+    const ui = (text: string, resetKey = 0) => (
+      <PatternPanel code={text} onCodeChange={() => {}} resetKey={resetKey} />
+    );
+    const { rerender } = render(ui(initial));
+    const frame = screen.getByTitle('Pattern player') as HTMLIFrameElement;
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const fromPlayer = (data: object) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { v: 1, ...data },
+            origin: 'null',
+            source: frame.contentWindow,
+          }),
+        );
+      });
+    const click = (name: string) => user.click(screen.getByRole('button', { name }));
+    fromPlayer({ type: 'ready' });
+    return {
+      user,
+      fromPlayer,
+      click,
+      last: () => posted.mock.calls.at(-1)?.[0] as unknown,
+      sent: () => posted.mock.calls.length,
+      edit: (text: string, resetKey?: number) => rerender(ui(text, resetKey)),
+      async start() {
+        await click('Play');
+        fromPlayer({ type: 'playing', id: 'e1' });
+      },
+    };
+  }
+  const slider = () => screen.getByRole('slider', { name: 'Position' });
+  const text = () => slider().getAttribute('aria-valuetext');
+  const now = () => performance.timeOrigin + performance.now();
+
+  it('pauses, resumes the edited code from the held cycle, and Stop returns to bar 1', async () => {
+    const t = transport();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    await t.start();
+    await t.click('Pause');
+    expect(t.last()).toEqual({ v: 1, type: 'pause' });
+    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 31.25 });
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(text()).toBe('Bar 32 of 80 · build');
+    t.edit(code('s("sd")'));
+    await t.click('Resume');
+    expect(t.last()).toEqual({
+      v: 1,
+      type: 'evaluate',
+      id: 'e2',
+      code: code('s("sd")'),
+      from: 31.25,
+    });
+    // An error leaves it paused at the same place.
+    t.fromPlayer({ type: 'error', id: 'e2', code: 'eval', message: 'bad' });
+    expect(screen.getByRole('alert')).toHaveTextContent('bad');
+    expect(text()).toBe('Bar 32 of 80 · build');
+    await t.click('Resume');
+    expect(t.last()).toMatchObject({ id: 'e3', from: 31.25 });
+    t.fromPlayer({ type: 'playing', id: 'e3' });
+    await t.click('Stop');
+    expect(text()).toBe('Bar 1 of 80 · intro');
+    t.fromPlayer({ type: 'stopped' });
+    await t.click('Play');
+    expect(t.last()).not.toHaveProperty('from');
+  });
+
+  it('seeks while stopped, by section, as text', async () => {
+    const t = transport();
+    const sent = t.sent();
+    await t.user.click(screen.getByRole('button', { name: '<b>drop</b>, bar 61' }));
+    expect(text()).toBe('Bar 61 of 80 · <b>drop</b>');
+    expect(t.sent()).toBe(sent);
+    expect(screen.getByText('Moved to Bar 61 of 80 · <b>drop</b>')).toBeInTheDocument();
+    await t.click('Play');
+    expect(t.last()).toMatchObject({ type: 'evaluate', from: 60 });
+  });
+
+  it('seeks while playing without evaluating, ignoring clocks from before it', async () => {
+    const t = transport();
+    await t.start();
+    t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
+    fireEvent.change(slider(), { target: { value: '60' } });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 60 });
+    t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
+    expect(text()).toBe('Bar 61 of 80 · <b>drop</b>');
+    t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 60, cps: 0.001 });
+    fireEvent.keyDown(slider(), { key: 'PageDown' });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 52 });
+  });
+
+  it('seeks once, when a drag ends, and not when it is cancelled', async () => {
+    const t = transport();
+    await t.start();
+    const sent = t.sent();
+    fireEvent.pointerDown(slider());
+    fireEvent.change(slider(), { target: { value: '40' } });
+    expect(text()).toBe('Bar 41 of 80 · build');
+    expect(t.sent()).toBe(sent);
+    fireEvent.change(slider(), { target: { value: '45' } });
+    fireEvent.pointerUp(window);
+    expect(t.sent()).toBe(sent + 1);
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 45 });
+    fireEvent.pointerDown(slider());
+    fireEvent.change(slider(), { target: { value: '10' } });
+    fireEvent.pointerCancel(window);
+    expect(t.sent()).toBe(sent + 1);
+  });
+
+  it('a seek made while the track is starting applies once it plays', async () => {
+    const t = transport();
+    await t.click('Play');
+    fireEvent.change(slider(), { target: { value: '7' } });
+    t.fromPlayer({ type: 'playing', id: 'e1' });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 7 });
+  });
+
+  it('shows the playing code’s sections while playing and the editor’s otherwise', async () => {
+    const t = transport();
+    await t.start();
+    t.edit('// Song map: solo 8\ns("bd")');
+    expect(screen.queryByRole('button', { name: 'solo, bar 1' })).toBeNull();
+    // Still playing after an error in an Update.
+    t.fromPlayer({ type: 'error', id: 'e1', code: 'eval', message: 'bad' });
+    await t.click('Pause');
+    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 20 });
+    expect(screen.getByRole('button', { name: 'solo, bar 1' })).toBeInTheDocument();
+    // The map shrank past the held position.
+    expect(text()).toBe('Bar 1 of 8 · solo');
+  });
+
+  it('Open and New end a pause and forget the position', async () => {
+    const t = transport();
+    await t.start();
+    await t.click('Pause');
+    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 20 });
+    t.edit(code('s("hh")'), 1);
+    expect(t.last()).toEqual({ v: 1, type: 'stop' });
+    expect(text()).toBe('Bar 1 of 80 · intro');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+  });
+
+  it('without a song map spans 64 bars and doubles; with no code there is no bar', async () => {
+    const t = transport('s("bd")');
+    expect(slider()).toHaveAttribute('max', '63');
+    await t.start();
+    t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 70, cps: 0.001 });
+    await t.click('Pause');
+    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 70 });
+    expect(slider()).toHaveAttribute('max', '127');
+    expect(text()).toBe('Bar 71');
+    t.edit('');
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('wraps past the last bar', async () => {
+    const t = transport();
+    await t.start();
+    await t.click('Pause');
+    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 85 });
+    expect(text()).toBe('Bar 6 of 80 · intro');
   });
 });

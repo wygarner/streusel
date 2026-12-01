@@ -2,6 +2,7 @@ import type { TrackClock } from '@streusel/pattern-gen';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MutableRefObject,
@@ -18,6 +19,8 @@ import {
 } from '../../components/ui/resizable';
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
+import { SeekBar } from '../player/SeekBar';
+import { barOf, parseSongMap } from '../player/songMap';
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
@@ -102,6 +105,12 @@ export function PatternPanel({
     frameRef,
     status,
     play,
+    pause,
+    seek,
+    position,
+    mode,
+    held,
+    playedCode,
     stop,
     visual,
     sliders,
@@ -151,6 +160,30 @@ export function PatternPanel({
     wasActive.current = active;
   }, [active, stop]);
 
+  // The playing code's sections, or the editor's while stopped or paused (#173).
+  const mapCode = mode === 'playing' && playedCode !== null ? playedCode : code;
+  const songMap = useMemo(() => parseSongMap(mapCode), [mapCode]);
+  // A song map that shrinks past a held position moves it to bar 1.
+  const mapBars = songMap?.bars ?? null;
+  const lastMapBars = useRef(mapBars);
+  useEffect(() => {
+    const before = lastMapBars.current;
+    lastMapBars.current = mapBars;
+    if (mapBars === null || mapBars === before || mode === 'playing') return;
+    const bar = before === null ? barOf(held) : barOf(held) % before;
+    if (bar >= mapBars) seek(0);
+  }, [mapBars, mode, held, seek]);
+  // Open and New end a pause and forget a chosen start; a playing track plays on, as before.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const loaded = useRef(resetKey);
+  useEffect(() => {
+    if (loaded.current === resetKey) return;
+    loaded.current = resetKey;
+    if (modeRef.current === 'paused') stop();
+    else if (modeRef.current === 'stopped') seek(0);
+  }, [resetKey, stop, seek]);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -165,6 +198,7 @@ export function PatternPanel({
     ready: 'Ready',
     starting: 'Starting…',
     playing: 'Playing',
+    paused: 'Paused',
     audio_blocked: 'Your browser needs a click inside the player to start audio.',
     error: 'The pattern has an error.',
   };
@@ -206,8 +240,17 @@ export function PatternPanel({
           }
           title={playDisabledReason}
         >
-          {status.kind === 'playing' ? 'Update' : 'Play'}
+          {mode === 'paused'
+            ? 'Resume'
+            : mode === 'playing' || status.kind === 'playing'
+              ? 'Update'
+              : 'Play'}
         </Button>
+        {mode === 'playing' && (
+          <Button size="sm" variant="outline" onClick={pause}>
+            Pause
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={stop} disabled={status.kind === 'loading'}>
           Stop
         </Button>
@@ -225,6 +268,15 @@ export function PatternPanel({
         </span>
       </div>
 
+      {!empty && (
+        <SeekBar
+          map={songMap}
+          moving={mode === 'playing'}
+          resetKey={`${resetKey ?? 0}:${mode === 'stopped'}`}
+          position={position}
+          onSeek={seek}
+        />
+      )}
       {status.kind === 'error' && (
         <Alert className="m-3 mb-0 shrink-0 font-mono text-xs whitespace-pre-wrap">
           {status.message}

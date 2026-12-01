@@ -344,3 +344,22 @@ describe('Keys clip messages (#119)', () => {
     expect(PlayerToParent.parse({ ...clock, code: 'evil()' })).not.toHaveProperty('code');
   });
 });
+
+describe('transport messages (#173)', () => {
+  const ok = (m: object) => ParentToPlayer.safeParse({ v: 1, ...m }).success;
+  it('bounds cycles', () => {
+    expect(ok({ type: 'pause' })).toBe(true);
+    expect(ok({ type: 'seek', cycle: 60 })).toBe(true);
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', from: 1.5 })).toBe(true);
+    for (const cycle of [-1, NaN, Infinity, MAX_CLOCK_CYCLE + 1, '4']) {
+      expect(ok({ type: 'seek', cycle })).toBe(false);
+      expect(ok({ type: 'evaluate', id: 'e1', code: '', from: cycle })).toBe(false);
+      expect(PlayerToParent.safeParse({ v: 1, type: 'paused', id: 'e1', cycle }).success).toBe(
+        false,
+      );
+    }
+    expect(PlayerToParent.safeParse({ v: 1, type: 'paused', id: 'e1', cycle: 2.5 }).success).toBe(
+      true,
+    );
+  });
+});

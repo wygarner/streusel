@@ -36,7 +36,7 @@ The operator writing Strudel tracks on their own local Streusel instance. They u
   - The page still has a title for assistive technology, such as a visually hidden "Create" heading, and the document title names the page.
 - **Editor toolbar.** A compact toolbar sits above the editor. It holds every control Create has after saved tracks ship:
   - the current track's name and whether it has unsaved changes ("Untitled" when it was never saved, and "copy of an import" when that applies);
-  - **Play** and **Stop**, plus the player status;
+  - **Play** and **Stop**, plus the player status (and **Pause** and **Resume**, see [Seek bar](#seek-bar));
   - **New**, **Save**, **Copy** and **Download**;
   - **Save as pattern** (see [Patterns tab](#patterns-tab)).
 
@@ -213,7 +213,7 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 
 ### Seek bar
 
-*Proposed 2026-12-01, [#173](https://github.com/wygarner/streusel/issues/173); not yet implemented.* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
+*Added 2026-12-01 (Wyatt), [#173](https://github.com/wygarner/streusel/issues/173).* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
 
 ## Non-goals
 
