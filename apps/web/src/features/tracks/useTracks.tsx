@@ -146,6 +146,8 @@ export function useTracks({
     previousTarget.current = createTarget;
 
     if (createTarget.kind === 'base') {
+      // A track URL still loading is no longer wanted (#167).
+      urlRequest.current += 1;
       setUrlState('idle');
       if (prior.kind !== 'base') resetDocument();
       return;
@@ -304,6 +306,9 @@ export function useTracks({
           if (!(await confirmDiscard())) return null;
           agreed = now;
         }
+        // This track is newer than a track URL still loading (#167).
+        urlRequest.current += 1;
+        setUrlState('idle');
         setCode(track.code);
         setCurrent(
           section === 'imports'
