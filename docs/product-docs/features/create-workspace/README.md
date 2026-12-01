@@ -50,6 +50,7 @@ The operator writing Strudel tracks on their own local Streusel instance. They u
 - **Tabs.**
   - The panel has four tabs in this order: **Chat, Tracks, Patterns, Imports**. They are keyboard accessible, with one tab selected at a time.
   - Switching tabs keeps each tab's state: a chat in progress, a search box's text, scroll position.
+  - In Chat, only the conversation scrolls; the message box stays below it. Sending a message and a reply finishing scroll the conversation to the bottom. It follows a reply as it streams unless the user scrolls up (#169).
   - All tabs are always visible without scrolling (#91). They share the tab bar's width and show their labels when the panel is wide enough. When it is narrower, they show icons, keeping the label as the tab's accessible name and tooltip.
   - *(Assumption)* The selected tab is kept while the app is open but is not saved across reloads.
 - **Phone width.** The editor takes the full width. The panel opens as a full-screen sheet from a toolbar control and can be dismissed. Nothing scrolls sideways.
