@@ -14,17 +14,22 @@ interface Pending extends ConfirmOptions {
   resolve: (ok: boolean) => void;
 }
 
-/** `confirm(options)` resolves true when the user confirms, false when they cancel or dismiss. */
+/**
+ * `confirm(options)` resolves true when the user confirms, false when they cancel or dismiss. A
+ * question asked while another is showing waits its turn, so every question gets an answer.
+ */
 export function useConfirm() {
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [queue, setQueue] = useState<readonly Pending[]>([]);
+  const pending = queue[0] ?? null;
   const confirm = useCallback(
     (options: ConfirmOptions) =>
-      new Promise<boolean>((resolve) => setPending({ ...options, resolve })),
+      new Promise<boolean>((resolve) => setQueue((q) => [...q, { ...options, resolve }])),
     [],
   );
   const finish = (ok: boolean) => {
-    pending?.resolve(ok);
-    setPending(null);
+    if (!pending) return;
+    pending.resolve(ok);
+    setQueue((q) => q.filter((p) => p !== pending));
   };
   const dialog = (
     <Dialog open={pending !== null} onOpenChange={(open) => !open && finish(false)}>
