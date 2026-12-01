@@ -7,6 +7,7 @@ import {
   type Extension,
 } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
+import type { TextChange } from '@streusel/prompts';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { SliderId } from '../../protocol/player';
 import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
@@ -40,8 +41,12 @@ export interface EditorHandle {
   beginAi(): void;
   /** Shows streamed AI code. Adds nothing to the undo history. */
   streamAi(code: string): void;
-  /** Ends an AI change as exactly one undo step from the starting document to `code`. */
-  commitAi(code: string): void;
+  /**
+   * Ends an AI change as exactly one undo step from the starting document to `code`. With `changes`
+   * (targeted edits, #171, in the starting document's positions) only those ranges are touched, so the
+   * cursor, scroll, sliders and highlights elsewhere stay put.
+   */
+  commitAi(code: string, changes?: readonly TextChange[]): void;
   /** Ends an AI change by restoring the starting document. Adds nothing to the history. */
   cancelAi(): void;
   /** True when the user changed the document after the last committed AI change. */
@@ -324,13 +329,24 @@ export function CodeEditor({
         if (!v || !ai.current || v.state.doc.toString() === code) return;
         replaceAll(v, code, false);
       },
-      commitAi(code) {
+      commitAi(code, changes) {
         const v = view.current;
         const started = ai.current;
         if (!v || !started) return;
         // Back to the exact starting state, then one recorded change: a single undo step that
         // leaves the user's earlier history intact.
         ai.current = null;
+        if (changes && v.state.doc.eq(started.state.doc)) {
+          // Nothing was streamed into the document, so there is nothing to restore.
+          setReadOnly(v, false);
+          v.dispatch({
+            changes: [...changes],
+            annotations: fromApp.of(true),
+            userEvent: 'ai.edit',
+          });
+          editedSinceAi.current = false;
+          return;
+        }
         restore(v, started.state);
         if (code !== started.state.doc.toString()) replaceAll(v, code, true, 'ai.edit');
         editedSinceAi.current = false;
@@ -340,7 +356,8 @@ export function CodeEditor({
         const started = ai.current;
         if (!v || !started) return;
         ai.current = null;
-        restore(v, started.state);
+        if (v.state.doc.eq(started.state.doc)) setReadOnly(v, false);
+        else restore(v, started.state);
       },
       editedSinceLastAi: () => editedSinceAi.current,
       replace(code) {

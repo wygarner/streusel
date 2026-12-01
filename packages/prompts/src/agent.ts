@@ -50,12 +50,14 @@ export type ToolExecutors = Record<AiToolName, ToolExecutor>;
 /** Progress for the UI (activity lines, A17). Inputs are for labels only: never log them. */
 export type AgentEvent =
   | { type: 'text'; text: string }
+  /** The reply was rejected by `check`: forget the text so far, another reply follows. */
+  | { type: 'restart' }
   | { type: 'lookup-start'; id: string; tool: AiToolName; input: ToolInput }
   | { type: 'lookup-done'; id: string; tool: AiToolName }
   | { type: 'lookup-failed'; id: string; tool: AiToolName; kind: ToolFailure };
 
 export interface AgentTurnResult {
-  /** Every iteration's text, in order: what `parseChatReply` reads (the `<file>` contract is unchanged). */
+  /** Every iteration's text, in order: what `parseChatReply` reads (after a `check` rejection, only the new reply's). */
   text: string;
   /** Why the last response stopped (`tool_use` only if the model ignored a tool choice of `none`). */
   stopReason: AiStopReason;
@@ -85,6 +87,11 @@ export interface AgentTurnOptions {
   maxLookups?: number;
   signal?: AbortSignal;
   onEvent?: (event: AgentEvent) => void;
+  /**
+   * Checks a finished reply's text. A returned message is sent to the model, once per turn, and its new
+   * reply replaces the rejected one (edits that don't match the file, #171).
+   */
+  check?: (text: string) => string | null;
 }
 
 function throwIfAborted(signal?: AbortSignal) {
@@ -102,6 +109,7 @@ export async function runAgentTurn(options: AgentTurnOptions): Promise<AgentTurn
   let text = '';
   let lookups = 0;
   let requests = 0;
+  let corrected = false;
 
   for (;;) {
     throwIfAborted(signal);
@@ -141,6 +149,18 @@ export async function runAgentTurn(options: AgentTurnOptions): Promise<AgentTurn
       (b): b is Extract<AiAssistantBlock, { type: 'tool_use' }> => b.type === 'tool_use',
     );
     if (result.stopReason !== 'tool_use' || toolChoice === 'none' || !calls.length) {
+      const correction =
+        corrected || result.stopReason !== 'end_turn' || calls.length || !result.content.length
+          ? null
+          : (options.check?.(text) ?? null);
+      if (correction !== null) {
+        corrected = true;
+        messages.push({ role: 'assistant', content: result.content });
+        messages.push({ role: 'user', content: [{ type: 'text', text: correction }] });
+        text = '';
+        emit({ type: 'restart' });
+        continue;
+      }
       return { text, stopReason: result.stopReason, lookups, requests, usage, toolsCalled };
     }
 

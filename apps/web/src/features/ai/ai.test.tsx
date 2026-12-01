@@ -1,6 +1,6 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { CHANGED_FILE_MARK } from '@streusel/prompts';
+import { CHANGED_FILE_MARK, NOT_APPLIED_MARK } from '@streusel/prompts';
 import { AiMessagesRequest } from '@streusel/shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -176,12 +176,109 @@ describe('chat', () => {
     const [body] = aiBodies(requests);
     expect(AiMessagesRequest.safeParse(body).success).toBe(true);
     expect(Object.keys(body!).sort()).toEqual(['messages', 'promptVersion']);
-    expect(body!.promptVersion).toBe('v5'); // the Create agent with labelled piano rolls (#54, #68, #84)
+    expect(body!.promptVersion).toBe('v6'); // the Create agent with targeted edits (#54, #68, #84, #171)
     expect(body!.messages).toHaveLength(1);
     expect(texts(body!, 0)).toEqual([
       expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),
       PROMPT,
     ]);
+  });
+
+  describe('targeted edits (#171)', () => {
+    const BEFORE = 'setcps(1)\n\nstack(\n  s("bd*4"),\n  s("hh*8"),\n)\n';
+    const AFTER = BEFORE.replace('hh*8', 'hh*16');
+    const block = (old: string, next: string) =>
+      `<edit>\n<old>\n${old}\n</old>\n<new>\n${next}\n</new>\n</edit>`;
+    const GOOD = `Busier hats.\n${block('  s("hh*8"),', '  s("hh*16"),')}`;
+    const BAD = `Wrong place.\n${block('  s("EDIT-SENTINEL"),', '  s("x"),')}`;
+
+    async function start(...list: ((init?: RequestInit) => Response)[]) {
+      const { requests } = fakeApi({ ai: replies(...list) });
+      const user = renderApp();
+      await screen.findByLabelText('Message');
+      setDoc(BEFORE);
+      return { requests, user };
+    }
+
+    it('touches only the changed text, keeps the cursor, and is one undo step', async () => {
+      const { user } = await start(aiStream([GOOD.slice(0, 20), GOOD.slice(20)]));
+      const cursor = BEFORE.indexOf('bd*4');
+      act(() => view().dispatch({ selection: { anchor: cursor } }));
+      const setState = vi.spyOn(EditorView.prototype, 'setState');
+      await send(user);
+      await screen.findByText('Changed the file');
+      expect(doc()).toBe(AFTER);
+      expect(view().state.selection.main.head).toBe(cursor);
+      expect(setState).not.toHaveBeenCalled(); // the editor isn't rebuilt
+      expect(view().state.facet(EditorState.readOnly)).toBe(false);
+      expect(conversation()).toHaveTextContent('Busier hats.');
+      expect(conversation()).not.toHaveTextContent('<edit>');
+
+      view().focus();
+      await user.keyboard('{Control>}z{/Control}');
+      expect(doc()).toBe(BEFORE);
+    });
+
+    it('Revert puts the file back', async () => {
+      const { user } = await start(aiStream([GOOD]));
+      await send(user);
+      await user.click(await screen.findByRole('button', { name: 'Revert this change' }));
+      expect(doc()).toBe(BEFORE);
+    });
+
+    it('edits that do not match are corrected once, showing only the new reply', async () => {
+      const { user, requests } = await start(aiStream([BAD]), aiStream([GOOD]));
+      await send(user);
+      await screen.findByText('Changed the file');
+      expect(doc()).toBe(AFTER);
+      expect(conversation()).not.toHaveTextContent('Wrong place.');
+      expect(aiCalls(requests)).toHaveLength(2);
+      const second = aiBodies(requests)[1]!;
+      expect(AiMessagesRequest.safeParse(second).success).toBe(true);
+      expect(texts(second, 2)[0]).toContain('is not in the file');
+    });
+
+    it('when the correction fails too, the file is unchanged and the chat and model are told', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { user, requests } = await start(aiStream([BAD]), aiStream([BAD]), aiStream(['Ok.']));
+      await send(user);
+      await screen.findByText(/didn’t match the file/);
+      expect(doc()).toBe(BEFORE);
+      expect(view().state.facet(EditorState.readOnly)).toBe(false);
+      expect(screen.queryByText('Changed the file')).not.toBeInTheDocument();
+      expect(aiCalls(requests)).toHaveLength(2);
+      expect(warn).toHaveBeenCalledWith('[streusel] AI edits not applied', {
+        kinds: ['not_found'],
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/SENTINEL/);
+
+      await send(user, 'again');
+      await screen.findByText('Ok.');
+      expect(texts(aiBodies(requests)[2]!, 1)[0]).toContain(NOT_APPLIED_MARK);
+    });
+
+    it.each([
+      ['inside an edit', `${GOOD}\n<edit>\n<old>\nsetcps`],
+      ['after an edit', GOOD],
+    ])('a reply cut off %s changes nothing and says so', async (_name, reply) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { user } = await start(aiStream([reply], 'max_tokens'));
+      await send(user);
+      await screen.findByText(/cut off, so its change wasn’t made/);
+      expect(doc()).toBe(BEFORE);
+      expect(screen.queryByText('Changed the file')).not.toBeInTheDocument();
+    });
+
+    it('is read-only once an edit starts, and Stop changes nothing', async () => {
+      const { user } = await start(hangingAiStream(`${GOOD}\n<edit>`));
+      await send(user);
+      await waitFor(() => expect(view().state.facet(EditorState.readOnly)).toBe(true));
+      expect(doc()).toBe(BEFORE);
+      await user.click(screen.getByRole('button', { name: 'Stop reply' }));
+      await screen.findByText('Stopped. The file is unchanged.');
+      expect(doc()).toBe(BEFORE);
+      expect(view().state.facet(EditorState.readOnly)).toBe(false);
+    });
   });
 
   it('handles lines and multi-byte characters split across chunks', async () => {

@@ -38,6 +38,10 @@ export interface ChatFixture extends FixtureBase {
    * from v5 it must be coloured and labelled (check 19).
    */
   pianoroll?: 'asked';
+  /** Check 20 (v6, #171): a small change to the file, which must come as targeted edits. */
+  targeted?: boolean;
+  /** Known-good v6 reply, for fixtures with `targeted` (`reference` is a whole-file reply). */
+  editReference?: string;
 }
 
 /** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */
@@ -63,6 +67,10 @@ export const isAgent = (f: Fixture): f is AgentFixture => f.mode === 'agent';
 /** Chat and agent fixtures both score a whole reply. */
 export const isConversation = (f: Fixture): f is ChatFixture | AgentFixture =>
   isChat(f) || isAgent(f);
+
+/** The known-good reply to score for a version. */
+export const referenceOf = (f: Fixture, version: string): string =>
+  isConversation(f) && version === 'v6' && f.editReference ? f.editReference : f.reference;
 
 export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 
