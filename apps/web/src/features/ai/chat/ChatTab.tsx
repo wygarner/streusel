@@ -12,6 +12,7 @@ import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
 import { classify, GENERATION_MESSAGES } from '../generate';
 import type { Chat } from './useChat';
+import { useFollowBottom } from './useFollowBottom';
 
 type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
 
@@ -66,6 +67,7 @@ export function ChatTab({
   const { status, retry } = useAiStatus(active);
   const [draft, setDraft] = useState('');
   const { messages, busy, error, trimmed } = chat;
+  const thread = useFollowBottom(chat);
   const ready = status === 'ready';
 
   const send = (e?: FormEvent) => {
@@ -118,8 +120,9 @@ export function ChatTab({
   }
 
   return (
-    <div className="flex min-h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+    // Only the thread scrolls. In a very short panel it keeps a minimum height and the tab scrolls too.
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           Messages and this file go through your Streusel server to Anthropic. Streusel saves none
           of it.
@@ -134,72 +137,83 @@ export function ChatTab({
         </Button>
       </div>
 
-      {trimmed && (
-        <p className="text-xs text-muted-foreground" role="status">
-          Older messages are no longer sent to the AI. Clear the chat to start fresh.
-        </p>
-      )}
+      <div
+        {...thread}
+        role="group"
+        aria-label="Chat thread"
+        tabIndex={0}
+        className="relative min-h-24 flex-1 space-y-3 overflow-y-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {trimmed && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Older messages are no longer sent to the AI. Clear the chat to start fresh.
+          </p>
+        )}
 
-      {messages.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Ask for something, like “add an open hi-hat on the off-beats”, “use the bassline from my
-          track Night drive” or “what does .jux do?”. The AI can look up sounds, your saved tracks,
-          the Strudel docs and example songs, but never changes them. Changes go straight into the
-          file, and you can undo them. Nothing plays until you press Play.
-        </p>
-      ) : (
-        <ol aria-label="Conversation" role="log" aria-live="polite" className="space-y-3">
-          {messages.map((m) => (
-            <li
-              key={m.id}
-              className={cn(
-                'rounded-md px-3 py-2 text-sm whitespace-pre-wrap break-words',
-                m.role === 'user' ? 'ml-6 bg-muted' : 'mr-6 border border-border',
-              )}
-            >
-              <span className="sr-only">{m.role === 'user' ? 'You: ' : 'AI: '}</span>
-              {m.activity && m.activity.length > 0 && (
-                <ul aria-label="Lookups" className="mb-1 space-y-0.5 text-xs text-muted-foreground">
-                  {m.activity.map((a) => (
-                    <li
-                      key={a.id}
-                      data-status={a.status}
-                      className={cn(a.status === 'failed' && 'text-destructive')}
-                    >
-                      {a.label}
-                      {a.status === 'running' && '…'}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {m.text ||
-                (m.streaming ? <span className="text-muted-foreground">Writing…</span> : null)}
-              {m.changedFile && (
-                <p className="mt-1 text-xs font-medium text-muted-foreground">Changed the file</p>
-              )}
-              {m.truncated && (
-                <p className="mt-1 text-xs text-destructive">
-                  The reply was cut off. Check the end of the file.
-                </p>
-              )}
-              {m.stopped && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Stopped. The file is unchanged.
-                </p>
-              )}
-              {chat.canRevert(m.id) && (
-                <Button size="sm" variant="outline" className="mt-2" onClick={chat.revert}>
-                  Revert this change
-                </Button>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
+        {messages.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Ask for something, like “add an open hi-hat on the off-beats”, “use the bassline from my
+            track Night drive” or “what does .jux do?”. The AI can look up sounds, your saved
+            tracks, the Strudel docs and example songs, but never changes them. Changes go straight
+            into the file, and you can undo them. Nothing plays until you press Play.
+          </p>
+        ) : (
+          <ol aria-label="Conversation" role="log" aria-live="polite" className="space-y-3">
+            {messages.map((m) => (
+              <li
+                key={m.id}
+                className={cn(
+                  'rounded-md px-3 py-2 text-sm whitespace-pre-wrap break-words',
+                  m.role === 'user' ? 'ml-6 bg-muted' : 'mr-6 border border-border',
+                )}
+              >
+                <span className="sr-only">{m.role === 'user' ? 'You: ' : 'AI: '}</span>
+                {m.activity && m.activity.length > 0 && (
+                  <ul
+                    aria-label="Lookups"
+                    className="mb-1 space-y-0.5 text-xs text-muted-foreground"
+                  >
+                    {m.activity.map((a) => (
+                      <li
+                        key={a.id}
+                        data-status={a.status}
+                        className={cn(a.status === 'failed' && 'text-destructive')}
+                      >
+                        {a.label}
+                        {a.status === 'running' && '…'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {m.text ||
+                  (m.streaming ? <span className="text-muted-foreground">Writing…</span> : null)}
+                {m.changedFile && (
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">Changed the file</p>
+                )}
+                {m.truncated && (
+                  <p className="mt-1 text-xs text-destructive">
+                    The reply was cut off. Check the end of the file.
+                  </p>
+                )}
+                {m.stopped && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Stopped. The file is unchanged.
+                  </p>
+                )}
+                {chat.canRevert(m.id) && (
+                  <Button size="sm" variant="outline" className="mt-2" onClick={chat.revert}>
+                    Revert this change
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
 
-      {error && <Alert>{GENERATION_MESSAGES[error]}</Alert>}
+        {error && <Alert>{GENERATION_MESSAGES[error]}</Alert>}
+      </div>
 
-      <form onSubmit={send} className="sticky bottom-0 mt-auto space-y-2 bg-card pt-2">
+      <form onSubmit={send} className="shrink-0 space-y-2">
         <label htmlFor="chat-message" className="sr-only">
           Message
         </label>

@@ -37,7 +37,8 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
 
 /**
  * Tab content that stays mounted while inactive (C18: each tab keeps its state), hidden with the
- * `hidden` attribute so assistive tech and tests see only the active tab.
+ * `hidden` attribute so assistive tech and tests see only the active tab. `relative`, so absolutely
+ * positioned content (`sr-only` text) scrolls with it instead of lengthening the page.
  */
 export function TabsContent({
   className,
@@ -50,7 +51,10 @@ export function TabsContent({
       forceMount
       value={value}
       hidden={!active}
-      className={cn('min-h-0 flex-1 overflow-auto p-4 focus-visible:outline-none', className)}
+      className={cn(
+        'relative min-h-0 flex-1 overflow-auto p-4 focus-visible:outline-none',
+        className,
+      )}
       {...props}
     />
   );

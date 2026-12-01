@@ -128,3 +128,155 @@ test('the app CSP blocks a direct browser call to the AI provider', async ({ pag
   expect(reached).toEqual([]);
   await expect.poll(() => cspViolations.length).toBeGreaterThan(0);
 });
+
+// Scrolling (#169). A real browser, because jsdom has no layout.
+const LINES = Array.from({ length: 12 }, (_, i) => `Line ${i} of a long reply.`).join('\n');
+
+/** Fakes the AI in the page, so a test decides when each part of a reply arrives. */
+async function openChat(page: Page) {
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: { configured: true } }));
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.includes('/api/ai/messages')) return real(input, init);
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          const w = window as unknown as Record<string, unknown>;
+          w.aiPush = (e: object) => c.enqueue(new TextEncoder().encode(`${JSON.stringify(e)}\n`));
+          w.aiClose = () => c.close();
+        },
+      });
+      const headers = { 'content-type': 'application/x-ndjson; charset=utf-8' };
+      return Promise.resolve(new Response(body, { status: 200, headers }));
+    };
+  });
+  await page.goto('/create');
+}
+
+const type = async (page: Page, text: string) => {
+  await page.getByLabel('Message', { exact: true }).fill(text);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Stop reply' })).toBeVisible();
+};
+
+const delta = (page: Page, text: string) =>
+  page.evaluate(
+    (t) =>
+      (window as unknown as { aiPush: (e: object) => void }).aiPush({
+        type: 'text_delta',
+        text: t,
+      }),
+    text,
+  );
+
+const finish = async (page: Page, text: string) => {
+  await page.evaluate((t) => {
+    const w = window as unknown as { aiPush: (e: object) => void; aiClose: () => void };
+    w.aiPush({
+      type: 'message',
+      content: [{ type: 'text', text: t }],
+      stopReason: 'end_turn',
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    w.aiClose();
+  }, text);
+};
+
+const thread = (page: Page) => page.getByRole('group', { name: 'Chat thread' });
+const fromBottom = (page: Page) =>
+  thread(page).evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
+const expectAtBottom = (page: Page) => expect.poll(() => fromBottom(page)).toBeLessThanOrEqual(1);
+const scrollToTop = async (page: Page) => {
+  await thread(page).evaluate((el) => (el.scrollTop = 0));
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+};
+
+/** Five long exchanges. */
+async function converse(page: Page) {
+  for (let i = 0; i < 5; i++) {
+    await type(page, `Question ${i}`);
+    await delta(page, LINES);
+    await finish(page, LINES);
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  }
+}
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 390, height: 700 },
+]) {
+  test(`at ${viewport.width} px a long chat scrolls only its thread, ending at the bottom`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await openChat(page);
+    if (viewport.width < 700) await page.getByRole('button', { name: 'Side panel' }).click();
+    await converse(page);
+    await expectAtBottom(page);
+
+    const layout = await page.evaluate(() => {
+      const form = document.querySelector('#chat-message')!.closest('form')!;
+      const panel = form.closest('[role="tabpanel"]')!;
+      const scroller = document.querySelector('[aria-label="Chat thread"]')!;
+      return {
+        page: document.scrollingElement!.scrollHeight - window.innerHeight,
+        panel: panel.scrollHeight - panel.clientHeight,
+        thread: scroller.scrollHeight - scroller.clientHeight,
+        gap: form.getBoundingClientRect().top - scroller.getBoundingClientRect().bottom,
+        below: window.innerHeight - form.getBoundingClientRect().bottom,
+      };
+    });
+    expect(layout.page).toBe(0);
+    expect(layout.panel).toBe(0);
+    expect(layout.thread).toBeGreaterThan(500);
+    expect(layout.gap).toBeGreaterThanOrEqual(0);
+    expect(layout.below).toBeGreaterThanOrEqual(0);
+  });
+}
+
+test('sending and a finished reply go to the bottom; scrolling up mid-reply is respected', async ({
+  page,
+}) => {
+  await openChat(page);
+  await converse(page);
+
+  await scrollToTop(page);
+  await type(page, 'One more');
+  await expectAtBottom(page);
+
+  // Follows the reply as it streams.
+  await delta(page, LINES);
+  await expect(thread(page).getByText('Line 11').last()).toBeInViewport();
+  await expectAtBottom(page);
+
+  // Not while the operator is reading something earlier.
+  await scrollToTop(page);
+  await delta(page, '\nSTILL STREAMING');
+  await expect(thread(page)).toContainText('STILL STREAMING');
+  expect(await thread(page).evaluate((el) => el.scrollTop)).toBe(0);
+
+  await finish(page, `${LINES}\nSTILL STREAMING`);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await expectAtBottom(page);
+});
+
+test('a reply that finishes while another tab is showing is at the bottom on return', async ({
+  page,
+}) => {
+  await openChat(page);
+  await converse(page);
+  await scrollToTop(page);
+  await type(page, 'One more');
+  await page.getByRole('tab', { name: 'Patterns' }).click();
+  await delta(page, LINES);
+  await finish(page, LINES);
+  await expect(
+    page.getByRole('button', { name: 'Send', exact: true, includeHidden: true }),
+  ).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expectAtBottom(page);
+});
