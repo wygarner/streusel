@@ -44,6 +44,18 @@ const calls = (requests: Recorded[]) =>
   requests.filter((r) => r.url !== '/api/ai/status').map((r) => `${r.method} ${r.url}`);
 const bodyOf = (r: Recorded) => JSON.parse(String(r.body)) as Record<string, string>;
 
+/**
+ * Waits for a track to finish opening. Open fetches, derives the URL token and only then navigates, so
+ * acting sooner would hit the previous page, or let the open land in a later test.
+ */
+async function opened(code: string) {
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/create');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+    expect(editorText()).toContain(code);
+  });
+}
+
 async function convert(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(screen.getByLabelText('Audio file')).toBeEnabled());
   await user.upload(
@@ -142,7 +154,7 @@ describe('auto-saving conversions to Imports', () => {
     await convert(user);
     await screen.findByText(/Saved to Imports as/);
     await user.click(screen.getByRole('button', { name: 'Open in Create' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    await opened('setcpm(120/4)');
     expect(screen.getByText(`Copy of import “${tracks.names('imports')[0]}”`)).toBeVisible();
     expect(editorText()).toContain('setcpm(120/4)');
   });
@@ -212,12 +224,13 @@ describe('saving from Create', () => {
 
   it('a Library track deleted elsewhere: Save keeps the code and asks for a name next time', async () => {
     fakeApi({
-      tracks: new FakeTracks({ library: [{ name: 'Gone', code: 'x' }] }),
+      tracks: new FakeTracks({ library: [{ name: 'Gone', code: 'gone code' }] }),
       trackReplies: { 'PUT /api/tracks/library/Gone': json({ error: 'not_found' }, 404) },
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const user = renderApp('/library');
     await user.click(await screen.findByRole('button', { name: 'Open Gone' }));
+    await opened('gone code');
     setEditor('changed');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('no longer exists');
@@ -393,7 +406,7 @@ describe('Library and Imports lists', () => {
         name: 'Leave without saving',
       }),
     );
-    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    await opened('s("bd")');
     expect(editorText()).toContain('s("bd")');
     expect(screen.getByText('Newer')).toBeVisible();
     expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
@@ -405,7 +418,7 @@ describe('Library and Imports lists', () => {
     const { requests, tracks } = fakeApi({ tracks: seeded() });
     const user = renderApp('/imports');
     await user.click(await screen.findByRole('button', { name: 'Open Import 2026-11-18 14.32' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    await opened('s("hh")');
     expect(screen.getByText('Copy of import “Import 2026-11-18 14.32”')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -427,6 +440,7 @@ describe('Library and Imports lists', () => {
     const { tracks } = fakeApi({ tracks: seeded() });
     const user = renderApp('/library');
     await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
+    await opened('s("bd")');
     await goTo(user, 'Library');
     await user.click(await screen.findByRole('button', { name: 'Rename Newer' }));
     const dialog = await screen.findByRole('dialog');
@@ -450,6 +464,7 @@ describe('Library and Imports lists', () => {
     const { tracks } = fakeApi({ tracks: seeded() });
     const user = renderApp('/library');
     await user.click(await screen.findByRole('button', { name: 'Open Newer' }));
+    await opened('s("bd")');
     await goTo(user, 'Library');
 
     await user.click(await screen.findByRole('button', { name: 'Delete Newer' }));
@@ -516,7 +531,7 @@ describe('privacy', () => {
     await convert(user);
     await screen.findByText(/Saved to Imports as/);
     await user.click(screen.getByRole('button', { name: 'Open in Create' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/create'));
+    await opened('setcpm(120/4)');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
