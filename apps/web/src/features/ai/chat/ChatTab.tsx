@@ -190,7 +190,14 @@ export function ChatTab({
                 {m.changedFile && (
                   <p className="mt-1 text-xs font-medium text-muted-foreground">Changed the file</p>
                 )}
-                {m.truncated && (
+                {m.notApplied && (
+                  <p className="mt-1 text-xs text-destructive">
+                    {m.truncated
+                      ? 'The reply was cut off, so its change wasn’t made. The file is unchanged.'
+                      : 'The change didn’t match the file, so it wasn’t made. The file is unchanged. Try asking again.'}
+                  </p>
+                )}
+                {m.truncated && !m.notApplied && (
                   <p className="mt-1 text-xs text-destructive">
                     The reply was cut off. Check the end of the file.
                   </p>

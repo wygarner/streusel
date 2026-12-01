@@ -9,5 +9,7 @@
     "instruments": ["sawtooth"],
     "keepInstruments": ["bd", "cp", "hh"]
   },
-  "reference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<file>\nsetcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n)\n</file>"
+  "reference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<file>\nsetcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n)\n</file>",
+  "targeted": true,
+  "editReference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<edit>\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n</new>\n</edit>"
 }

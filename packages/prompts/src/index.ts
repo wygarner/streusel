@@ -12,6 +12,8 @@ import { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 import { SYSTEM_V3 } from './v3/system.js';
 import { SYSTEM_V4 } from './v4/system.js';
 import { SYSTEM_V5 } from './v5/system.js';
+import { SYSTEM_V6 } from './v6/system.js';
+import { applyEdits, correctionMessage, EDIT_OPEN, splitEdits, type FileEdit } from './edits.js';
 import { TOOL_DEFINITIONS } from './tools.js';
 
 /**
@@ -23,12 +25,12 @@ export const PROMPT_VERSION = 'v1';
 export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
 /**
  * The version behind `buildAgentRequest`: the Create agent with read-only tools (#54), following the
- * Streusel code standard (#68), with coloured, labelled piano rolls (#84). The eval also scores v4 on
+ * Streusel code standard (#68), with coloured, labelled piano rolls (#84) and targeted edits (#171). The eval also scores v5 on
  * the same fixtures, reported separately.
  */
-export const AGENT_PROMPT_VERSION = 'v5' satisfies AiPromptVersion;
-/** The agent versions the eval scores (tools on). v3 stays servable by the API but is no longer scored. */
-export const AGENT_PROMPT_VERSIONS = ['v4', 'v5'] as const satisfies readonly AiPromptVersion[];
+export const AGENT_PROMPT_VERSION = 'v6' satisfies AiPromptVersion;
+/** The agent versions the eval scores (tools on). v3 and v4 stay servable by the API but are no longer scored. */
+export const AGENT_PROMPT_VERSIONS = ['v5', 'v6'] as const satisfies readonly AiPromptVersion[];
 export type AgentPromptVersion = (typeof AGENT_PROMPT_VERSIONS)[number];
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
@@ -80,6 +82,8 @@ export { FILE_CLOSE, FILE_OPEN, SYSTEM_V2 } from './v2/system.js';
 export { SYSTEM_V3 } from './v3/system.js';
 export { SYSTEM_V4 } from './v4/system.js';
 export { SYSTEM_V5 } from './v5/system.js';
+export { SYSTEM_V6 } from './v6/system.js';
+export * from './edits.js';
 export * from './tools.js';
 export * from './agent.js';
 
@@ -105,6 +109,8 @@ export interface ChatInput {
 export const CHAT_CONTEXT_BUDGET = AI_CONTEXT_BUDGET;
 
 export const CHANGED_FILE_MARK = '[changed the file]';
+/** Follows an earlier reply whose edits couldn't be applied, so the model doesn't think they were. */
+export const NOT_APPLIED_MARK = '[the change could not be applied; the file was not changed]';
 
 type ApiMessage = { role: 'user' | 'assistant'; content: { type: 'text'; text: string }[] };
 
@@ -177,6 +183,7 @@ const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string; tools: boolea
   v3: { system: SYSTEM_V3, tools: true },
   v4: { system: SYSTEM_V4, tools: true },
   v5: { system: SYSTEM_V5, tools: true },
+  v6: { system: SYSTEM_V6, tools: true },
 };
 
 /**
@@ -220,7 +227,7 @@ export function buildChatRequest(input: ChatInput): {
 }
 
 /**
- * Agent request for one turn (v5 by default; the eval also asks for v4): the same bounded, text-only conversation as v2 (earlier turns' tool
+ * Agent request for one turn (v6 by default; the eval also asks for v5): the same bounded, text-only conversation as v2 (earlier turns' tool
  * calls and results are not re-sent, A9), tagged with the agent's prompt version. A client sends it to
  * the local API, and `runAgentTurn` extends it with this turn's lookups.
  */
@@ -241,12 +248,15 @@ export interface ChatReply {
   message: string;
   /** The new file, or null when the reply doesn't change it. `complete` is false while streaming. */
   file: { code: string; complete: boolean } | null;
+  /** Targeted edits (v6), when the reply has any and no whole file. Apply with `applyEdits`. */
+  edits?: { list: (FileEdit | null)[]; complete: boolean };
 }
 
-/** Drops a trailing partial "<file>" tag (e.g. "<fi") from streaming text, so it never flashes in chat. */
+/** Drops a trailing partial "<file>" or "<edit>" tag (e.g. "<fi") from streaming text, so it never flashes in chat. */
 function withoutPartialOpen(text: string): string {
   for (let n = Math.min(FILE_OPEN.length - 1, text.length); n > 0; n--) {
-    if (FILE_OPEN.startsWith(text.slice(-n))) return text.slice(0, -n);
+    const end = text.slice(-n);
+    if (FILE_OPEN.startsWith(end) || EDIT_OPEN.startsWith(end)) return text.slice(0, -n);
   }
   return text;
 }
@@ -270,10 +280,34 @@ function cleanFile(raw: string, complete: boolean): string {
 }
 
 /**
- * Splits a (possibly still streaming) chat reply into its message and its file block. Only a literal
- * <file> tag counts as a file: a fenced code example in the message never changes the file.
+ * Splits a (possibly still streaming) chat reply into its message and its file or edit blocks. Only
+ * literal tags count: a fenced code example in the message never changes the file. A whole file wins
+ * over edits, since it stands on its own.
  */
 export function parseChatReply(text: string): ChatReply {
+  const { rest, list, complete } = splitEdits(text);
+  if ((list.length || !complete) && !text.includes(FILE_OPEN)) {
+    const message = withoutPartialOpen(rest)
+      .trim()
+      .replace(/\n{3,}/g, '\n\n');
+    return { message, file: null, edits: { list, complete } };
+  }
+  return parseFileReply(list.length || !complete ? rest : text);
+}
+
+/**
+ * The message to send back when a finished reply's edits can't be applied to `code`, or null when they
+ * can (or it has none). For `runAgentTurn`'s `check`.
+ */
+export function editCorrection(text: string, code: string): string | null {
+  const { edits } = parseChatReply(text);
+  if (!edits) return null;
+  const list = edits.complete ? edits.list : [...edits.list, null];
+  const result = applyEdits(code, list);
+  return result.ok ? null : correctionMessage(result.failures);
+}
+
+function parseFileReply(text: string): ChatReply {
   const open = text.indexOf(FILE_OPEN);
   if (open === -1) return { message: withoutPartialOpen(text).trim(), file: null };
   const before = text.slice(0, open);

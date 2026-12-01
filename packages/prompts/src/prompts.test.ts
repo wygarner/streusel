@@ -17,7 +17,14 @@ import {
 } from '../scripts/compile-prompts.mjs';
 import { loadCatalog } from './eval/catalog.js';
 import { checkOutput, noteToMidi, passed, scalePitchClasses } from './eval/checks.js';
-import { isAgent, isChat, isConversation, LIBRARY_DIR, loadFixtures } from './eval/fixtures.js';
+import {
+  isAgent,
+  isChat,
+  isConversation,
+  LIBRARY_DIR,
+  loadFixtures,
+  referenceOf,
+} from './eval/fixtures.js';
 import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
 import {
@@ -36,6 +43,8 @@ import {
   MAX_TOKENS,
   buildRequest,
   CHANGED_FILE_MARK,
+  EDIT_CLOSE,
+  EDIT_OPEN,
   CHAT_CONTEXT_BUDGET,
   DRUM_SOUNDS,
   EXTRA_SAMPLES,
@@ -50,6 +59,7 @@ import {
   SYSTEM_V3,
   SYSTEM_V4,
   SYSTEM_V5,
+  SYSTEM_V6,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -335,18 +345,21 @@ describe('eval fixtures and checks', () => {
     '%s: the reference output passes every check (the dry run)',
     async (_id, f) => {
       for (const version of versionsOf(f)) {
-        const score = await scoreOutput(f, f.reference, { catalog: loadCatalog(), version });
+        const score = await scoreOutput(f, referenceOf(f, version), {
+          catalog: loadCatalog(),
+          version,
+        });
         expect(score, `${version} ${JSON.stringify(score)}`).toSatisfy(scorePassed);
       }
     },
   );
 
-  it('scores agent and chat fixtures against v4 and v5 separately (#68, #84)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v4', 'v5']);
+  it('scores agent and chat fixtures against v5 and v6 separately (#84, #171)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v5', 'v6']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v4', 'v5']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v4', 'v5']);
+    expect(versionsOf(agent)).toEqual(['v5', 'v6']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v5', 'v6']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -500,6 +513,51 @@ describe('eval fixtures and checks', () => {
     expect(wrong).toMatchObject({ tempo: false, instruments: false, missingInstruments: ['hh'] });
     expect(passed(wrong)).toBe(false);
     expect((await checkOutput('setcps(1)\nsilence', {})).hasEvents).toBe(false);
+  });
+});
+
+describe('SYSTEM_V6 (v5 with targeted edits, #171)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V6)).toBe(
+      '692f9590e0da6c220ed1cc8638cc598664eebb41beac7469b4b3797825062264',
+    );
+  });
+
+  it('asks for edits to an existing file and uses the tags the parser reads', () => {
+    for (const tag of [
+      EDIT_OPEN,
+      EDIT_CLOSE,
+      '<old>',
+      '</old>',
+      '<new>',
+      '</new>',
+      FILE_OPEN,
+      FILE_CLOSE,
+    ])
+      expect(SYSTEM_V6).toContain(tag);
+    expect(SYSTEM_V6).not.toContain('The block replaces the whole file');
+    expect(SYSTEM_V6).not.toContain('only the <file> block changes');
+    // The same music and code sections as v5.
+    const sections = (t: string) =>
+      t.split('\n').filter((l) => /^# (?!How to reply|Tools)/.test(l));
+    expect(sections(SYSTEM_V6)).toEqual(sections(SYSTEM_V5));
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V6.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('check 20: a small change must come as edits that apply, on v6 only', async () => {
+    const f = loadFixtures().find((x) => x.id === 'chat-add-part')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    const whole = await score(f.reference, 'v6');
+    expect([whole.targeted, scorePassed(whole)]).toEqual([false, false]);
+    expect((await score(f.reference, 'v5')).targeted).toBeNull();
+    expect((await score(referenceOf(f, 'v6'), 'v6')).targeted).toBe(true);
+    const missed = await score('Ok.\n<edit><old>nope</old><new>s("bd")</new></edit>', 'v6');
+    expect([missed.file, scorePassed(missed)]).toEqual([false, false]);
   });
 });
 
@@ -690,25 +748,26 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v5 by default, v4 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v6 by default, v5 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v5');
+    expect(AGENT_PROMPT_VERSION).toBe('v6');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v4').request).toEqual({
-      promptVersion: 'v4',
+    expect(buildAgentRequest(input, 'v5').request).toEqual({
+      promptVersion: 'v5',
       messages: chat.messages,
     });
   });
 
-  it('v4 and v5 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4, v5 and v6 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
       ['v4', SYSTEM_V4],
       ['v5', SYSTEM_V5],
+      ['v6', SYSTEM_V6],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -730,7 +789,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V5, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V6, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([

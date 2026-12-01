@@ -1,4 +1,11 @@
-import { parseChatReply, type ChatTurn, type ToolInput } from '@streusel/prompts';
+import {
+  applyEdits,
+  NOT_APPLIED_MARK,
+  parseChatReply,
+  type ChatTurn,
+  type TextChange,
+  type ToolInput,
+} from '@streusel/prompts';
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { CatalogGroup } from '../../../protocol/player';
 import type { EditorHandle } from '../../editor/CodeEditor';
@@ -16,6 +23,8 @@ export interface ChatMessage {
   streaming?: boolean;
   /** Assistant only: the output limit cut the reply (and maybe the file) off. */
   truncated?: boolean;
+  /** Assistant only: the reply's edits didn't match the file, or were cut off; nothing changed (#171). */
+  notApplied?: boolean;
   /** Assistant only: the user pressed Stop; the file was put back. Not sent as context. */
   stopped?: boolean;
   /** Assistant only: one line per lookup (#54 A17). Shown only; never sent back or stored. */
@@ -32,8 +41,9 @@ interface LastChange {
  * The Create chat (#46, task brief C14–C16). The conversation lives only in this hook's memory: it
  * is never stored and is cleared by New, Open, Clear chat or a reload. Each turn sends the conversation
  * and the editor's current file through the local Streusel API to Anthropic (#57); the API keeps
- * nothing after the request. A reply with a <file> block streams into the editor (read-only meanwhile)
- * and lands as one undo step; it never plays. The agent can look things up with read-only tools
+ * nothing after the request. A reply's <edit> blocks change only the text they name (#171); a <file>
+ * block, for a new or fully reworked file, streams into the editor. The editor is read-only meanwhile,
+ * and either lands as one undo step; it never plays. The agent can look things up with read-only tools
  * (#54): sounds, saved files, the Strudel docs and example songs; each lookup shows an activity line.
  */
 export function useChat({
@@ -69,7 +79,11 @@ export function useChat({
         .map((m) =>
           m.role === 'user'
             ? { role: 'user', text: m.text }
-            : { role: 'assistant', text: m.text, changedFile: m.changedFile },
+            : {
+                role: 'assistant',
+                text: m.notApplied ? `${m.text}\n\n${NOT_APPLIED_MARK}`.trim() : m.text,
+                changedFile: m.changedFile,
+              },
         );
       const userId = nextId.current++;
       const replyId = nextId.current++;
@@ -86,6 +100,11 @@ export function useChat({
       abort.current = controller;
       const before = getCode();
       let began = false;
+      const begin = () => {
+        if (began) return;
+        editor.current?.beginAi();
+        began = true;
+      };
 
       const activity: Activity[] = [];
       const inputs = new Map<string, ToolInput>();
@@ -100,12 +119,9 @@ export function useChat({
         const reply = parseChatReply(full);
         update(replyId, { text: reply.message });
         if (reply.file) {
-          if (!began) {
-            editor.current?.beginAi();
-            began = true;
-          }
+          begin();
           editor.current?.streamAi(reply.file.code);
-        }
+        } else if (reply.edits) begin();
       };
 
       try {
@@ -114,6 +130,7 @@ export function useChat({
           {
             executors: createExecutors({ catalog }),
             signal: controller.signal,
+            currentFile: getCode,
             onEvent: (event) => {
               if (!alive()) return;
               if (event.type === 'text') onText(event.text);
@@ -140,11 +157,29 @@ export function useChat({
         );
         if (!alive()) return;
         const reply = parseChatReply(result.text);
-        const code = reply.file?.code ?? '';
-        const changed = began && code.trim() !== '' && code !== before;
+        let code = reply.file?.code ?? '';
+        let base = before;
+        let changes: TextChange[] | undefined;
+        let notApplied = false;
+        if (reply.edits) {
+          // Read-only since the first edit, so this is what the edits were checked against.
+          base = getCode();
+          const edits = reply.edits.complete ? reply.edits.list : [...reply.edits.list, null];
+          const applied = applyEdits(base, edits);
+          // All or nothing: edits after a cut-off are missing, so the ones before it don't apply either.
+          notApplied = !applied.ok || result.truncated;
+          if (applied.ok && !notApplied) ({ code, changes } = applied);
+          if (!applied.ok)
+            // Categories only: never the edits or the file.
+            console.warn('[streusel] AI edits not applied', {
+              kinds: applied.failures.map((f) => f.kind),
+            });
+        }
+        const changed =
+          began && !notApplied && code !== base && (changes !== undefined || code.trim() !== '');
         if (changed) {
-          editor.current?.commitAi(code);
-          setLastChange({ messageId: replyId, before });
+          editor.current?.commitAi(code, changes);
+          setLastChange({ messageId: replyId, before: base });
         } else if (began) {
           editor.current?.cancelAi();
         }
@@ -153,6 +188,7 @@ export function useChat({
           changedFile: changed,
           streaming: false,
           truncated: result.truncated,
+          notApplied,
         });
         setTrimmed(result.trimmed);
       } catch (e) {

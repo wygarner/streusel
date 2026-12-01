@@ -1,8 +1,8 @@
 // Prompt eval: `pnpm --filter @streusel/prompts eval [-- --dry-run] [-- --only <id>] [-- --repeat 3]`.
 // Live runs call Anthropic with ANTHROPIC_API_KEY using the same requests the app sends: `buildRequest`
 // (v1) for new/edit fixtures, `buildChatRequest` (v2) for chat fixtures, and the agent loop
-// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v3 and v4) for chat and agent
-// fixtures, with checks 15–18 (the code standard, #68) on v4 replies to fixtures that set `standard`,
+// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v5 and v6) for chat and agent
+// fixtures, with checks 15–18 (the code standard, #68) on their replies to fixtures that set `standard`,
 // and fixture executors behind the tools (task brief A19).
 // Non-blocking in CI: the exit code is 0 unless the harness itself breaks. Prints fixture ids and
 // scores only (fixtures are repo data, never user data); never prints the key or song code.
@@ -16,6 +16,7 @@ import {
   buildChatRequest,
   buildProviderRequest,
   buildRequest,
+  editCorrection,
   extractCode,
   runAgentTurn,
   type AgentStream,
@@ -26,6 +27,7 @@ import {
   isAgent,
   isChat,
   loadFixtures,
+  referenceOf,
   type AgentFixture,
   type ChatFixture,
   type Fixture,
@@ -102,6 +104,7 @@ async function generate(
       request,
       stream: providerStream(client),
       executors: fixtureExecutors(isAgent(f) ? f : {}, catalog),
+      check: (text) => editCorrection(text, conversation.currentCode),
     });
     return {
       output: turn.text,
@@ -147,7 +150,7 @@ async function main() {
         try {
           const out: Output = client
             ? await generate(client, fixture, version, catalog)
-            : { output: fixture.reference, stop: null };
+            : { output: referenceOf(fixture, version), stop: null };
           row.stopReason = out.stop;
           if (out.lookups !== undefined) row.lookups = out.lookups;
           row.score = await scoreOutput(fixture, out.output, {

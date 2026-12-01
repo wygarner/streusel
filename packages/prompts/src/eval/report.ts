@@ -29,8 +29,8 @@ export interface Row {
 const mark = (v: boolean | null) => (v === null ? '–' : v ? '✅' : '❌');
 
 /**
- * The prompt versions a fixture is scored against: v1 for new/edit; v2 and every agent version (v3,
- * v4) for chat fixtures; the agent versions for agent fixtures, so v4 is compared with v3 (#68).
+ * The prompt versions a fixture is scored against: v1 for new/edit; v2 and every agent version
+ * for chat fixtures; the agent versions for agent fixtures, so the last two are compared.
  */
 export const versionsOf = (f: Fixture): string[] =>
   isAgent(f)
@@ -82,6 +82,8 @@ function versionTable(version: string, rows: Row[]): string[] {
   if (standardCols) head.push('Standard', 'Colours', 'Sliders', 'Style kept');
   const rollCol = rows.some((r) => r.score?.check && r.score.check.labelledRoll !== null);
   if (rollCol) head.push('Labelled roll');
+  const editCol = rows.some((r) => r.score && r.score.targeted !== null);
+  if (editCol) head.push('Targeted');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -107,8 +109,8 @@ function versionTable(version: string, rows: Row[]): string[] {
       c?.sliderCount ? `${c.sliderCount} sliders` : '',
       r.score?.file === false
         ? isConversation(r.fixture) && r.fixture.expectFile
-          ? 'no file block'
-          : 'unexpected file block'
+          ? 'no file change'
+          : 'unexpected file change'
         : '',
       (r.error ?? c?.error ?? '').slice(0, 120).replace(/\|/g, '\\|').replace(/\n/g, ' '),
       `${r.seconds}s`,
@@ -140,6 +142,7 @@ function versionTable(version: string, rows: Row[]): string[] {
     if (standardCols)
       cells.push(opt(c?.standard), opt(c?.colors), opt(c?.sliders), opt(c?.keptStyle));
     if (rollCol) cells.push(opt(c?.labelledRoll));
+    if (editCol) cells.push(mark(r.score?.targeted ?? null));
     cells.push(notes);
     lines.push(`| ${cells.join(' | ')} |`);
   }

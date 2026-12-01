@@ -105,7 +105,9 @@ Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own
   - With every message, the agent gets the conversation so far plus the **current contents of the file**, including any edits the user made by hand since the last turn.
   - It gets nothing else: no other tracks, patterns or imports, no track names, and no sound list beyond what the versioned prompts already contain.
 - **The agent edits the file directly.**
-  - When a reply changes the code, the new code streams into the editor as it does today, and the reply says briefly what changed.
+  - **Changes to an existing file are targeted** (#171): the agent edits only the places it needs to, and everything else, including the cursor and scroll position, stays as it is. A reply's edits apply together when it finishes, or not at all. The reply says briefly what changed.
+  - The agent writes the whole file only when it is empty, or when the user asks to start over, for a different track, or for a rework of all of it. That code streams into the editor.
+  - If the edits don't match the file, the agent gets one automatic chance to correct them. If they still don't match, or the reply is cut off, the file is unchanged and the chat says so.
   - The agent can also reply without changing the code, for example to answer a question about the pattern. The file is then left untouched.
 - **Starting from an empty file.** If the file is empty, the agent writes a new track. This replaces today's "new track" and "edit current pattern" modes: the user no longer picks a mode.
 - **Undo.**

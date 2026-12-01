@@ -1,6 +1,7 @@
 import {
   AgentAborted,
   buildAgentRequest,
+  editCorrection,
   runAgentTurn,
   type ChatInput,
   type ToolExecutors,
@@ -67,7 +68,7 @@ export function aiStream(
 }
 
 export interface ChatResult {
-  /** The whole reply text (message and any <file> block). */
+  /** The whole reply text (message and any <edit> or <file> blocks). */
   text: string;
   /** True when the model hit its output limit: a file may be cut off. */
   truncated: boolean;
@@ -83,10 +84,10 @@ export type TurnEvent =
   | { type: 'lookup-failed'; id: string; tool: AiToolName; kind: ToolFailure };
 
 /**
- * One Create agent turn (#54, prompt v5: the code standard, #68, with labelled piano rolls, #84): the shared tool loop, streamed
+ * One Create agent turn (#54, prompt v6: the code standard, #68, labelled piano rolls, #84, targeted edits, #171): the shared tool loop, streamed
  * through the local Streusel API, which holds the key and calls Anthropic (#57). The executors are
  * read-only and nothing here touches the player. `text` events carry the whole reply so far; the caller
- * splits it with `parseChatReply`.
+ * splits it with `parseChatReply`. Edits that don't match `currentFile()` are sent back for correction once.
  */
 export async function streamAgentTurn(
   input: ChatInput,
@@ -94,7 +95,14 @@ export async function streamAgentTurn(
     executors,
     onEvent,
     signal,
-  }: { executors: ToolExecutors; onEvent: (event: TurnEvent) => void; signal?: AbortSignal },
+    currentFile,
+  }: {
+    executors: ToolExecutors;
+    onEvent: (event: TurnEvent) => void;
+    signal?: AbortSignal;
+    /** The editor's contents now, which edits must match. */
+    currentFile: () => string;
+  },
 ): Promise<ChatResult> {
   const { request, trimmed } = buildAgentRequest(input);
   let text = '';
@@ -104,9 +112,13 @@ export async function streamAgentTurn(
       stream: aiStream,
       executors,
       signal,
+      check: (reply) => editCorrection(reply, currentFile()),
       onEvent: (event) => {
         if (event.type === 'text') {
           text += event.text;
+          onEvent({ type: 'text', text });
+        } else if (event.type === 'restart') {
+          text = '';
           onEvent({ type: 'text', text });
         } else if (event.type === 'lookup-done') onEvent({ type: 'lookup-done', id: event.id });
         else onEvent(event);
