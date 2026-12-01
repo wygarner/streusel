@@ -10,7 +10,14 @@ import {
   overwriteLibraryTrack,
   renameTrack,
 } from '../../api/tracks';
-import { createPath, navigate, replace, routeFromPath, type CreateTarget } from '../../lib/router';
+import {
+  createPath,
+  navigate,
+  navigationSettled,
+  replace,
+  routeFromPath,
+  type CreateTarget,
+} from '../../lib/router';
 import { logTrackFailure, trackErrorMessage } from './messages';
 import { NameDialog, type NameRequest } from './NameDialog';
 import { importCopyName, trackName } from './names';
@@ -94,6 +101,9 @@ export function useTracks({
   const dirty = isDirty(current, code, starterCode);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const loadIdRef = useRef(loadId);
+  loadIdRef.current = loadId;
+  const openRequest = useRef(0);
 
   const bump = useCallback(() => setSavedVersion((v) => v + 1), []);
 
@@ -266,14 +276,34 @@ export function useTracks({
     replace(createPath());
   }, [confirmDiscard, loaded, starterCode]);
 
-  /** Loads a saved track into Create (a copy, for an import) and goes there. Never plays it. */
+  /**
+   * Loads a saved track into Create (a copy, for an import) and goes there. Never plays it. The user
+   * can keep working while it loads (#165): a later Open replaces this one, going to another page
+   * cancels it, and unsaved work it hasn't already asked about is never replaced without asking.
+   */
   const open = useCallback(
     async (section: TrackSection, name: string): Promise<ClientErrorCode | null> => {
       if (!(await confirmDiscard())) return null;
+      const request = ++openRequest.current;
+      const from = routeFromPath(window.location.pathname);
+      // The unsaved work the user has agreed to lose, if any.
+      const unsaved = () =>
+        dirtyRef.current ? { code: codeRef.current, loadId: loadIdRef.current } : null;
+      let agreed = unsaved();
       try {
         const track = await getTrack(section, name);
         const urlSection = section as UrlTrackSection;
         const token = await trackToken(urlSection, track.name);
+        for (;;) {
+          await navigationSettled();
+          if (openRequest.current !== request) return null;
+          const route = routeFromPath(window.location.pathname);
+          if (route !== from && route !== 'create') return null;
+          const now = unsaved();
+          if (!now || (agreed?.code === now.code && agreed.loadId === now.loadId)) break;
+          if (!(await confirmDiscard())) return null;
+          agreed = now;
+        }
         setCode(track.code);
         setCurrent(
           section === 'imports'

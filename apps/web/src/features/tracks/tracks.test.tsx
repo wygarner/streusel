@@ -359,6 +359,168 @@ describe('Create track URLs', () => {
   });
 });
 
+describe('a track that is slow to open (#165)', () => {
+  /** Opens `Slow` from Library, held back until `arrive()`. */
+  async function openSlow(prepare?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>) {
+    fakeApi({
+      tracks: new FakeTracks({
+        library: [
+          { name: 'Slow', code: 'slow code' },
+          { name: 'Quick', code: 'quick code' },
+        ],
+      }),
+    });
+    const api = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let delivered = 0;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/tracks/library/Slow') {
+        await held;
+        delivered += 1;
+      }
+      return api(input, init);
+    });
+    const user = renderApp(prepare ? '/create' : '/library');
+    if (prepare) await prepare(user);
+    await user.click(await screen.findByRole('button', { name: 'Open Slow' }));
+    /** Delivers the track and lets Open do everything it can without the user. */
+    const arrive = async () => {
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(delivered).toBe(1);
+    };
+    return { user, arrive };
+  }
+
+  const goToCreate = async (user: ReturnType<typeof userEvent.setup>) => {
+    await goTo(user, 'Create');
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeVisible();
+  };
+  const confirmButton = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+
+  it('asks before replacing edits made meanwhile; Stay keeps them', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    setEditor('my edit');
+    await arrive();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Discard unsaved changes?');
+    expect(editorText()).toContain('my edit');
+    await confirmButton(user, 'Stay');
+    expect(editorText()).toContain('my edit');
+    expect(screen.getByText(/Unsaved changes/)).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe('/create');
+  });
+
+  it('asks before replacing edits made meanwhile; Leave without saving opens the track', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    setEditor('my edit');
+    await arrive();
+    await confirmButton(user, 'Leave without saving');
+    await opened('slow code');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+  });
+
+  it('is cancelled by going to another page', async () => {
+    const { user, arrive } = await openSlow();
+    const before = editorText();
+    await goTo(user, 'Sounds');
+    await waitFor(() => expect(window.location.pathname).toBe('/sounds'));
+    await arrive();
+    expect(window.location.pathname).toBe('/sounds');
+    expect(editorText()).toBe(before);
+  });
+
+  it('does not ask when Create is unchanged', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    await arrive();
+    await opened('slow code');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('does not ask twice about the same changes', async () => {
+    const { user, arrive } = await openSlow(async (user) => {
+      setEditor('my edit');
+      await goTo(user, 'Library');
+      await confirmButton(user, 'Leave without saving');
+    });
+    await confirmButton(user, 'Leave without saving');
+    await arrive();
+    await opened('slow code');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('asks again if changes were agreed to and more were made', async () => {
+    const { user, arrive } = await openSlow(async (user) => {
+      setEditor('my edit');
+      await goTo(user, 'Library');
+      await confirmButton(user, 'Leave without saving');
+    });
+    await confirmButton(user, 'Leave without saving');
+    await goToCreate(user);
+    setEditor('my second edit');
+    await arrive();
+    await confirmButton(user, 'Stay');
+    expect(editorText()).toContain('my second edit');
+  });
+
+  it('waits for a leave-page question instead of replacing it', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    setEditor('my edit');
+    await goTo(user, 'Sounds');
+    await screen.findByRole('alertdialog');
+    await arrive();
+    await confirmButton(user, 'Leave without saving');
+    await waitFor(() => expect(window.location.pathname).toBe('/sounds'));
+    // The question is answered, the open is cancelled, and navigation still works.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(editorText()).toContain('my edit');
+    await goToCreate(user);
+    expect(editorText()).toContain('my edit');
+  });
+
+  it('asks after Stay on a leave-page question', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    setEditor('my edit');
+    await goTo(user, 'Sounds');
+    await screen.findByRole('alertdialog');
+    await arrive();
+    await confirmButton(user, 'Stay');
+    await confirmButton(user, 'Leave without saving');
+    await opened('slow code');
+  });
+
+  it('asks after another question, without replacing it', async () => {
+    const { user, arrive } = await openSlow();
+    await goToCreate(user);
+    setEditor('my edit');
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await screen.findByRole('alertdialog');
+    await arrive();
+    await confirmButton(user, 'Stay');
+    await confirmButton(user, 'Stay');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(editorText()).toContain('my edit');
+  });
+
+  it('is replaced by a later Open', async () => {
+    const { user, arrive } = await openSlow();
+    await user.click(screen.getByRole('button', { name: 'Open Quick' }));
+    await opened('quick code');
+    await arrive();
+    expect(editorText()).toContain('quick code');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('Library and Imports lists', () => {
   const seeded = () =>
     new FakeTracks({
