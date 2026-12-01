@@ -211,6 +211,10 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 
 Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel/product-brief.md).
 
+### Seek bar
+
+*Proposed 2026-12-01, [#173](https://github.com/wygarner/streusel/issues/173); not yet implemented.* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
