@@ -1,5 +1,6 @@
 import type { TrackClock } from '@streusel/pattern-gen';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -20,7 +21,7 @@ import {
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
 import { SeekBar } from '../player/SeekBar';
-import { barOf, parseSongMap } from '../player/songMap';
+import { barOf, parseSongMap, sectionAt, type SongMap } from '../player/songMap';
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
@@ -107,6 +108,7 @@ export function PatternPanel({
     play,
     pause,
     seek,
+    setLoop,
     position,
     mode,
     held,
@@ -173,16 +175,49 @@ export function PatternPanel({
     const bar = before === null ? barOf(held) : barOf(held) % before;
     if (bar >= mapBars) seek(0);
   }, [mapBars, mode, held, seek]);
-  // Open and New end a pause and forget a chosen start; a playing track plays on, as before.
+  // Looping is the user's choice; the range is whichever section the track is in.
+  const [looping, setLooping] = useState(false);
+  const loopFor = useCallback((map: SongMap | null, bar: number) => {
+    const s = map ? sectionAt(map, bar) : undefined;
+    return s ? { start: s.start, end: s.start + s.bars } : null;
+  }, []);
+  const seekBar = (bar: number) => seek(bar, looping ? loopFor(songMap, bar) : null);
+  /** Loops the section the track is in. Past the map's last bar, it first returns to the first pass. */
+  const loopHere = useCallback(
+    (map: SongMap) => {
+      const at = barOf(position().cycle);
+      const range = loopFor(map, at % map.bars);
+      if (at < map.bars) setLoop(range);
+      else seek(at % map.bars, range);
+    },
+    [loopFor, position, seek, setLoop],
+  );
+  const toggleLoop = () => {
+    if (looping || !songMap) setLoop(null);
+    else loopHere(songMap);
+    setLooping(!looping);
+  };
+  // The sections changed under the loop (an edit while not playing, or Update). After the effect above.
+  const loopingRef = useRef(looping);
+  loopingRef.current = looping;
+  useEffect(() => {
+    if (!loopingRef.current) return;
+    if (songMap) loopHere(songMap);
+    else setLoop(null);
+  }, [songMap, loopHere, setLoop]);
+  // Open and New end a pause, a loop and a chosen start; a playing track plays on.
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const loaded = useRef(resetKey);
   useEffect(() => {
     if (loaded.current === resetKey) return;
     loaded.current = resetKey;
+    setLooping(false);
+    loopingRef.current = false;
+    setLoop(null);
     if (modeRef.current === 'paused') stop();
     else if (modeRef.current === 'stopped') seek(0);
-  }, [resetKey, stop, seek]);
+  }, [resetKey, stop, seek, setLoop]);
 
   const copy = async () => {
     try {
@@ -274,7 +309,9 @@ export function PatternPanel({
           moving={mode === 'playing'}
           resetKey={`${resetKey ?? 0}:${mode === 'stopped'}`}
           position={position}
-          onSeek={seek}
+          onSeek={seekBar}
+          looping={looping}
+          onToggleLoop={toggleLoop}
         />
       )}
       {status.kind === 'error' && (

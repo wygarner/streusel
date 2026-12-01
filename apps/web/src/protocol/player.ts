@@ -156,6 +156,10 @@ export type TakeMessage = z.infer<typeof TakeMessage>;
 export const MAX_CLOCK_CYCLE = 1e7;
 export const MAX_CLOCK_CPS = 10;
 const cycle = z.number().finite().min(0).max(MAX_CLOCK_CYCLE);
+/** A looped section: whole cycles `[start, end)`. */
+const loop = z
+  .object({ start: cycle.int(), end: cycle.int() })
+  .refine((r) => r.start < r.end, { message: 'bad loop' });
 
 /** Parent → player. Only editor text, and numbers taken from it, ever cross: never keys, tokens, or app state. */
 export const ParentToPlayer = z.discriminatedUnion('type', [
@@ -166,11 +170,15 @@ export const ParentToPlayer = z.discriminatedUnion('type', [
     id,
     code: z.string().max(MAX_CODE_CHARS),
     from: cycle.optional(),
+    /** The section to loop. Like `from`, ignored when a track is already playing. */
+    loop: loop.optional(),
   }),
   /** Holds Create's playing track (#173), answered by `paused`. A player with none ignores it. */
   z.object({ v, type: z.literal('pause') }),
   /** Moves Create's playing track to a cycle, without re-evaluating (#173). */
-  z.object({ v, type: z.literal('seek'), cycle }),
+  z.object({ v, type: z.literal('seek'), cycle, loop: loop.nullable() }),
+  /** Loops a section of Create's playing track from where it is, or stops looping. */
+  z.object({ v, type: z.literal('loop'), loop: loop.nullable() }),
   z.object({ v, type: z.literal('preview'), id, group: GroupId, name: SoundName }),
   z.object({ v, type: z.literal('stop') }),
   /** A dragged slider's new value. Create's player only; the preview players ignore it. */
@@ -243,7 +251,7 @@ export const PlayerToParent = z.discriminatedUnion('type', [
   }),
   /**
    * Where Create's playing track is (#119), sent only by Create's player while an evaluation plays:
-   * `cycle` is heard at epoch ms `at`, at `cps` cycles per second. Untrusted numbers: Keys uses them only
+   * `cycle` is heard at epoch ms `at`, at `cps` cycles per second. A loop doesn't reset it. Untrusted numbers: Keys uses them only
    * to place a clip's default start on the track's bar line.
    */
   z.object({

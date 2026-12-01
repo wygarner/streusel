@@ -40,6 +40,8 @@ import {
 import { trackClock } from './clock';
 import { activeRanges, rangesKey } from './highlights';
 import { KeysVoices, Metronome } from './keys';
+import { inLoop, songCycle, type LoopRange } from '../protocol/loop';
+import { getLoop, looped, setLoop } from './loop';
 import { hasTicked, heldCycle, isStarted, seekTo, startFrom } from './transport';
 
 type SoundData = {
@@ -200,6 +202,7 @@ function clearHighlights(): void {
 const drawer = createDrawer(postHighlights);
 const repl = webaudio.webaudioRepl({
   transpiler,
+  editPattern: looped,
   onEvalError: (error: unknown) => {
     lastEvalError = error;
   },
@@ -300,7 +303,10 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   );
   const from = msg.from ?? 0;
   const starting = !isStarted(repl.scheduler);
-  if (starting) startFrom(repl.scheduler, from);
+  if (starting) {
+    startFrom(repl.scheduler, from);
+    setLoop(msg.loop ?? null);
+  }
   await repl.evaluate(msg.code);
   if (lastEvalError) {
     // A failed Resume leaves the track paused: no visual may run on with the scheduler stopped.
@@ -336,11 +342,29 @@ async function afterJump(): Promise<void> {
   redrawVisuals();
   postClock();
 }
-function seek(cycle: number): void {
+function seek(cycle: number, range: LoopRange | null): void {
   // Only Create's player ever has an evaluation, so preview-only players ignore this.
   if (highlightId === null || !isStarted(repl.scheduler)) return;
-  if (seekTo(repl.scheduler, cycle)) void afterJump();
-  else console.warn('Seek unavailable');
+  if (!seekTo(repl.scheduler, cycle)) {
+    console.warn('Seek unavailable');
+    return;
+  }
+  setLoop(range);
+  void afterJump();
+}
+/** Changes the loop without losing the place: the clock moves only if the song's place needs it to. */
+function changeLoop(range: LoopRange | null): void {
+  if (highlightId === null || !isStarted(repl.scheduler)) return;
+  const clock = heldCycle(repl.scheduler);
+  if (clock === null) {
+    console.warn('Seek unavailable');
+    return;
+  }
+  const place = songCycle(clock, getLoop());
+  const target = range && !inLoop(place, range) ? range.start : place;
+  setLoop(range);
+  if (target !== clock) seekTo(repl.scheduler, target);
+  void afterJump();
 }
 function pause(): void {
   if (highlightId === null || !isStarted(repl.scheduler)) return;
@@ -354,12 +378,13 @@ function pause(): void {
   paused = true;
   repl.stop();
   freezeVisuals();
-  post({ v: 1, type: 'paused', id: highlightId, cycle });
+  post({ v: 1, type: 'paused', id: highlightId, cycle: songCycle(cycle, getLoop()) });
 }
 function stopAll(): void {
   fixedGeneration++;
   jump++;
   paused = false;
+  setLoop(null);
   pending = null;
   waitingMetronome = null;
   endNotes();
@@ -644,7 +669,11 @@ window.addEventListener('message', (event) => {
     return;
   }
   if (msg.type === 'seek') {
-    seek(msg.cycle);
+    seek(msg.cycle, msg.loop);
+    return;
+  }
+  if (msg.type === 'loop') {
+    changeLoop(msg.loop);
     return;
   }
   if (msg.type === 'pause') {

@@ -53,4 +53,4 @@ pnpm exec eslint apps packages && pnpm exec prettier --check apps docs tasks
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product specification | `docs/create-seek-bar-product-brief` | `develop` | Refs #173 | Merged: [#174](https://github.com/wygarner/streusel/pull/174) |
-| Plan and implementation | `enhancement/173-create-seek-bar` | `develop` | Completes the Issue (closing keyword only in that PR) | Open |
+| Plan and implementation | `enhancement/173-create-seek-bar` | `develop` | Completes the Issue (closing keyword only in that PR) | Merged: [#175](https://github.com/wygarner/streusel/pull/175) |

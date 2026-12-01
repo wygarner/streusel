@@ -6,6 +6,7 @@ import * as core from '@strudel/core';
 import * as draw from '@strudel/draw';
 import { registerWidgetType } from '@strudel/transpiler';
 import { STRUDEL_VISUALS } from '@streusel/shared';
+import { looped } from './loop';
 import { MAX_SLIDERS, SliderSpec, type SliderId } from '../protocol/player';
 
 /** The most inline (`._pianoroll()`) visuals drawn at once; each gets an equal-height row. */
@@ -34,10 +35,12 @@ function recordDraws(): void {
   if (typeof original !== 'function') return;
   proto.draw = function (this: core.Pattern, ...args: unknown[]) {
     const id = (args[1] as { id?: unknown } | undefined)?.id ?? 1;
-    const run = () => original.apply(this, args);
-    const result = run();
-    draws.set(id, () => void run());
-    return result;
+    // It queries the pattern itself, so it needs the loop too. Returns the pattern as it was.
+    const view = looped(this);
+    const run = () => void original.apply(view, args);
+    run();
+    draws.set(id, run);
+    return this;
   };
 }
 
