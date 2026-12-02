@@ -57,7 +57,7 @@ The single operator writing or editing Strudel code in Create, from beginners le
 
 - Guides, workshop, recipes and "understand" pages (they may come later).
 - Playing or previewing examples from the tab.
-- Looking up the function under the editor cursor, hover tooltips or autocomplete in the editor (possible later work).
+- Looking up the function under the editor cursor, hover tooltips or autocomplete in the editor (possible later work). Hover help is now specified separately: [Editor hover docs](../editor-hover-docs/README.md) (#178).
 - Fetching anything from strudel.cc or any other site. Content is bundled and works offline.
 - Documentation for Streusel itself, or for packages the player doesn't load (MIDI/OSC, Hydra, Csound and so on).
 - Editing, bookmarking or annotating reference entries.
