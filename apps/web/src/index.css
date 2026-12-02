@@ -21,6 +21,9 @@
   --code-local: #3300aa;
   --code-keyword: #770088;
   --code-number: #116644;
+  --code-string: #aa1111;
+  --code-string-special: #ee4400;
+  --code-atom: #221199;
   /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
   --code-heading: #a21caf;
 }
@@ -44,6 +47,9 @@
     --code-local: #a5b4fc;
     --code-keyword: #c4b5fd;
     --code-number: #86efac;
+    --code-string: #fca5a5;
+    --code-string-special: #fdba74;
+    --code-atom: #67e8f9;
     --code-heading: #f0abfc;
   }
 }

@@ -2,7 +2,7 @@ import { defaultHighlightStyle } from '@codemirror/language';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OVERRIDES, overrideFor, streuselHighlightStyle } from './highlight-style';
+import { ADDITIONS, OVERRIDES, overrideFor, streuselHighlightStyle } from './highlight-style';
 
 // Vitest runs from apps/web.
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
@@ -35,8 +35,14 @@ const CODE_TOKENS = [
   'code-local',
   'code-keyword',
   'code-number',
+  'code-string',
+  'code-string-special',
+  'code-atom',
   'code-heading',
 ];
+// CodeMirror's default for template strings and regexps (#ee4400) is 4.4:1 on white. The light theme
+// keeps its defaults (#204), so that token is checked for contrast in dark only.
+const DARK_ONLY_CONTRAST = new Set(['code-string-special']);
 // CodeMirror's default colours for the overridden tags (defaultHighlightStyle).
 const DEFAULTS = {
   'code-comment': '#994400',
@@ -44,12 +50,16 @@ const DEFAULTS = {
   'code-local': '#3300aa',
   'code-keyword': '#770088',
   'code-number': '#116644',
+  'code-string': '#aa1111',
+  'code-string-special': '#ee4400',
+  'code-atom': '#221199',
 };
 
 describe('streuselHighlightStyle', () => {
-  it('keeps every default spec except comments, definitions, keywords and numbers', () => {
+  it('keeps every default spec except the overridden ones, and adds only null', () => {
     const specs = streuselHighlightStyle.specs;
-    expect(specs).toHaveLength(defaultHighlightStyle.specs.length);
+    expect(specs).toHaveLength(defaultHighlightStyle.specs.length + ADDITIONS.length);
+    expect(specs.slice(defaultHighlightStyle.specs.length)).toEqual(ADDITIONS);
     let overridden = 0;
     defaultHighlightStyle.specs.forEach((spec, i) => {
       const override = overrideFor(spec);
@@ -60,14 +70,14 @@ describe('streuselHighlightStyle', () => {
     });
     // Every override matched exactly one default spec.
     expect(overridden).toBe(OVERRIDES.size);
-    expect(OVERRIDES.size).toBe(5);
+    expect(OVERRIDES.size).toBe(8);
   });
 });
 
 describe('editor colour tokens', () => {
   for (const theme of ['light', 'dark'] as const) {
     it(`reach 4.5:1 against the editor background (${theme})`, () => {
-      for (const name of CODE_TOKENS)
+      for (const name of CODE_TOKENS.filter((n) => theme === 'dark' || !DARK_ONLY_CONTRAST.has(n)))
         expect(contrast(token(name, theme), token('card', theme)), name).toBeGreaterThanOrEqual(
           4.5,
         );
@@ -90,6 +100,9 @@ describe('editor colour tokens', () => {
         'code-comment',
         'code-keyword',
         'code-number',
+        'code-string',
+        'code-string-special',
+        'code-atom',
         'foreground',
       ])
         expect(heading, `${other} (${theme})`).not.toBe(token(other, theme));

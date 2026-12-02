@@ -66,21 +66,47 @@ async function scrollToLine(page: Page, line: number) {
   await scroller(page).evaluate((s, top) => (s.scrollTop = top), (line - 1) * h);
 }
 
-for (const [scheme, comment, definition, keyword, number] of [
-  ['dark', 'rgb(168, 162, 158)', 'rgb(147, 197, 253)', 'rgb(196, 181, 253)', 'rgb(134, 239, 172)'],
-  ['light', 'rgb(153, 68, 0)', 'rgb(0, 0, 255)', 'rgb(119, 0, 136)', 'rgb(17, 102, 68)'],
-] as const) {
+const COLOURS = {
+  dark: {
+    comment: 'rgb(168, 162, 158)',
+    definition: 'rgb(147, 197, 253)',
+    keyword: 'rgb(196, 181, 253)',
+    number: 'rgb(134, 239, 172)',
+    string: 'rgb(252, 165, 165)',
+    template: 'rgb(253, 186, 116)',
+    atom: 'rgb(103, 232, 249)',
+  },
+  light: {
+    comment: 'rgb(153, 68, 0)',
+    definition: 'rgb(0, 0, 255)',
+    keyword: 'rgb(119, 0, 136)',
+    number: 'rgb(17, 102, 68)',
+    string: 'rgb(170, 17, 17)',
+    template: 'rgb(238, 68, 0)',
+    atom: 'rgb(34, 17, 153)',
+  },
+};
+
+for (const scheme of ['dark', 'light'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('comments, definitions, keywords and numbers use the editor colour tokens', async ({
+    test('comments, names, keywords, numbers, strings and atoms use the colour tokens', async ({
       page,
     }) => {
-      await open(page, '// a comment\nconst bass = note("c2").gain(0.5)\nbass');
-      expect(await colourOf(page, '// a comment')).toBe(comment);
-      expect(await colourOf(page, 'bass')).toBe(definition);
-      expect(await colourOf(page, 'const')).toBe(keyword);
-      expect(await colourOf(page, '0.5')).toBe(number);
+      const c = COLOURS[scheme];
+      await open(
+        page,
+        '// a comment\nconst bass = note("c2").gain(0.5)\nconst t = `x`\nconst f = [true, null]\nbass',
+      );
+      expect(await colourOf(page, '// a comment')).toBe(c.comment);
+      expect(await colourOf(page, 'bass')).toBe(c.definition);
+      expect(await colourOf(page, 'const')).toBe(c.keyword);
+      expect(await colourOf(page, '0.5')).toBe(c.number);
+      expect(await colourOf(page, '"c2"')).toBe(c.string);
+      expect(await colourOf(page, '`x`')).toBe(c.template);
+      expect(await colourOf(page, 'true')).toBe(c.atom);
+      expect(await colourOf(page, 'null')).toBe(c.atom);
     });
   });
 }

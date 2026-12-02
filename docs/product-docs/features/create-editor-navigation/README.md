@@ -1,6 +1,6 @@
 # Create editor: readable colours, a pinned definition line and a minimap
 
-**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours)  
+**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours)  
 **Status:** Implemented (#197). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Code standard](../code-standard/README.md) (#68), the active-line highlight (#181)
 
@@ -23,8 +23,9 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 ### 1. Readable comments and variable names
 
 - **Comments** and **variable names** are drawn in clearly lighter colours than today in the dark theme. They must reach at least **4.5:1 contrast** with the editor background.
-- "Variable names" means where a name is defined (`const bassClips = …`) and where it is used (`bassClips`). Property names (`drums.kick`) and strings keep their current colours. *(Assumption.)*
+- "Variable names" means where a name is defined (`const bassClips = …`) and where it is used (`bassClips`). Property names (`drums.kick`) keep their current colour. *(Assumption.)*
 - **Keywords and numbers** (`const`, `=>`, `0.5`; added 2026-12-02, #202) follow the same rule: lighter in the dark theme, at least 4.5:1 against the editor background, and distinct from the heading, playback-highlight and change-mark colours. The light theme keeps its current colours.
+- **Strings, template strings and `true`/`false`/`null`** (#204) follow the same rule in the dark theme. The light theme keeps its current colours. CodeMirror's light default for template strings is about 4.4:1 and stays as it is.
 - **Light theme:** comments and names stay readable too, at least 4.5:1. They don't become paler than they are now. *(Assumption: the request came from the dark theme.)*
 - Comments stay visually quieter than code: lighter in colour, but still distinct from it (for example, still italic or a muted tone). They must never look like code.
 - These colours don't change playback highlights (#97), change marks (#180), the active line (#181) or the selection, and those stay visible over the new colours.
@@ -84,7 +85,7 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 ## Acceptance criteria
 
 1. In the dark theme, comment text and variable names (definitions and uses) are visibly lighter than before and reach at least 4.5:1 contrast with the editor background. In the light theme they reach at least 4.5:1 and are not paler than before.
-2. Property names and strings keep their previous colours. Keywords and numbers are lighter in the dark theme and reach at least 4.5:1, with their light-theme colours unchanged (#202). Comments stay distinguishable from code.
+2. Property names keep their previous colour. Keywords, numbers (#202), strings, template strings, `true`, `false` and `null` (#204) are lighter in the dark theme and reach at least 4.5:1, with their light-theme colours unchanged. Comments stay distinguishable from code.
 3. Playback highlights, change marks, the active line and the selection stay visible on comments and names.
 4. Scrolling so the top of the view is inside a multi-line top-level statement pins that statement's first line at the top. It is unpinned when the real line is visible or the view top is between statements.
 5. Only the outermost statement is pinned. A long first line is cut with an ellipsis, not wrapped.
