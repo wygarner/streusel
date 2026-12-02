@@ -1,9 +1,11 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, hoverTooltip } from '@codemirror/view';
+import { jump } from './go-to-definition';
 import { renderHighlightedLine } from './highlight-line';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
-import { symbolAt, type Range } from './lane-targets';
+import { symbolAt, type Range, type Symbol } from './lane-targets';
+import { isMac } from './platform';
 
 /**
  * The VS Code-style definition card (#206, spec §6): resting on a variable or a playlist lane name
@@ -36,9 +38,9 @@ export function cardLines(state: EditorState, target: Range): { lines: number[];
   };
 }
 
-export const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
-
-function cardDom(state: EditorState, target: Range): HTMLElement {
+function cardDom(view: EditorView, sym: Symbol): HTMLElement {
+  const { state } = view;
+  const { target } = sym;
   const dom = document.createElement('div');
   dom.className = 'cm-definitionCard';
   dom.setAttribute('role', 'tooltip');
@@ -59,9 +61,24 @@ function cardDom(state: EditorState, target: Range): HTMLElement {
     row.className = 'cm-definitionCard-more';
     row.textContent = '…';
   }
-  const hint = dom.appendChild(document.createElement('div'));
-  hint.className = 'cm-definitionCard-hint';
-  hint.textContent = `${isMac() ? '⌘' : 'Ctrl'}+click or F12 to go to definition`;
+  const footer = dom.appendChild(document.createElement('div'));
+  footer.className = 'cm-definitionCard-hint';
+  // The pointer's way to the definition; Go Back returns to the hovered name.
+  const button = footer.appendChild(document.createElement('button'));
+  button.type = 'button';
+  button.className = 'cm-definitionCard-go';
+  button.textContent = 'Go to definition';
+  // On mousedown: CodeMirror closes hover cards on mousedown, so a click would never arrive. The
+  // click handler covers keyboard activation (Enter/Space) of a focused button.
+  button.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    jump(view, target, sym.from);
+  });
+  button.addEventListener('click', () => jump(view, target, sym.from));
+  const hint = footer.appendChild(document.createElement('span'));
+  hint.textContent = `${isMac() ? '⌘' : 'Ctrl'}+click or F12`;
   return dom;
 }
 
@@ -76,7 +93,7 @@ export function definitionCard(): Extension {
           pos: sym.from,
           end: sym.to,
           above: false,
-          create: (v) => ({ dom: cardDom(v.state, sym.target) }),
+          create: (v) => ({ dom: cardDom(v, sym) }),
         };
       },
       { hoverTime: HOVER_DOCS_DELAY_MS, hideOnChange: true },
@@ -104,7 +121,21 @@ export function definitionCard(): Extension {
         color: 'var(--muted-foreground)',
       },
       '.cm-definitionCard-more': { color: 'var(--muted-foreground)' },
+      '.cm-definitionCard-go': {
+        padding: '2px 8px',
+        borderRadius: '4px',
+        border: '1px solid var(--border)',
+        backgroundColor: 'var(--muted)',
+        color: 'var(--foreground)',
+        font: 'inherit',
+        cursor: 'pointer',
+      },
+      '.cm-definitionCard-go:hover': { backgroundColor: 'var(--border)' },
+      '.cm-definitionCard-go:focus-visible': { outline: '2px solid var(--ring)' },
       '.cm-definitionCard-hint': {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
         padding: '4px 10px',
         borderTop: '1px solid var(--border)',
         color: 'var(--muted-foreground)',
