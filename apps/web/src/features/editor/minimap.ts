@@ -3,7 +3,8 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { highlightTree } from '@lezer/highlight';
 import { streuselHighlightStyle } from './highlight-style';
-import { findMarkHeadings, type MarkHeading } from './mark-headings';
+import { topLevelDefinitions, type Definition } from './code-scopes';
+import { findMarkHeadings, MARK_NAME_MAX, type MarkHeading } from './mark-headings';
 
 /**
  * The minimap (#197): a proportional overview of the whole file on the right of the editor. Every
@@ -18,6 +19,28 @@ const MAX_ROW = 3;
 /** Character columns that fill the minimap's width. */
 const COLUMNS = 120;
 export const LABEL_HEIGHT = 15;
+/** Definition labels (#206): smaller, and never moved from their line. */
+export const DEF_LABEL_HEIGHT = 12;
+
+/**
+ * Which definition labels to show (#206): each sits exactly at its `y`, in order, and is skipped if
+ * its box would overlap a fixed (MARK) label or a definition label already kept. Returns kept indices.
+ */
+export function placeDefinitionLabels(
+  fixed: readonly { top: number; height: number }[],
+  ys: readonly number[],
+  labelHeight: number,
+): number[] {
+  const placed = [...fixed];
+  const kept: number[] = [];
+  ys.forEach((y, i) => {
+    const overlaps = placed.some((b) => y < b.top + b.height && b.top < y + labelHeight);
+    if (overlaps) return;
+    placed.push({ top: y, height: labelHeight });
+    kept.push(i);
+  });
+  return kept;
+}
 
 export const rowHeight = (lines: number, height: number) =>
   Math.min(MAX_ROW, height / Math.max(1, lines));
@@ -66,6 +89,8 @@ class Minimap {
   box: HTMLElement;
   labels: HTMLElement;
   headings: MarkHeading[] = [];
+  defs: (Definition & { line: number })[] = [];
+  tooltip: HTMLElement;
   colours = new Map<string, string>();
   warned = false;
   frame = 0;
@@ -90,16 +115,27 @@ class Minimap {
     this.dom.addEventListener('pointermove', this.onMove);
     this.dom.addEventListener('pointerup', this.onUp);
     this.dom.addEventListener('pointercancel', this.onUp);
+    this.dom.addEventListener('pointerleave', this.hideTooltip);
+    // Beside the minimap, inside the editor: the minimap itself clips its overflow.
+    this.tooltip = document.createElement('div');
+    this.tooltip.className = 'cm-minimap-tooltip';
+    this.tooltip.setAttribute('aria-hidden', 'true');
+    this.tooltip.hidden = true;
+    view.dom.appendChild(this.tooltip);
     view.dom.appendChild(this.dom);
     view.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true });
     this.dark?.addEventListener('change', this.onTheme);
     this.headings = findMarkHeadings(view.state);
+    this.defs = topLevelDefinitions(view.state);
     this.redraw();
   }
 
   update(u: ViewUpdate) {
     const treeChanged = syntaxTree(u.startState) !== syntaxTree(u.state);
-    if (u.docChanged || treeChanged) this.headings = findMarkHeadings(u.state);
+    if (u.docChanged || treeChanged) {
+      this.headings = findMarkHeadings(u.state);
+      this.defs = topLevelDefinitions(u.state);
+    }
     if (u.docChanged || treeChanged || u.geometryChanged) this.redraw();
     else if (u.viewportChanged) this.measureBox();
   }
@@ -214,7 +250,50 @@ class Minimap {
       label.style.top = `${tops[i]}px`;
       this.labels.append(label);
     });
+    const ys = this.defs.map((d) => lineToY(d.line, lines, height));
+    const kept = placeDefinitionLabels(
+      tops.map((top) => ({ top, height: LABEL_HEIGHT })),
+      ys,
+      DEF_LABEL_HEIGHT,
+    );
+    for (const i of kept) {
+      const def = this.defs[i];
+      if (!def) continue;
+      const label = document.createElement('div');
+      label.className = 'cm-minimap-label cm-minimap-def';
+      label.textContent = def.name.slice(0, MARK_NAME_MAX);
+      label.dataset.from = String(this.view.state.doc.line(def.line).from);
+      label.style.top = `${ys[i]}px`;
+      this.labels.append(label);
+    }
   }
+
+  /** The top-level definition (or else MARK section) at 1-based `line`, for the hover tooltip. */
+  nameAt(line: number): string | null {
+    const { state } = this.view;
+    const from = state.doc.line(line).from;
+    const to = state.doc.line(line).to;
+    for (let n = syntaxTree(state).topNode.firstChild; n; n = n.nextSibling) {
+      if (n.from > to) break;
+      if (n.to < from || /Comment$/.test(n.name)) continue;
+      const def = this.defs.find((d) => d.from >= n.from && d.from < n.to);
+      if (def) return def.name;
+    }
+    const mark = [...this.headings].reverse().find((h) => h.line <= line);
+    return mark?.name ?? null;
+  }
+
+  showTooltip(y: number) {
+    const name = this.nameAt(yToLine(y, this.view.state.doc.lines, this.dom.clientHeight));
+    if (!name) return this.hideTooltip();
+    this.tooltip.textContent = name.slice(0, MARK_NAME_MAX);
+    this.tooltip.style.top = `${this.dom.offsetTop + y - 9}px`;
+    this.tooltip.hidden = false;
+  }
+
+  hideTooltip = () => {
+    this.tooltip.hidden = true;
+  };
 
   measureBox() {
     this.view.requestMeasure({
@@ -270,7 +349,12 @@ class Minimap {
   };
 
   onMove = (e: PointerEvent) => {
-    if (!this.drag || e.pointerId !== this.drag.pointer) return;
+    if (!this.drag) {
+      this.showTooltip(this.localY(e));
+      return;
+    }
+    if (e.pointerId !== this.drag.pointer) return;
+    this.hideTooltip();
     this.follow(this.localY(e), this.drag.byBox);
   };
 
@@ -291,6 +375,7 @@ class Minimap {
   destroy() {
     if (this.frame) cancelAnimationFrame(this.frame);
     this.view.scrollDOM.removeEventListener('scroll', this.onScroll);
+    this.tooltip.remove();
     this.dark?.removeEventListener('change', this.onTheme);
     this.dom.remove();
   }
@@ -302,7 +387,9 @@ export function minimap(): Extension {
     // CodeMirror owns the editor element's class list; a plain classList.add would be reset.
     EditorView.editorAttributes.of({ class: 'cm-hasMinimap' }),
     EditorView.theme({
-      '&.cm-hasMinimap .cm-scroller': { marginRight: `${MINIMAP_WIDTH}px` },
+      // The minimap is the scroll control (#206): no scrollbar while it is shown.
+      '&.cm-hasMinimap .cm-scroller': { marginRight: `${MINIMAP_WIDTH}px`, scrollbarWidth: 'none' },
+      '&.cm-hasMinimap .cm-scroller::-webkit-scrollbar': { display: 'none' },
       '.cm-minimap': {
         position: 'absolute',
         right: '0',
@@ -326,6 +413,21 @@ export function minimap(): Extension {
         borderBottom: '1px solid color-mix(in srgb, var(--foreground) 25%, transparent)',
       },
       '.cm-minimap-labels': { position: 'absolute', inset: '0' },
+      '.cm-minimap-tooltip': {
+        position: 'absolute',
+        right: `${MINIMAP_WIDTH + 4}px`,
+        zIndex: '6',
+        padding: '1px 6px',
+        borderRadius: '4px',
+        pointerEvents: 'none',
+        whiteSpace: 'nowrap',
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+        color: 'var(--foreground)',
+        backgroundColor: 'var(--muted)',
+        border: '1px solid var(--border)',
+      },
+      '.cm-minimap-tooltip[hidden]': { display: 'none' },
       '.cm-minimap-label': {
         position: 'absolute',
         left: '4px',
@@ -342,6 +444,13 @@ export function minimap(): Extension {
         color: 'var(--code-heading)',
         backgroundColor: 'color-mix(in srgb, var(--card) 85%, transparent)',
         borderRadius: '3px',
+      },
+      '.cm-minimap-label.cm-minimap-def': {
+        height: `${DEF_LABEL_HEIGHT}px`,
+        lineHeight: `${DEF_LABEL_HEIGHT}px`,
+        fontSize: '10px',
+        fontWeight: 'normal',
+        color: 'var(--code-definition)',
       },
     }),
   ];

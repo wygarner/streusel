@@ -2,7 +2,14 @@ import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { layoutLabels, lineToY, minimap, rowHeight, yToLine } from './minimap';
+import {
+  layoutLabels,
+  lineToY,
+  minimap,
+  placeDefinitionLabels,
+  rowHeight,
+  yToLine,
+} from './minimap';
 
 describe('line ↔ y mapping', () => {
   it('fits every line into the height, at most 3 px per line', () => {
@@ -65,5 +72,16 @@ describe('minimap', () => {
     view.destroy();
     expect(document.querySelector('.cm-minimap')).toBeNull();
     view = null;
+  });
+});
+
+describe('placeDefinitionLabels (#206)', () => {
+  it('keeps labels at their y and skips any that would overlap a MARK or a kept label', () => {
+    const fixed = [{ top: 100, height: 15 }];
+    expect(placeDefinitionLabels(fixed, [0, 5, 20, 95, 110, 120], 12)).toEqual([0, 2, 5]);
+  });
+
+  it('keeps everything when nothing overlaps', () => {
+    expect(placeDefinitionLabels([], [0, 20, 40], 12)).toEqual([0, 1, 2]);
   });
 });

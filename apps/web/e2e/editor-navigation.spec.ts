@@ -198,3 +198,173 @@ test('typing in a 500-line file stays responsive', async ({ page }) => {
   await expect(editor(page)).toContainText('.gain(0.5).gain(0.5)');
   expect(elapsed).toBeLessThan(5000);
 });
+
+// ── Code navigation (#206) ──────────────────────────────────────────────────────────────────────────
+
+/** A playlist-layout track, long enough to scroll. */
+function playlistTrack(): string {
+  return [
+    'const kick = s("bd*4")', // 1
+    '  .gain(0.8)', // 2
+    'const snareBuild = s("sd")', // 3
+    'const tomFill = s("ht")', // 4
+    'const bassClips = {', // 5
+    '  x: s("jvbass"),', // 6
+    '}', // 7
+    ...Array.from({ length: 150 }, (_, i) => `const filler${i} = s("hh")`), // 8–157
+    '// MARK: PLAYLIST', // 158
+    'const bars1to28 = {', // 159
+    '  kick:  "x x x x",', // 160
+    '  bass:  "x x - -",', // 161
+    '  fills: "- - s t",', // 162
+    '}', // 163
+    '// MARK: LANES', // 164
+    'const lanes = {', // 165
+    "  kick:  { color: 'orange', clips: { x: kick } },", // 166
+    "  bass:  { color: 'blue', clips: bassClips },", // 167
+    "  fills: { color: 'orange', clips: { s: snareBuild, t: tomFill } },", // 168
+    '}', // 169
+    'stack(kick, bassClips.x)', // 170
+  ].join('\n');
+}
+
+/** The screen centre of the `nth` whole-word `word` among the editor's rendered lines (-1: the last). */
+async function wordAt(page: Page, word: string, nth = 0): Promise<{ x: number; y: number }> {
+  if (nth < 0) {
+    // The last visible occurrence: walk forward until there is no next one.
+    let last = 0;
+    while (
+      await wordAt(page, word, last + 1).then(
+        () => true,
+        () => false,
+      )
+    )
+      last++;
+    return wordAt(page, word, last);
+  }
+  const box = await editor(page).evaluate(
+    (root, [w, n]) => {
+      // Only words on screen: CodeMirror also renders lines just outside the visible area.
+      const view = root.closest('.cm-scroller')!.getBoundingClientRect();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let seen = 0;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? '';
+        const re = new RegExp(`\\b${w as string}\\b`, 'g');
+        for (let m = re.exec(text); m; m = re.exec(text)) {
+          const range = document.createRange();
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + (w as string).length);
+          const r = range.getBoundingClientRect();
+          if (r.top < view.top || r.bottom > view.bottom) continue;
+          if (n >= 0 && seen++ !== n) continue;
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+      }
+      return null;
+    },
+    [word, nth < 0 ? -1 : nth] as const,
+  );
+  if (!box) throw new Error(`"${word}" is not rendered`);
+  return box;
+}
+
+const activeLine = (page: Page) => editor(page).locator('.cm-activeLine');
+const goBackKey = process.platform === 'darwin' ? 'Control+Minus' : 'Alt+ArrowLeft';
+
+async function toPlaylist(page: Page) {
+  await minimap(page).locator('.cm-minimap-label', { hasText: 'PLAYLIST' }).click();
+  await expect(editor(page).getByText('const bars1to28 = {')).toBeInViewport();
+}
+
+test('the minimap replaces the scrollbar', async ({ page }) => {
+  await open(page, longTrack());
+  await expect(minimap(page)).toBeVisible();
+  expect(await scroller(page).evaluate((s) => s.offsetWidth - s.clientWidth)).toBe(0);
+  // Scrolling still works.
+  await scroller(page).hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => scroller(page).evaluate((s) => s.scrollTop)).toBeGreaterThan(0);
+});
+
+test('hovering a variable shows its definition; Strudel names still show docs', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  await toPlaylist(page);
+  const { x, y } = await wordAt(page, 'bassClips');
+  await page.mouse.move(x, y);
+  const card = page.getByTestId('definition-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('const bassClips = {');
+  await expect(card).toContainText('to go to definition');
+  await expect(page.getByTestId('hover-docs')).toHaveCount(0);
+});
+
+test('Cmd/Ctrl+click on a lane name goes straight to its clip, and Go Back returns', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  for (const [lane, expected] of [
+    ['kick', 'const kick = s("bd*4")'],
+    ['bass', 'const bassClips = {'],
+    ['fills', "fills: { color: 'orange', clips: { s: snareBuild, t: tomFill } },"],
+  ] as const) {
+    await toPlaylist(page);
+    // The first rendered occurrence after the PLAYLIST jump is the lane name in bars1to28.
+    const { x, y } = await wordAt(page, lane);
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.move(x, y);
+    await expect(editor(page).locator('.cm-gotoLink')).toHaveText(lane);
+    await page.mouse.click(x, y);
+    await page.keyboard.up('ControlOrMeta');
+    await expect(activeLine(page)).toHaveText(expected);
+    await page.keyboard.press(goBackKey);
+    await expect(activeLine(page)).toHaveText(new RegExp(`^\\s+${lane}:`));
+  }
+});
+
+test('F12 goes to a definition and occurrences are highlighted', async ({ page }) => {
+  await open(page, playlistTrack());
+  await page.keyboard.press('ControlOrMeta+End'); // `stack(kick, bassClips.x)`
+  const { x, y } = await wordAt(page, 'kick', -1); // the reference in stack(…)
+  await page.mouse.click(x, y);
+  await expect(editor(page).locator('.cm-occurrence')).toHaveCount(2); // lanes + stack (def off-screen)
+  await page.keyboard.press('F12');
+  await expect(activeLine(page)).toHaveText('const kick = s("bd*4")');
+  await page.keyboard.press(goBackKey);
+  await expect(activeLine(page)).toHaveText('stack(kick, bassClips.x)');
+});
+
+test('Cmd/Ctrl+click away from a symbol still adds a cursor', async ({ page }) => {
+  await open(page, 'note("c e g")\n\nnote("a")');
+  const { x, y } = await wordAt(page, 'note', 1);
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.click(x, y);
+  await page.keyboard.up('ControlOrMeta');
+  await expect(page.locator('.cm-cursor-secondary')).toHaveCount(1);
+});
+
+test('the minimap labels top-level definitions without overlap and names the line under the pointer', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  const defs = minimap(page).locator('.cm-minimap-def');
+  await expect(defs.first()).toBeVisible();
+  await expect(defs.filter({ hasText: /^kick$/ })).toHaveCount(1);
+  const boxes = await minimap(page)
+    .locator('.cm-minimap-label')
+    .evaluateAll((ls) => ls.map((l) => l.getBoundingClientRect()).map((r) => [r.top, r.bottom]));
+  const sorted = boxes.sort((a, b) => a[0]! - b[0]!);
+  for (let i = 1; i < sorted.length; i++)
+    expect(sorted[i]![0]).toBeGreaterThanOrEqual(sorted[i - 1]![1]! - 0.5);
+
+  // The tooltip names what is at the pointed line, hidden labels included.
+  const map = (await minimap(page).boundingBox())!;
+  const rows = 170;
+  const row = Math.min(3, map.height / rows);
+  await page.mouse.move(map.x + 60, map.y + (100 - 1) * row + row / 2); // line 100: filler92
+  await expect(page.locator('.cm-minimap-tooltip')).toHaveText('filler92');
+  await page.mouse.move(map.x - 200, map.y + 10);
+  await expect(page.locator('.cm-minimap-tooltip')).toBeHidden();
+});

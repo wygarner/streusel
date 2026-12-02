@@ -19,7 +19,9 @@ function renderApp(path = '/') {
 const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0]!;
 const link = (name: string) => within(mainNav()).getByRole('link', { name });
 const heading = () => screen.getByRole('heading', { level: 1 });
-const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
+// The code only: the editor also holds overlays (minimap labels, the pinned line) drawn a frame later.
+const editorText = () =>
+  screen.getByTestId('code-editor').querySelector('.cm-content')?.textContent ?? '';
 
 beforeEach(() => {
   fakeApi({});
