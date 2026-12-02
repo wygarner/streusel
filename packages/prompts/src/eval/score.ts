@@ -45,13 +45,18 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
 }
 
 /** The prompt versions that are asked to follow the Streusel code standard (#68). */
-export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7'];
+export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7', 'v8'];
 /** The prompt versions whose piano rolls are coloured and labelled (#84). */
-export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7'];
+export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7', 'v8'];
 /** The prompt versions that change an existing file with targeted edits (#171). */
-export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7'];
+export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8'];
 /** The prompt versions that explain each change in Strudel syntax (#180). */
-export const EXPLAIN_VERSIONS: readonly string[] = ['v7'];
+export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8'];
+
+/** Whether a fixture's explanation checks apply to `version`, from its `explainFrom` on (#192). */
+const explainsFor = (from: string | undefined, version: string) =>
+  EXPLAIN_VERSIONS.includes(version) &&
+  (!from || EXPLAIN_VERSIONS.indexOf(version) >= EXPLAIN_VERSIONS.indexOf(from));
 
 function standardOption(f: Fixture, ctx: ScoreContext): CheckOptions {
   if (!isConversation(f) || !f.standard || !STANDARD_VERSIONS.includes(ctx.version ?? ''))
@@ -102,11 +107,13 @@ export async function scoreOutput(
   const targeted =
     f.targeted && EDIT_VERSIONS.includes(ctx.version ?? '') ? reply.edits !== undefined : null;
   const explain =
-    code !== null && f.explain && EXPLAIN_VERSIONS.includes(ctx.version ?? '')
+    code !== null && f.explain && explainsFor(f.explainFrom, ctx.version ?? '')
       ? checkExplanation({
           message: reply.message,
           code,
           changes,
+          original: f.currentCode,
+          ...(ctx.version ? { version: ctx.version } : {}),
           ...(f.detail ? { detail: true } : {}),
           ...(f.explained ? { explained: f.explained } : {}),
         })

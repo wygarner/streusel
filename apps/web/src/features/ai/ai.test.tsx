@@ -176,7 +176,7 @@ describe('chat', () => {
     const [body] = aiBodies(requests);
     expect(AiMessagesRequest.safeParse(body).success).toBe(true);
     expect(Object.keys(body!).sort()).toEqual(['messages', 'promptVersion']);
-    expect(body!.promptVersion).toBe('v7'); // the Create agent explaining its changes (#54, #68, #84, #171, #180)
+    expect(body!.promptVersion).toBe('v8'); // the Create agent explaining its changes (#54, #68, #84, #171, #180, #192)
     expect(body!.messages).toHaveLength(1);
     expect(texts(body!, 0)).toEqual([
       expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),
