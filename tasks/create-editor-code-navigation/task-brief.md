@@ -2,7 +2,7 @@
 title: "Create editor: minimap instead of scrollbar, VS Code-style variables, definition labels, playlist lane jump"
 type: enhancement
 issue: 206
-status: approved
+status: done
 ---
 
 # Task brief: Create editor code navigation
@@ -98,5 +98,5 @@ None needed.
 
 | Branch | PR | Contents | Status |
 |---|---|---|---|
-| `docs/206-editor-code-navigation-briefs` | this PR | Spec §5–8, product and task briefs | open |
-| `enhancement/206-editor-code-navigation` | implementation PR | Subtasks 1–7; closes the Issue | expected |
+| `docs/206-editor-code-navigation-briefs` | #207 | Spec §5–8, product and task briefs | merged |
+| `enhancement/206-editor-code-navigation` | #208 | Subtasks 1–7; closed the Issue | merged |
