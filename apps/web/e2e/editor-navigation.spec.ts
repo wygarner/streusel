@@ -75,6 +75,8 @@ const COLOURS = {
     string: 'rgb(252, 165, 165)',
     template: 'rgb(253, 186, 116)',
     atom: 'rgb(103, 232, 249)',
+    property: 'rgb(214, 211, 209)',
+    caret: 'rgb(245, 245, 244)',
   },
   light: {
     comment: 'rgb(153, 68, 0)',
@@ -84,6 +86,8 @@ const COLOURS = {
     string: 'rgb(170, 17, 17)',
     template: 'rgb(238, 68, 0)',
     atom: 'rgb(34, 17, 153)',
+    property: 'rgb(0, 0, 204)',
+    caret: 'rgb(28, 25, 23)',
   },
 };
 
@@ -97,7 +101,7 @@ for (const scheme of ['dark', 'light'] as const) {
       const c = COLOURS[scheme];
       await open(
         page,
-        '// a comment\nconst bass = note("c2").gain(0.5)\nconst t = `x`\nconst f = [true, null]\nbass',
+        '// a comment\nconst bass = note("c2").gain(0.5)\nconst t = `x`\nconst f = [true, null]\nconst o = { kick: 1 }\nbass',
       );
       expect(await colourOf(page, '// a comment')).toBe(c.comment);
       expect(await colourOf(page, 'bass')).toBe(c.definition);
@@ -107,6 +111,10 @@ for (const scheme of ['dark', 'light'] as const) {
       expect(await colourOf(page, '`x`')).toBe(c.template);
       expect(await colourOf(page, 'true')).toBe(c.atom);
       expect(await colourOf(page, 'null')).toBe(c.atom);
+      expect(await colourOf(page, 'kick')).toBe(c.property);
+      const caret = page.locator('.cm-cursor-primary');
+      await expect(caret).toHaveCount(1);
+      expect(await caret.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe(c.caret);
     });
   });
 }

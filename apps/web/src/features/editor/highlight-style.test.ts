@@ -38,6 +38,7 @@ const CODE_TOKENS = [
   'code-string',
   'code-string-special',
   'code-atom',
+  'code-property',
   'code-heading',
 ];
 // CodeMirror's default for template strings and regexps (#ee4400) is 4.4:1 on white. The light theme
@@ -53,6 +54,7 @@ const DEFAULTS = {
   'code-string': '#aa1111',
   'code-string-special': '#ee4400',
   'code-atom': '#221199',
+  'code-property': '#0000cc',
 };
 
 describe('streuselHighlightStyle', () => {
@@ -70,7 +72,7 @@ describe('streuselHighlightStyle', () => {
     });
     // Every override matched exactly one default spec.
     expect(overridden).toBe(OVERRIDES.size);
-    expect(OVERRIDES.size).toBe(8);
+    expect(OVERRIDES.size).toBe(9);
   });
 });
 
@@ -103,6 +105,7 @@ describe('editor colour tokens', () => {
         'code-string',
         'code-string-special',
         'code-atom',
+        'code-property',
         'foreground',
       ])
         expect(heading, `${other} (${theme})`).not.toBe(token(other, theme));

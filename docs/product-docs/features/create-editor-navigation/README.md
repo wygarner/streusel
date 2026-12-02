@@ -23,7 +23,9 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 ### 1. Readable comments and variable names
 
 - **Comments** and **variable names** are drawn in clearly lighter colours than today in the dark theme. They must reach at least **4.5:1 contrast** with the editor background.
-- "Variable names" means where a name is defined (`const bassClips = …`) and where it is used (`bassClips`). Property names (`drums.kick`) keep their current colour. *(Assumption.)*
+- "Variable names" means where a name is defined (`const bassClips = …`) and where it is used (`bassClips`). Property names used after a dot (`drums.kick`, `.lpf`) keep their current colour. *(Assumption.)*
+- **Object keys** (`kick:`, `color:`, `clips:`; added 2026-12-02) follow the same rule: lighter in the dark theme (a quiet light grey), at least 4.5:1, with the light theme unchanged.
+- **The text cursor** uses the text colour, so it is light in the dark theme and dark in the light theme (added 2026-12-02).
 - **Keywords and numbers** (`const`, `=>`, `0.5`; added 2026-12-02, #202) follow the same rule: lighter in the dark theme, at least 4.5:1 against the editor background, and distinct from the heading, playback-highlight and change-mark colours. The light theme keeps its current colours.
 - **Strings, template strings and `true`/`false`/`null`** (#204) follow the same rule in the dark theme. The light theme keeps its current colours. CodeMirror's light default for template strings is about 4.4:1 and stays as it is.
 - **Light theme:** comments and names stay readable too, at least 4.5:1. They don't become paler than they are now. *(Assumption: the request came from the dark theme.)*
@@ -125,7 +127,7 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 ## Acceptance criteria
 
 1. In the dark theme, comment text and variable names (definitions and uses) are visibly lighter than before and reach at least 4.5:1 contrast with the editor background. In the light theme they reach at least 4.5:1 and are not paler than before.
-2. Property names keep their previous colour. Keywords, numbers (#202), strings, template strings, `true`, `false` and `null` (#204) are lighter in the dark theme and reach at least 4.5:1, with their light-theme colours unchanged. Comments stay distinguishable from code.
+2. Property names after a dot keep their previous colour. Object keys are lighter in the dark theme (≥ 4.5:1), and the cursor is drawn in the text colour. Keywords, numbers (#202), strings, template strings, `true`, `false` and `null` (#204) are lighter in the dark theme and reach at least 4.5:1, with their light-theme colours unchanged. Comments stay distinguishable from code.
 3. Playback highlights, change marks, the active line and the selection stay visible on comments and names.
 4. Scrolling so the top of the view is inside a multi-line top-level statement pins that statement's first line at the top. It is unpinned when the real line is visible or the view top is between statements.
 5. Only the outermost statement is pinned. A long first line is cut with an ellipsis, not wrapped.
