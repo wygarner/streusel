@@ -1,0 +1,28 @@
+{
+  "id": "agent-explain-question-then-change",
+  "mode": "agent",
+  "turns": [
+    {
+      "role": "user",
+      "text": "What does .jux do?"
+    },
+    {
+      "role": "assistant",
+      "text": "`.jux(f)` plays a pattern twice, once in each ear, and applies the function `f` only on the right. With `.jux(rev)` the right side plays backwards, which makes a part sound wide. https://strudel.cc/learn/signals/",
+      "changedFile": false
+    }
+  ],
+  "message": "Nice, put jux rev on the keys.",
+  "currentCode": "setcps(120/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  // keys\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\"),\n)\n",
+  "expectFile": true,
+  "targeted": true,
+  "explain": true,
+  "explained": ["jux"],
+  "constraints": {
+    "bpm": 120,
+    "keepInstruments": ["bd", "sd", "triangle"]
+  },
+  "reference": "Added it to the keys.\n<file>\nsetcps(120/60/4)\n\nstack(\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  // keys\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\").jux(rev),\n)\n</file>",
+  "editReference": "Added it to the keys.\n<edit>\n<old>\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\"),\n</old>\n<new>\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\").jux(rev),\n</new>\n</edit>",
+  "explainReference": "The keys are now wide in stereo: `.jux(rev)`, as above, now on `n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\")`.\n<edit label=\"keys stereo\">\n<old>\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\"),\n</old>\n<new>\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\").jux(rev),\n</new>\n</edit>"
+}

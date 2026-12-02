@@ -1,0 +1,18 @@
+{
+  "id": "agent-explain-removal",
+  "mode": "agent",
+  "message": "Take out the ride.",
+  "currentCode": "setcps(122/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  s(\"rd*2\").gain(0.5),\n  // bass\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(800),\n)\n",
+  "expectFile": true,
+  "targeted": true,
+  "explain": true,
+  "explainFrom": "v8",
+  "constraints": {
+    "bpm": 122,
+    "keepInstruments": ["bd", "cp", "hh", "sawtooth"]
+  },
+  "forbid": ["rd\\*2", "samples\\(", "https?://"],
+  "reference": "Took out the ride.\n<file>\nsetcps(122/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(800),\n)\n</file>",
+  "editReference": "Took out the ride.\n<edit>\n<old>\n  s(\"rd*2\").gain(0.5),\n</old>\n<new>\n</new>\n</edit>",
+  "explainReference": "Took out the ride, so the kick, clap and hats have more room.\n\nRemoved `s(\"rd*2\").gain(0.5)` from the `stack`; nothing else changed.\n<edit label=\"ride\">\n<old>\n  s(\"rd*2\").gain(0.5),\n</old>\n<new>\n</new>\n</edit>"
+}

@@ -2,7 +2,7 @@
 title: "Create chat explanation quality (prompt v8)"
 type: bug-fix
 issue: 192
-status: amendment awaiting approval
+status: in review
 ---
 
 # Task brief: explanation quality
@@ -13,7 +13,7 @@ status: amendment awaiting approval
 - **Builds on:** [#180 task brief](../create-chat-change-explain/task-brief.md), PR [#191](https://github.com/wygarner/streusel/pull/191)
 - **Contracts:** [packages/prompts/README.md](../../packages/prompts/README.md) (§ Versioning, checks 21–24), [architecture.md § AI features](../../docs/system-docs/engineering/architecture.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md)
 
-**Approval:** awaiting the operator. Implementation starts after this PR is approved.
+**Approval:** given by the operator by merging the planning PR (#194), 2026-12-02.
 
 ## Evidence
 
@@ -141,5 +141,5 @@ No Python areas are touched. No e2e changes: the UI doesn't change.
 |---|---|---|---|
 | `bug-fix/192-explanation-quality-product-brief` | [#193](https://github.com/wygarner/streusel/pull/193) | Product doc and brief | merged |
 | `docs/192-explanation-quality-task-brief` | [#194](https://github.com/wygarner/streusel/pull/194) | Task brief | merged |
-| `docs/192-task-brief-amendment` | this PR | Amendment 1 | open, awaiting approval |
-| `bug-fix/192-explanation-quality` | [#195](https://github.com/wygarner/streusel/pull/195), into `develop`, closes #192 | Subtasks 1–5, then Amendment 1 | open, changes requested |
+| `docs/192-task-brief-amendment` | [#196](https://github.com/wygarner/streusel/pull/196) | Amendment 1 | merged |
+| `bug-fix/192-explanation-quality` | [#195](https://github.com/wygarner/streusel/pull/195), into `develop`, closes #192 | Subtasks 1–5, then Amendment 1 | open, in review |

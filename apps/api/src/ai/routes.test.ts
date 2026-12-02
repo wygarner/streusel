@@ -246,7 +246,7 @@ describe('POST /ai/messages', () => {
     expectNoSentinels(logs.lines.join(''));
   });
 
-  it.each(['v4', 'v5', 'v6', 'v7'] as const)(
+  it.each(['v4', 'v5', 'v6', 'v7', 'v8'] as const)(
     'accepts a %s agent turn (the code standard, #68; labelled piano rolls, #84)',
     async (promptVersion) => {
       const { provider, calls } = fakeProvider(() => success());

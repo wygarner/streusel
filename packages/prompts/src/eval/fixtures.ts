@@ -44,7 +44,12 @@ export interface ChatFixture extends FixtureBase {
   editReference?: string;
   /** Checks 21–24 (v7, #180): the reply must explain its change in Strudel syntax. */
   explain?: boolean;
-  /** Known-good v7 reply for fixtures with `explain`: the change with its explanation. */
+  /**
+   * The first version whose rules this fixture's explanation follows (#192). `'v8'` for replies that
+   * v7's rules forbid, such as a labelled quote of replaced code; earlier versions still get the code checks.
+   */
+  explainFrom?: 'v8';
+  /** Known-good v7 and v8 reply for fixtures with `explain`: the change with its explanation. */
   explainReference?: string;
   /** Check 23 doesn't apply: the user asked for a detailed explanation. */
   detail?: boolean;
@@ -79,13 +84,15 @@ export const isConversation = (f: Fixture): f is ChatFixture | AgentFixture =>
 /** The known-good reply to score for a version. */
 export const referenceOf = (f: Fixture, version: string): string => {
   if (!isConversation(f)) return f.reference;
-  if (version === 'v7' && f.explainReference) return f.explainReference;
+  if (EXPLAIN_REFERENCE_VERSIONS.includes(version) && f.explainReference) return f.explainReference;
   if (EDIT_REFERENCE_VERSIONS.includes(version) && f.editReference) return f.editReference;
   return f.reference;
 };
 
 /** Versions whose known-good reply to a targeted fixture is `editReference` (v7 falls back to it). */
-const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7'];
+const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7', 'v8'];
+/** Versions whose known-good reply to an `explain` fixture is `explainReference` (one reply for both). */
+const EXPLAIN_REFERENCE_VERSIONS: readonly string[] = ['v7', 'v8'];
 
 export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 

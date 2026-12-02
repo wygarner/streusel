@@ -6,6 +6,13 @@ on:
   schedule:
     - cron: '0 6 * * 1' # weekly: catch new advisories with no code change
   workflow_dispatch:
+    inputs:
+      eval_repeat:
+        # #192: a prompt change is judged over several live runs (e.g. 3). Each run calls Anthropic once per
+        # fixture and agent version, so N multiplies the eval's cost; pushes and PRs always run it once.
+        description: 'Prompt eval runs per fixture (1–10; multiplies AI cost)'
+        type: number
+        default: 1
   # release.yml runs the full suite on the tagged commit before publishing images.
   workflow_call:
 
@@ -230,7 +237,10 @@ jobs:
         run: echo "ANTHROPIC_API_KEY secret not available; prompt eval skipped." >> "$GITHUB_STEP_SUMMARY"
       - name: Run the prompt eval (report in the job summary)
         if: env.ANTHROPIC_API_KEY != ''
-        run: pnpm --filter @streusel/prompts eval
+        env:
+          # 1 except on a manual dispatch that asks for more (#192). run.ts rejects anything outside 1–10.
+          EVAL_REPEAT: ${{ inputs.eval_repeat || 1 }}
+        run: pnpm --filter @streusel/prompts eval -- --repeat "$EVAL_REPEAT"
 
   # The packaged stack, as operators run it on localhost: build, start, convert a
   # synthesized fixture end to end, and check the uploads volume boundary.

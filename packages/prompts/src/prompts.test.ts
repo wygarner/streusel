@@ -61,6 +61,7 @@ import {
   SYSTEM_V5,
   SYSTEM_V6,
   SYSTEM_V7,
+  SYSTEM_V8,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -355,12 +356,12 @@ describe('eval fixtures and checks', () => {
     },
   );
 
-  it('scores agent and chat fixtures against v6 and v7 separately (#171, #180)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v6', 'v7']);
+  it('scores agent and chat fixtures against v7 and v8 separately (#180, #192)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v7', 'v8']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v6', 'v7']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v6', 'v7']);
+    expect(versionsOf(agent)).toEqual(['v7', 'v8']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v7', 'v8']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -604,6 +605,46 @@ describe('SYSTEM_V7 (v6 explaining each change in Strudel syntax, #180)', () => 
   });
 });
 
+describe('SYSTEM_V8 (v7 with stricter explanation rules, #192)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V8)).toBe(
+      '0c2585c34bac28efa6447ddc1be6872bc8a3f05dea3e8c03c02173772a214a06',
+    );
+  });
+
+  it('changes only the reply rules, and asks for each #192 rule', () => {
+    const sections = (t: string) => t.split('\n').filter((l) => /^# (?!How to reply)/.test(l));
+    expect(sections(SYSTEM_V8)).toEqual(sections(SYSTEM_V7));
+    const afterRules = (t: string) => t.slice(t.indexOf('# Code rules'));
+    expect(afterRules(SYSTEM_V8)).toBe(afterRules(SYSTEM_V7));
+    for (const rule of [
+      'Copy every quote of new code exactly from your <new> or <file> blocks',
+      '"removed", "replaced" or "instead of"',
+      'name every other part',
+      'mention it in one short clause',
+      'under 120 words',
+      'under 160',
+    ])
+      expect(SYSTEM_V8).toContain(rule);
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V8.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('scores labelled replacement quotes on v8 only; v7 is scored as it shipped', async () => {
+    const f = loadFixtures().find((x) => x.id === 'agent-explain-replace')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    expect((await score(referenceOf(f, 'v7'), 'v7')).explain).toBeNull(); // explainFrom: v8
+    const good = await score(referenceOf(f, 'v8'), 'v8');
+    expect([good.explain?.quotesReal, scorePassed(good)]).toEqual([true, true]);
+    const unlabelled = await score(referenceOf(f, 'v8').replace('Replaced', 'Swung'), 'v8');
+    expect([unlabelled.explain?.quotesReal, scorePassed(unlabelled)]).toEqual([false, false]);
+  });
+});
+
 describe('parseChatReply', () => {
   it('a reply with no block changes nothing', () => {
     expect(parseChatReply('It runs at 110 BPM.')).toEqual({
@@ -791,15 +832,15 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v7 by default, v6 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v8 by default, v7 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v7');
+    expect(AGENT_PROMPT_VERSION).toBe('v8');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v6').request).toEqual({
-      promptVersion: 'v6',
+    expect(buildAgentRequest(input, 'v7').request).toEqual({
+      promptVersion: 'v7',
       messages: chat.messages,
     });
   });
@@ -812,6 +853,7 @@ describe('agent request (v3, #54)', () => {
       ['v5', SYSTEM_V5],
       ['v6', SYSTEM_V6],
       ['v7', SYSTEM_V7],
+      ['v8', SYSTEM_V8],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -833,7 +875,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V7, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V8, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([
@@ -868,6 +910,9 @@ describe('agent eval fixtures and checks (#54, A19)', () => {
       'agent-drums-backbeat',
       'agent-drums-house',
       'agent-explain-no-repeat',
+      'agent-explain-question-then-change',
+      'agent-explain-removal',
+      'agent-explain-replace',
       'agent-harmony-251',
       'agent-keep-sounds',
       'agent-melody-over-chords',
