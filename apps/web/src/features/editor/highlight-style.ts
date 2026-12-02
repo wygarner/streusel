@@ -25,6 +25,8 @@ export const OVERRIDES = new Map<unknown, Omit<TagStyle, 'tag'>>([
   [tags.regexp, { color: 'var(--code-string-special)' }],
   // `[atom, bool, url, contentSeparator, labelName]`: `true` and `false`.
   [tags.atom, { color: 'var(--code-atom)' }],
+  // Object keys (`kick:`, `color:`, `clips:`).
+  [tags.definition(tags.propertyName), { color: 'var(--code-property)' }],
 ]);
 
 /**

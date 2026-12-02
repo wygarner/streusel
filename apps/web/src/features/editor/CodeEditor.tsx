@@ -295,6 +295,8 @@ export function CodeEditor({
           backgroundColor: 'color-mix(in srgb, var(--foreground) 6%, var(--muted))',
         },
         '&.cm-focused': { outline: '2px solid var(--ring)', outlineOffset: '-2px' },
+        // The caret follows the text colour, so it is light in the dark theme.
+        '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
       }),
     ];
     const v = new EditorView({

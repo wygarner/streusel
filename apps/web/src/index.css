@@ -24,6 +24,7 @@
   --code-string: #aa1111;
   --code-string-special: #ee4400;
   --code-atom: #221199;
+  --code-property: #0000cc;
   /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
   --code-heading: #a21caf;
 }
@@ -50,6 +51,7 @@
     --code-string: #fca5a5;
     --code-string-special: #fdba74;
     --code-atom: #67e8f9;
+    --code-property: #d6d3d1;
     --code-heading: #f0abfc;
   }
 }
