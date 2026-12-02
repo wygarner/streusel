@@ -81,7 +81,8 @@ Rules for the explanation:
 - **Explain what's new.** Explain the syntax in the changed code: mini-notation (`*`, `<>`, `[]`, `~`, `?`, `!`, `@`, `,`), functions, signals and arguments. Don't re-explain unchanged code.
 - **Don't repeat.** If the same idea was already explained earlier in this conversation, mention it in a few words instead of explaining again.
 - **Short.** Each change gets about one or two sentences. A large change explains its main ideas, not every token. *(Assumption: a typical targeted-edit reply stays under about 120 words; engineering tunes the prompt and eval.)*
-- **Quotes are real.** Every quoted snippet appears in the code that was actually applied. The agent never describes code it didn't write.
+- **Quotes are real.** Every quote of new code appears in the code that was actually applied. The agent never describes code it didn't write. *(Refined by #192)* It may also quote code it removed or replaced, but only when the sentence says so ("removed `s("rim*2")`", "replaced `.lpf(800)` with …"), and that code must have been in the file before the change.
+- **Every change is covered.** Each change that adds or changes code gets its own short note with a quote. When one idea is applied to several parts (for example a colour and label on each instrument), one note may cover them all, but it quotes the new code from each part, or one example plus a short list naming every other part it touched. *(#192)*
 - **Whole-file writes** (empty file, start over, full rework) get a short walkthrough of the track's main parts (for example drums, bass, chords) with the key syntax for each, instead of per-change notes. They get no change marks or chips, since every line is new.
 - **Replies that don't change the file** (questions) are unchanged: answer the question, teach when asked.
 - **The user can ask for less or more.** "Just do it, no explanation" or "explain in more detail" is honoured for the rest of the conversation. *(Assumption: no setting in v1.)*
@@ -136,7 +137,7 @@ Rules for the explanation:
 **Explanation**
 
 14. Every reply with targeted edits contains a summary sentence and, for each change, at least one inline-code quote from the applied code with a plain explanation of its Strudel syntax.
-15. Every quoted snippet in the explanation appears in the file after the change applied. The eval checks this.
+15. Every quote of new code in the explanation appears in the file after the change applied. A quote of removed or replaced code appears in the file as it was before, and the reply says it was removed or replaced. The eval checks this (refined by #192).
 16. A whole-file write contains a walkthrough of its main parts with the key syntax for each.
 17. When a function or mini-notation idea was already explained earlier in the conversation, the reply doesn't explain it again at length.
 18. A failed or stopped change's reply doesn't say the file was changed.
@@ -147,6 +148,32 @@ Rules for the explanation:
 
 21. Inline code and code blocks render in monospace. Code in the chat is never run, and no reply content can inject HTML, scripts or styles into the app.
 
+## Explanation quality (#192)
+
+The first live eval of prompt v7 (PR #191) showed the explanations missing these rules some of the time: a quote that wasn't in the file, changes left unexplained when one idea was applied to several parts, a function explained again later in the conversation, and a whole-file walkthrough over the length limit. The user sees an explanation they can't trust: code they can't find, a change nobody mentioned, or the same lesson twice.
+
+**Outcome:** explanations follow § 4 reliably enough to trust them, as measured by the eval.
+
+**The quality bar** (decision, product, 2026-12-01):
+
+1. **Quotes.** As § 4 *Quotes are real*: new code is in the applied file; removed or replaced code is labelled as such and was in the file before.
+2. **Coverage.** As § 4 *Every change is covered*. A change that only deletes code needs no quote, but the reply mentions it.
+3. **No repeats.** A function or idea explained earlier in the conversation gets at most a short mention ("`.jux(rev)` again, now on the bass") and is never explained again. This includes the user's own earlier questions answered in the chat.
+4. **Length.** A targeted-edit reply stays under about 120 words. A whole-file walkthrough may be longer but stays under 160 words. A user who asks for more detail gets it, without a limit.
+5. **No loss elsewhere.** The fix doesn't make the music or code worse: the code standard, targeted edits and music-theory checks pass at least as often as before.
+
+**Measured by:** every explanation fixture passes in at least 2 of 3 live eval runs. That includes new fixtures for the cases above: one idea applied across several parts, a removal, a replacement, a repeat across turns, and a whole-file walkthrough.
+
+**Non-goals for #192:** new explanation features (more detail, Copy/Insert on chat code, chips for whole files), changes to marks or chips, and changes to what is sent to the provider.
+
+**Acceptance criteria (#192)**
+
+22. In the eval, a reply that quotes removed or replaced code passes only when the code was in the original file and the reply says it was removed or replaced. Any other quote must be in the applied file.
+23. A reply applying one idea to several parts passes coverage when it quotes each part's new code, or quotes one example and names every other part it changed.
+24. A reply explaining a function already explained earlier in the conversation fails the eval. A short mention passes.
+25. Targeted-edit replies are at most 120 words and whole-file walkthroughs at most 160, unless the user asked for detail.
+26. Every explanation fixture, old and new, passes in at least 2 of 3 runs of `--repeat 3`, and the agent version's pass rate on the other checks is at least the previous version's.
+
 ## Privacy and security
 
 - **Core promises unchanged.** No new data leaves the browser or reaches the provider. The conversation and current file already go through the local API to Anthropic (#57); the API key stays with the operator's local API. Uploaded audio is not involved. Untrusted pattern code still runs only in the opaque-origin player when the user presses Play.
@@ -156,6 +183,7 @@ Rules for the explanation:
 
 ## Decisions
 
+- **Decision (product, 2026-12-01, #192):** the explanation quality bar in § Explanation quality. Quotes of removed or replaced code are allowed when labelled as such. A targeted-edit reply stays under about 120 words, tighter than v7's eval limit of 160. The fix is measured by `--repeat 3`, not by a single run.
 - **Decision (operator, 2026-12-01):** the user must be able to see where an AI change landed, and every code-changing reply explains how the change works in Strudel syntax. This supersedes the #54 assumption that teaching happens only on request (for code-changing replies).
 - **Carried from #46 and #171:** changes apply directly as one undo step, with Revert and Stop; no approval step; scroll and cursor don't move on their own; AI output never plays.
 - **Product assumptions** (marked inline): marks last until the next AI change or the user edits them; one-second arrival pulse; change bar with ↑ ↓ ✕; chips only on the latest change; whole-file writes get a walkthrough but no marks; explanations about one or two sentences per change; no settings in v1.
@@ -166,10 +194,11 @@ Rules for the explanation:
 1. Should whole-file writes also get chips that jump to each main part (drums, bass, chords) of the walkthrough?
 2. Should marks survive Revert-then-redo, or reappear on redo? (Assumed not.)
 3. Should code blocks in the chat later get a "Copy" or "Insert" button?
+4. *(#192)* If the prompt alone can't reach the quality bar, should the app also stop the user from seeing a quote that isn't in the file (for example by showing it as plain text rather than code)? Product's default is no: fix the agent and measure it. This would be a separate decision, made with the eval results in hand.
 
 ## Risks
 
-- **Explanations that don't match the code.** The model may describe code it didn't write, or explain a change that failed. Mitigation: quotes must appear in the applied code (criterion 15, eval), and failed changes show nothing.
+- **Explanations that don't match the code.** The model may describe code it didn't write, or explain a change that failed. Mitigation: quotes must appear in the applied code (criterion 15, eval), and failed changes show nothing. The first live eval showed this happening (#192); see § Explanation quality.
 - **Longer, noisier replies.** Explaining every change can bury the summary and raise cost. Mitigation: summary first, short per-change notes, no repeats, and the user can ask for less.
 - **Visual clutter with playback highlighting and sliders.** Mitigation: distinct styles, criterion 6, and dismiss.
 - **Marks drifting after the user edits.** Mitigation: marks clear when edited, and chips never jump to the wrong code (criterion 12).
