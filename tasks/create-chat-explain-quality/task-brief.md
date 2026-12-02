@@ -2,7 +2,7 @@
 title: "Create chat explanation quality (prompt v8)"
 type: bug-fix
 issue: 192
-status: awaiting approval
+status: amendment awaiting approval
 ---
 
 # Task brief: explanation quality
@@ -40,6 +40,41 @@ The report records only check names and counts, never quoted text, so we can't s
 | Q7 | **Repeated live eval:** `ci.yml`'s `workflow_dispatch` gains an `eval_repeat` input (1–10, default 1) passed as `-- --repeat N`. Push and PR runs stay at 1, so normal cost is unchanged. The implementation PR records one dispatched `eval_repeat: 3` run. | Product criterion 26 needs 3 runs; dispatch keeps the extra cost opt-in. |
 
 **Product questions:** none blocking. Open question 1 (an app-side guard) stays deferred: decide after the `--repeat 3` result.
+
+## Amendment 1 (2026-12-02, after the review of PR #195)
+
+**Review of [#195](https://github.com/wygarner/streusel/pull/195).**
+- Process is in order: it targets `develop`, #192 is open with `bug-fix`, CI is green (`prompt-eval` is non-blocking), and the code matches Q1–Q5 and Q7.
+- **The success criteria aren't met.** The PR's single live run scored v7 14/21 and v8 13/21.
+- Two of the causes are plan errors (below), not implementation errors.
+- The implementation's deviation, `explainFrom: 'v8'` instead of a rewritten piano-roll reference, **is accepted**. The original instruction couldn't hold while v7 is scored unchanged.
+
+| # | Finding | Severity |
+|---|---|---|
+| F1 | **Q6 contradicts product criterion 24.** "A term in at most one sentence" fails a summary sentence plus the one-clause mention v8 asks for. Both repeat fixtures fail on both versions for this reason. | Blocking (plan error) |
+| F2 | **Quote failures can't be diagnosed.** "Quote not in the file" fails in 5 fixtures on both versions, including fixtures whose references pass, but the report hides quote text, so near-copies (spacing, elisions, paraphrase) can't be told apart from invented code. | Blocking (plan error) |
+| F3 | Two v8 replies at 121 and 122 prose words against 120. The model aims at the limit rather than under it. | Minor (prompt) |
+| F4 | `REMOVAL_WORDS` satisfies a deletion's coverage if it appears anywhere in the prose, even about another change. Acceptable for now, and noted. | Info |
+
+**Amended decisions:**
+
+| # | Decision | Why |
+|---|---|---|
+| Q6′ | **No-repeat (v8):** a reply fails if a sentence that names a term in `explained`, *other than the reply's first sentence*, has more than 15 prose words (inline quotes count as one word, as in Q5). The summary sentence and short mentions pass. v7 is still scored as it shipped. | Matches product criterion 24: a short mention passes, re-explaining fails. |
+| Q8 | **Eval diagnostics:** for a failed check 21, the Explained cell lists up to 3 failing quotes, each truncated to 60 characters, with `\|`, backticks and line breaks escaped. This reverses the #180 rule "never quoted text", **for the eval report only**. | The eval sees only repository fixtures (synthetic, #54 A19) and model replies to them. No user data, key or file ever reaches it. App and API logging rules are unchanged. |
+| Q9 | **Spacing calibration (v8):** when matching quotes against the file, ignore whitespace next to `(`, `)`, `,`, `[` and `]` on both sides. Whitespace inside quoted strings elsewhere still counts, since spaces separate steps in mini-notation. | Product risk 3 asked engineering to calibrate for "a quote reformatted with different spacing". |
+| Q10 | **Elided quotes (`…` or `...`) are a product question, not decided here.** If the Q8 diagnostics show elisions are the main cause, route to `/product`: does a quote with an ellipsis count as real when every part is in the file? | It changes what "quotes are real" means to the user. |
+| Q11 | **v8 hasn't shipped, so its text may be revised in place in #195** (with the pin updated) rather than becoming v9. One revision is allowed: for example, aim for about 100 words so replies land under 120 (F3), and add a worked "summary + short mention" example. | README § Versioning pins *shipped* versions. |
+
+**Amended order of work in #195:**
+1. Q6′, Q8 and Q9 in `eval/explain.ts` and `report.ts`, with unit tests in both directions.
+2. Push, and read the PR's single live run with the diagnostics.
+3. Then either route Q10 to `/product`, or make the one prompt revision (Q11).
+4. Then, with the operator's go-ahead on cost, run `gh workflow run ci.yml --ref bug-fix/192-explanation-quality -f eval_repeat=3`.
+
+The success criteria are unchanged. If they still aren't met after step 4, stop and return the results to `/product` for open question 1, the app-side guard.
+
+**Docs:** `packages/prompts/README.md` records Q6′, Q8 and Q9, and states that eval diagnostics can show fixture-derived quotes.
 
 ## Subtasks (narrow to wide)
 
@@ -105,5 +140,6 @@ No Python areas are touched. No e2e changes: the UI doesn't change.
 | Branch | PR | Purpose | State |
 |---|---|---|---|
 | `bug-fix/192-explanation-quality-product-brief` | [#193](https://github.com/wygarner/streusel/pull/193) | Product doc and brief | merged |
-| `docs/192-explanation-quality-task-brief` | this PR | Task brief | open, awaiting approval |
-| `bug-fix/192-explanation-quality` | implementation, into `develop`, closes #192 | Subtasks 1–5 | not started |
+| `docs/192-explanation-quality-task-brief` | [#194](https://github.com/wygarner/streusel/pull/194) | Task brief | merged |
+| `docs/192-task-brief-amendment` | this PR | Amendment 1 | open, awaiting approval |
+| `bug-fix/192-explanation-quality` | [#195](https://github.com/wygarner/streusel/pull/195), into `develop`, closes #192 | Subtasks 1–5, then Amendment 1 | open, changes requested |
