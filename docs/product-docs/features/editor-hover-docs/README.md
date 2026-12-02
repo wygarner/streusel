@@ -41,6 +41,17 @@ The person writing or reading Strudel in Create. This includes beginners working
 - Keyboard users can move focus into the card to scroll it and use its links, and Escape closes it and returns focus to the editor at the same cursor position.
 - Screen readers announce the card's content when it's opened from the keyboard.
 
+### Turning hover cards on and off
+
+*Added 2026-12-01 (Wyatt).*
+
+- A **Hover docs** toggle in Create's editor toolbar turns pointer hover cards on and off. *(Assumption: it sits with the other editor toggles, such as Keys. Engineering may move it to an overflow menu if the toolbar is too crowded at narrow widths.)*
+- It is **on by default**.
+- It shows whether it's on or off, both on screen and to assistive technology. It has an accessible name and a tooltip, and works from the keyboard.
+- Turning it **off** closes any open card at once, and resting the pointer on code no longer shows cards.
+- *(Assumption, as in VS Code)* The **keyboard shortcut still shows the card when the toggle is off**, because the user is asking for it explicitly.
+- The choice is **remembered across reloads** in this browser, as a UI preference like the panel's width and Keys settings. It isn't tied to a track and doesn't mark the file as unsaved.
+
 ### Card content
 
 In this order, using the same content and formatting as the [Reference tab](../strudel-reference/README.md#browse-and-navigate):
@@ -75,7 +86,7 @@ In this order, using the same content and formatting as the [Reference tab](../s
 - **Hover help for strings**: mini-notation syntax, sound names, scale or chord names. Possible later work.
 - Go to definition, find references, or hover over the user's own variables.
 - **Touch devices:** no long-press or tap equivalent. Hover is a pointer-and-keyboard feature *(assumption)*.
-- A setting to turn hover cards off, or to change the delay.
+- Settings beyond the on/off toggle, such as the delay or what the card shows.
 - Hover cards anywhere other than Create's editor (for example, in the chat, the Reference tab's examples or pattern previews).
 - Fetching documentation from strudel.cc or anywhere else, or documenting packages the player doesn't load.
 
@@ -92,14 +103,16 @@ In this order, using the same content and formatting as the [Reference tab](../s
 9. The card stays within the visible editor area at all supported widths, and nothing scrolls sideways.
 10. Create's startup is unchanged: the reference content isn't loaded until the first hover or first Reference tab open.
 11. Hovering makes no network requests apart from loading the app's own bundled files. The parent app still contains no pattern evaluator, and the player-sandbox isolation e2e passes.
-12. Nothing new is stored in browser storage, and nothing about hovers (names, code or positions) is logged or sent to the API.
+12. Nothing new is stored in browser storage apart from the toggle's on/off state (criterion 14). Nothing about hovers (names, code or positions) is logged or sent to the API.
+13. Create's editor toolbar has a **Hover docs** toggle, on by default. It shows its state and works from the keyboard, with an accessible name. Turning it off closes any open card, and pointer hover then shows no cards. The keyboard shortcut still shows the card.
+14. The toggle's state survives a reload, and leaving Create and coming back. Changing it doesn't change the file, the unsaved indicator or playback.
 
 ## Privacy and security
 
 - **No data leaves the machine.** Cards use the bundled reference. Hovering sends nothing to the Streusel API, the AI provider or any third party. The only outbound action is the user choosing **View on strudel.cc**.
 - **Untrusted code stays sandboxed.** The editor's code is untrusted (AI output, imports, patterns, pasted code). Finding the hovered name must treat the code as text only and never evaluate it. Code runs only when the user presses Play, in the opaque-origin player.
 - **Safe rendering.** Descriptions come from Strudel's source. They're shown as formatted text without running scripts or loading remote content, as in the Reference tab.
-- **No new stored or logged data.** Nothing about hovers is kept beyond the open card, and nothing is logged. The AI key is untouched: this feature has no AI involvement.
+- **One new UI preference; nothing else is stored or logged.** The toggle's on/off state is kept in the app's own browser storage. It is a single on/off value, with no code, track names or hover history. It is added to the [browser storage table](../../../system-docs/security/configuration-and-secrets.md) and checked when read, falling back to "on" if invalid. Nothing else about hovers is kept beyond the open card, and nothing is logged. The AI key is untouched: this feature has no AI involvement.
 - **Licensing.** The content is the AGPL-3.0-or-later Strudel snapshot already credited in [third-party content](../../../third-party-content.md). Engineering confirms the notice also covers this use.
 
 ## Decisions and assumptions
@@ -108,8 +121,10 @@ In this order, using the same content and formatting as the [Reference tab](../s
 - **Decision (product, 2026-12-01):** the card is **read-only help**: no Copy, Insert or play. It links to the Reference tab for the full entry.
 - **Assumption:** VS Code-like timing (about half a second) and a VS Code-like keyboard shortcut, both tunable by engineering.
 - **Assumption:** only the first example is shown; in-card links between functions aren't followed.
-- **Assumption:** no touch support and no off switch in this iteration.
-- **For engineering, not product:** how the hovered name is found in the code (without evaluating it); reuse of `@streusel/strudel-docs` and the Reference tab's description renderer; how Open in Reference drives the panel and tab state; the card component and positioning; the exact shortcut; lazy-load and bundle budgets.
+- **Decision (Wyatt, 2026-12-01):** a toolbar toggle turns hover cards on and off. It is on by default and remembered across reloads.
+- **Assumption:** the keyboard shortcut still works when the toggle is off.
+- **Assumption:** no touch support in this iteration.
+- **For engineering, not product:** the storage key's name (a new key, or part of an existing preferences key); the toggle's icon and exact placement; how the hovered name is found in the code (without evaluating it); reuse of `@streusel/strudel-docs` and the Reference tab's description renderer; how Open in Reference drives the panel and tab state; the card component and positioning; the exact shortcut; lazy-load and bundle budgets.
 
 ## Open product questions
 
@@ -118,7 +133,8 @@ None blocking. Possible follow-ups: hover help for sound names and mini-notation
 ## Risks
 
 - **Name collisions.** A user's variable named like a Strudel function shows Strudel's docs. Usually harmless, but can mislead.
-- **Hover noise.** Cards appearing while the user reads or selects code can be distracting. The delay, the close rules and Escape keep this in check.
+- **Hover noise.** Cards appearing while the user reads or selects code can be distracting. The delay, the close rules, Escape and the off toggle keep this in check.
+- **Toolbar crowding.** One more toolbar control may not fit at narrow widths.
 - **Shortcut conflicts.** The keyboard shortcut may clash with the browser or existing editor bindings on some platforms.
 - **Formatting quirks.** The Reference tab's JSDoc formatting issues also appear in the smaller card, where they're more noticeable.
 - **Crowding small editors.** At narrow widths a long card can cover much of the code; the height limit and scrolling reduce this.
