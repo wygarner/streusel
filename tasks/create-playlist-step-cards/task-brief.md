@@ -2,7 +2,7 @@
 title: "Create editor: hover a step letter in a playlist row to browse the lane's clips and their instruments"
 type: enhancement
 issue: 213
-status: proposed
+status: approved
 ---
 
 # Task brief: playlist step cards
@@ -11,6 +11,7 @@ status: proposed
 - **Durable spec:** [Create editor navigation §9](../../docs/product-docs/features/create-editor-navigation/README.md#9-hover-a-step-letter-to-browse-the-lanes-clips-213) (acceptance criteria 25–30)
 - **Issue:** [#213](https://github.com/wygarner/streusel/issues/213)
 - **Builds on:** [create-editor-code-navigation](../create-editor-code-navigation/task-brief.md) (#206): `code-scopes.ts`, `lane-targets.ts`, `definition-card.ts`, `go-to-definition.ts`
+- **Plan approved (Wyatt, 2026-12-02).**
 - **Product assumption confirmed (Wyatt, 2026-12-02):** an "instrument" is any file-defined name a clip references, followed recursively.
 
 ## Scope at a glance
