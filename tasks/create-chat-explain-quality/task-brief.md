@@ -2,7 +2,7 @@
 title: "Create chat explanation quality (prompt v8)"
 type: bug-fix
 issue: 192
-status: in review
+status: awaiting product decision (Q10)
 ---
 
 # Task brief: explanation quality
@@ -76,6 +76,42 @@ The success criteria are unchanged. If they still aren't met after step 4, stop 
 
 **Docs:** `packages/prompts/README.md` records Q6′, Q8 and Q9, and states that eval diagnostics can show fixture-derived quotes.
 
+## Amendment 2 (2026-12-02, after #195 merged)
+
+**#195 merged without CI** (`d837ead`), at the operator's request during a GitHub Actions outage. Its body was changed to `Refs #192`, so #192 stays open. Locally, build, lint, typecheck, `prompts:check` and the full test suite passed. A full CI run on `develop` afterwards passed every job.
+
+**v8 has shipped.** `AGENT_PROMPT_VERSION` is v8 on `develop`, and its hash is pinned. Q11's in-place revision is no longer possible: any prompt revision is now **v9**, with v8 kept and pinned (README § Versioning).
+
+**Live eval with the Amendment 1 diagnostics.** One run on `develop`: [run 46943166545](https://github.com/wygarner/streusel/actions/runs/46943166545), `eval_repeat: 1`.
+
+| | v7 | v8 |
+|---|---|---|
+| Fixtures passed (all checks) | 16/21 | 16/21 |
+| Checks 1–20 | 21/21 | 20/21: `agent-song-adapt` used all 8 lookups and made no file change |
+| Explanation failures (of 11 `explain` fixtures scored) | 4: no-repeat (v7 rule), coverage, two check-21 fails | 4, **all check 21** |
+
+The v8 check-21 failing quotes:
+
+| Fixture | Failing quote | Cause |
+|---|---|---|
+| `agent-standard-add-pianoroll` | `stack(...)` | elided |
+| `agent-keep-sounds` | `<...>` | elided |
+| `agent-standard-new` | `"<[a1@3 e2] ...>"` | elided |
+| `agent-explain-no-repeat` | a full `note("<[…] […]>")` bass line | not elided; the reply isn't in the report, so the mismatch can't be diagnosed |
+
+v7 shows the same pattern: `.lpf(slider(...))` is elided. The Q6′ and Q9 fixes cleared the earlier false failures: both repeat fixtures, `chat-empty-file` and `chat-followup` now pass on v8.
+
+**Decision: Q10 goes to `/product`.** Elisions are the main cause of check-21 failures on v8, so under Q10 this is a product question, not a calibration or prompt fix:
+
+> Does a quote with an ellipsis (`…` or `...`) count as real when every part of it is in the file, in order?
+
+- **If yes:** a follow-up amendment specifies the matching (split on the ellipsis, each part spacing-free and in order, within one line or part), with tests in both directions. Then the 3-run dispatch.
+- **If no:** v9 adds one reply rule, "quote whole expressions, never shorten with `...`", with a worked example. Then the 3-run dispatch.
+
+No prompt or check change happens until `/product` answers. The success criteria and the 3-run bar are unchanged. The 3-run dispatch still needs the operator's go-ahead on cost.
+
+**Watch item:** `agent-song-adapt` on v8 ran out of lookups without changing the file. That's a single run; the 3-run dispatch shows whether it's a regression on checks 1–20.
+
 ## Subtasks (narrow to wide)
 
 1. **`packages/shared`** — `src/ai.ts`: `v8` in `AI_PROMPT_VERSIONS` and `ALLOWED_BLOCKS`; `shared.test.ts` (the unknown-version example becomes `v9`). `apps/api/src/ai/routes.test.ts`: accept `v8`.
@@ -142,4 +178,6 @@ No Python areas are touched. No e2e changes: the UI doesn't change.
 | `bug-fix/192-explanation-quality-product-brief` | [#193](https://github.com/wygarner/streusel/pull/193) | Product doc and brief | merged |
 | `docs/192-explanation-quality-task-brief` | [#194](https://github.com/wygarner/streusel/pull/194) | Task brief | merged |
 | `docs/192-task-brief-amendment` | [#196](https://github.com/wygarner/streusel/pull/196) | Amendment 1 | merged |
-| `bug-fix/192-explanation-quality` | [#195](https://github.com/wygarner/streusel/pull/195), into `develop`, closes #192 | Subtasks 1–5, then Amendment 1 | open, in review |
+| `bug-fix/192-explanation-quality` | [#195](https://github.com/wygarner/streusel/pull/195), into `develop`, refs #192 | Subtasks 1–5, then Amendment 1 | merged without CI (`d837ead`) |
+| `docs/192-task-brief-amendment-2` | this PR | Amendment 2 | open, awaiting approval |
+| to be decided after Q10 | implementation, into `develop`, closes #192 | Q10 follow-up (checks or v9) | not started |
