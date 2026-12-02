@@ -10,6 +10,10 @@ const emptyRects = () => Object.assign([], { item: () => null }) as unknown as D
 Range.prototype.getClientRects ??= emptyRects;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
+// jsdom has no canvas: the editor's minimap (#197) then draws labels and its viewport box only.
+HTMLCanvasElement.prototype.getContext = (() =>
+  null) as typeof HTMLCanvasElement.prototype.getContext;
+
 // jsdom has no ResizeObserver either; nothing is ever resized in it.
 globalThis.ResizeObserver ??= class {
   observe() {}

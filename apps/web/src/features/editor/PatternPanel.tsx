@@ -25,6 +25,7 @@ import { barOf, parseSongMap, sectionAt, type SongMap } from '../player/songMap'
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
+import { useIsDesktop } from '../workspace/useIsDesktop';
 
 export { DOWNLOAD_NAME } from '../../lib/download';
 
@@ -247,6 +248,7 @@ export function PatternPanel({
     error: 'The pattern has an error.',
   };
 
+  const desktop = useIsDesktop();
   const editor = (
     <CodeEditor
       ref={editorRef}
@@ -265,6 +267,7 @@ export function PatternPanel({
       hoverDocs={hoverDocs}
       onOpenReference={onOpenReference}
       onMarksChange={onMarksChange}
+      minimap={desktop}
     />
   );
 

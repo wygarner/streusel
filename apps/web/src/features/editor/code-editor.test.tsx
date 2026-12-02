@@ -153,3 +153,16 @@ describe('EditorHandle', () => {
     expect(doc()).toBe('new track');
   });
 });
+
+describe('CodeEditor minimap prop (#197)', () => {
+  it('shows the minimap by default, and removes and restores it with the prop', () => {
+    const props = { value: '// MARK: CLIPS\nconst a = 1', onChange: () => {}, label: 'Code' };
+    const { container, rerender } = render(<CodeEditor {...props} />);
+    expect(container.querySelector('.cm-minimap')).not.toBeNull();
+    rerender(<CodeEditor {...props} minimap={false} />);
+    expect(container.querySelector('.cm-minimap')).toBeNull();
+    expect(container.querySelector('.cm-hasMinimap')).toBeNull();
+    rerender(<CodeEditor {...props} minimap />);
+    expect(container.querySelector('.cm-minimap')).not.toBeNull();
+  });
+});
