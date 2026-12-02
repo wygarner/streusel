@@ -216,6 +216,10 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 
 *Added 2026-12-01 (Wyatt), [#173](https://github.com/wygarner/streusel/issues/173).* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
 
+### Find and replace
+
+*Added 2026-12-01 (Wyatt), [#187](https://github.com/wygarner/streusel/issues/187).* Cmd/Ctrl+F opens a compact find and replace widget at the top right of the editor, laid out like VS Code's. Spec: [Editor find widget](../editor-find-widget/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
