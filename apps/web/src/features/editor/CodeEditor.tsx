@@ -1,4 +1,5 @@
 import { javascript } from '@codemirror/lang-javascript';
+import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import {
   Annotation,
   Compartment,
@@ -12,6 +13,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import type { SliderId } from '../../protocol/player';
 import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
 import { hoverDocsBase, hoverDocsPointer, type HoverDocsHandlers } from './hover-docs';
+import { findWidget } from './find-widget';
 import { playbackHighlights, setHighlights } from './playback-highlights';
 import {
   formatSliderValue,
@@ -196,6 +198,7 @@ export function CodeEditor({
     };
     extensions.current = [
       basicSetup,
+      findWidget(),
       sliderWidgets(handlers),
       playbackHighlights(),
       javascript(),
@@ -257,8 +260,11 @@ export function CodeEditor({
     lastReset.current = resetKey;
     ai.current = null;
     editedSinceAi.current = false;
+    // The find query and options outlive the document while the app is open (#187, task brief E5).
+    const query = getSearchQuery(v.state);
     v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
     applyHoverDocs(v);
+    v.dispatch({ effects: setSearchQuery.of(query) });
     onSelectionRef.current?.(false);
   }, [resetKey, value]);
 

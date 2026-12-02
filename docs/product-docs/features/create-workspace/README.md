@@ -220,6 +220,10 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 
 *Added 2026-12-01 (Wyatt), [#178](https://github.com/wygarner/streusel/issues/178).* Resting the pointer on a Strudel function name in the editor, or pressing Ctrl/Cmd+K Ctrl/Cmd+I, shows its reference entry in a card, with a link to open it in the Reference tab. A **Hover docs** toggle in the toolbar turns pointer cards off. Spec: [Editor hover docs](../editor-hover-docs/README.md).
 
+### Find and replace
+
+*Added 2026-12-01 (Wyatt), [#187](https://github.com/wygarner/streusel/issues/187).* Cmd/Ctrl+F opens a compact find and replace widget at the top right of the editor, laid out like VS Code's. Spec: [Editor find widget](../editor-find-widget/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.
