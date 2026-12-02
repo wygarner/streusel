@@ -2,7 +2,7 @@
 title: "Create editor: lighter comments and names, MARK headings, pinned definition line, minimap"
 type: enhancement
 issue: 197
-status: approved
+status: done
 ---
 
 # Task brief: Create editor navigation
@@ -118,5 +118,5 @@ None needed. No schema, API or stored data changes.
 | Branch | PR | Contents | Status |
 |---|---|---|---|
 | `docs/197-create-editor-navigation-product-brief` | #198 | Product doc and brief | merged |
-| `docs/197-create-editor-navigation-task-brief` | this PR | This task brief | open |
-| `enhancement/197-create-editor-navigation` | implementation PR | Subtasks 1–6; closes the Issue | expected |
+| `docs/197-create-editor-navigation-task-brief` | #199 | This task brief | merged |
+| `enhancement/197-create-editor-navigation` | #200 | Subtasks 1–6; closed the Issue | merged |
