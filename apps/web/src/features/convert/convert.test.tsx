@@ -21,7 +21,9 @@ async function submit(file = audio()) {
   return user;
 }
 
-const editorText = () => screen.getByTestId('code-editor').textContent ?? '';
+// The code only: the editor also holds overlays (minimap labels, the pinned line) drawn a frame later.
+const editorText = () =>
+  screen.getByTestId('code-editor').querySelector('.cm-content')?.textContent ?? '';
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');

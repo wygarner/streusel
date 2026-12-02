@@ -2,7 +2,14 @@ import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { layoutLabels, lineToY, minimap, rowHeight, yToLine } from './minimap';
+import {
+  layoutLabels,
+  lineToY,
+  minimap,
+  placeDefinitionLabels,
+  rowHeight,
+  yToLine,
+} from './minimap';
 
 describe('line ↔ y mapping', () => {
   it('fits every line into the height, at most 3 px per line', () => {
@@ -65,5 +72,40 @@ describe('minimap', () => {
     view.destroy();
     expect(document.querySelector('.cm-minimap')).toBeNull();
     view = null;
+  });
+});
+
+describe('placeDefinitionLabels (#206)', () => {
+  it('keeps labels at their y and skips any that would overlap a MARK or a kept label', () => {
+    const fixed = [{ top: 100, height: 15 }];
+    expect(placeDefinitionLabels(fixed, [0, 5, 20, 95, 110, 120], 12)).toEqual([0, 2, 5]);
+  });
+
+  it('keeps everything when nothing overlaps', () => {
+    expect(placeDefinitionLabels([], [0, 20, 40], 12)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('minimap after the editor swaps its state (#206 regression)', () => {
+  it('does not draw the old document’s labels into a shorter new one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const long = Array.from({ length: 40 }, (_, i) => `const v${i} = ${i}`).join('\n');
+    const extensions = [javascript(), minimap()];
+    const v = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: long, extensions }),
+    });
+    // Open another track after the minimap's first frame has queued its draw, but before it runs:
+    // setState destroys the old plugin without dropping measurements it already requested.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        v.setState(EditorState.create({ doc: 'const one = 1', extensions }));
+        resolve();
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const labels = [...v.dom.querySelectorAll('.cm-minimap-def')].map((l) => l.textContent);
+    expect(labels).toEqual(['one']);
+    v.destroy();
   });
 });

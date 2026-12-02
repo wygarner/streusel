@@ -8,7 +8,8 @@ import { findMarkHeadings, markHeadings } from './mark-headings';
 const state = (doc: string) => {
   const s = EditorState.create({ doc, extensions: javascript() });
   ensureSyntaxTree(s, s.doc.length, 5000);
-  return s;
+  // The state keeps the tree it was created with: an empty transaction picks up the full parse.
+  return s.update({}).state;
 };
 const names = (doc: string) => findMarkHeadings(state(doc)).map((h) => h.name);
 

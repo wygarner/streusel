@@ -21,7 +21,8 @@ const DOC = [
 const state = () => {
   const s = EditorState.create({ doc: DOC, extensions: javascript() });
   ensureSyntaxTree(s, s.doc.length, 5000);
-  return s;
+  // The state keeps the tree it was created with: an empty transaction picks up the full parse.
+  return s.update({}).state;
 };
 /** A position inside `line`, never past its end. */
 const at = (s: EditorState, line: number) => {
