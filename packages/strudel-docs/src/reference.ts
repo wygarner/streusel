@@ -62,6 +62,24 @@ export function resolveFunction(name: string): string | null {
 }
 
 /**
+ * The visible function a word in code refers to, for the editor's hover docs (#178). `synonym` is the
+ * word as written when it is a synonym of the function (`cutoff` → `lpf`), otherwise null.
+ */
+export function lookupFunction(
+  word: string,
+): { fn: ReferenceFunction; synonym: string | null } | null {
+  const name = resolveFunction(word);
+  if (!name) return null;
+  const fn = load().list.find((f) => f.name === name);
+  if (!fn) return null;
+  const written = word
+    .trim()
+    .replace(/^\./, '')
+    .replace(/\(\s*\)$/, '');
+  return { fn, synonym: written.toLowerCase() === fn.name.toLowerCase() ? null : written };
+}
+
+/**
  * Function names for a query, best first: an exact name or synonym, then names and synonyms that
  * contain the query, then keyword matches in the descriptions (BM25).
  */

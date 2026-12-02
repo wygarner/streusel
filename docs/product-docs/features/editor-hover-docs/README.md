@@ -1,7 +1,7 @@
 # Editor hover docs: Strudel function help on hover
 
 **Issue:** [#178](https://github.com/wygarner/streusel/issues/178)  
-**Status:** Specified. Product brief: [tasks/editor-hover-docs/product-brief.md](../../../../tasks/editor-hover-docs/product-brief.md)  
+**Status:** Implemented (#178). Product brief: [tasks/editor-hover-docs/product-brief.md](../../../../tasks/editor-hover-docs/product-brief.md), task brief: [tasks/editor-hover-docs/task-brief.md](../../../../tasks/editor-hover-docs/task-brief.md)  
 **Builds on:** [Strudel reference tab](../strudel-reference/README.md) (#88), [Create workspace](../create-workspace/README.md) (#46)
 
 ## User problem and outcome

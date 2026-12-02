@@ -7,13 +7,21 @@ import {
   Puzzle,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { EditorHandle } from '../editor/CodeEditor';
 import type { Tracks } from '../tracks/useTracks';
 import { PatternsTab } from './tabs/PatternsTab';
 import { SavedTracksTab } from './tabs/SavedTracksTab';
-import { ReferenceTab } from './tabs/ReferenceTab';
+import { ReferenceTab, type ReferenceRequest } from './tabs/ReferenceTab';
 import { SoundsTab } from './tabs/SoundsTab';
 import { useSoundCatalog } from '../sounds/useSoundCatalog';
 
@@ -38,6 +46,11 @@ const ICONS: Record<Tab, LucideIcon> = {
   reference: BookOpen,
 };
 
+export interface SidePanelHandle {
+  /** Selects the Reference tab and opens `name` there (Open in Reference, #178). */
+  showReference(name: string): void;
+}
+
 /**
  * Create's side panel (#46): Chat, Tracks, Patterns, Imports, Sounds and Reference (#88). Every tab stays mounted so it keeps
  * its state; only the active tab of a visible panel loads anything. The selected tab lasts while the
@@ -51,6 +64,7 @@ export function SidePanel({
   chat,
   stopCreate,
   stopSounds,
+  ref,
 }: {
   tracks: Tracks;
   editor: RefObject<EditorHandle | null>;
@@ -62,8 +76,20 @@ export function SidePanel({
   stopCreate: () => void;
   /** Filled with the Sounds tab player's stop, so Play can stop a preview. */
   stopSounds: MutableRefObject<(() => void) | null>;
+  ref?: Ref<SidePanelHandle>;
 }) {
   const [tab, setTab] = useState<Tab>('chat');
+  const [referenceRequest, setReferenceRequest] = useState<ReferenceRequest | null>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      showReference(name) {
+        setTab('reference');
+        setReferenceRequest((r) => ({ name, seq: (r?.seq ?? 0) + 1 }));
+      },
+    }),
+    [],
+  );
   // The Sounds tab's preview player loads only once the tab is first opened, or once the agent first
   // searches the sounds (its catalog is the only trusted one, #54 A10).
   const sounds = useSoundCatalog();
@@ -141,7 +167,9 @@ export function SidePanel({
         )}
       </TabsContent>
       <TabsContent value="reference" active={tab === 'reference'}>
-        {(referenceOpened || tab === 'reference') && <ReferenceTab editor={editor} />}
+        {(referenceOpened || tab === 'reference') && (
+          <ReferenceTab editor={editor} request={referenceRequest} />
+        )}
       </TabsContent>
     </Tabs>
   );

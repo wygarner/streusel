@@ -2,7 +2,7 @@
 title: "Create: show Strudel function docs on hover in the editor"
 type: enhancement
 issue: 178
-status: ready for engineering
+status: in review
 ---
 
 # Product brief: Editor hover docs
