@@ -1,7 +1,7 @@
 # Create editor: readable colours, a pinned definition line and a minimap
 
-**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours), [#206](https://github.com/wygarner/streusel/issues/206) (code navigation, §5–§8)  
-**Status:** Implemented (#197, #202, #204, #206). §5–§8 product brief [tasks/create-editor-code-navigation/product-brief.md](../../../../tasks/create-editor-code-navigation/product-brief.md). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
+**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours), [#206](https://github.com/wygarner/streusel/issues/206) (code navigation, §5–§8), [#213](https://github.com/wygarner/streusel/issues/213) (playlist step cards, §9)  
+**Status:** Implemented (#197, #202, #204, #206). §9 (#213) proposed, product brief [tasks/create-playlist-step-cards/product-brief.md](../../../../tasks/create-playlist-step-cards/product-brief.md). §5–§8 product brief [tasks/create-editor-code-navigation/product-brief.md](../../../../tasks/create-editor-code-navigation/product-brief.md). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Code standard](../code-standard/README.md) (#68), the active-line highlight (#181)
 
 ## User problem and outcome
@@ -105,12 +105,33 @@ This works with the playlist layout (see below). A **lanes table** is a top-leve
 - Holding Cmd/Ctrl underlines lane names like variables. Lane names in the lanes table itself (`kick: { color, clips }`) are not lane names. Their clips are ordinary references.
 - If no lanes table matches, the property is plain text, as today.
 
+### 9. Hover a step letter to browse the lane's clips (#213)
+
+In a playlist page (§8), each lane's row is a string of **steps**, one per bar: `fills: "- - s t"`. A **step letter** is a word in that string that is a key of the lane's clips (`s` and `t` above, resolved through the lanes table as in §8). Rests and mini-notation symbols (`-`, `.`, `~`, `*`, `[ ]`, `< >`, numbers after `*`) are not step letters. Hovering anywhere on a multi-character key (`ab`) counts as hovering that key. *(Assumption.)*
+
+- **Hover:** resting the pointer on a step letter shows a **lane card**. It lists the lane's clips, one row per clip, in source order: the key (`s`), the clip's name (`snareBuild`) and its line number. The hovered letter's row is marked as current.
+  - When `clips` is a variable (`clips: bassClips`), the card lists the entries of that variable's object (`const bassClips = { i: …, j: … }`). If that variable isn't an object literal, the card shows its definition card (§6) instead. *(Assumption.)*
+  - A clip whose value is not a plain name (`x: s("bd*4")` written inline) is listed by its key, with the first line of its code instead of a name.
+  - A letter that isn't a key of the lane's clips gets no card, the same as plain text in a string today. *(Assumption.)*
+- **Drill in:** choosing a clip row (click, or Enter on the focused row) replaces the list with that **clip's definition**, shown like a definition card (§6: syntax colours, line number, at most 8 lines then "…", Go to definition button).
+  - Below the definition, the card lists the **instruments** the clip uses: the file-defined names (§6 variables) referenced in that definition, in order of first use, each once. In `const snareBuild = drums.snare.struct("x*4")`, that is `drums`.
+  - Choosing an instrument shows **its** definition the same way, with its own list of names it uses. The user can keep drilling while there are names to follow.
+  - Names Strudel provides (`s`, `note`, `stack`) and properties (`.snare`) are not listed, matching §6.
+- **Breadcrumb and back:** the card's header shows the path, for example `fills › snareBuild › drums`. A **Back** button (and Backspace or Alt+← while the card has focus) goes up one level; clicking a breadcrumb jumps to that level. A name already on the path is shown but can't be chosen again, so cycles end. *(Assumption.)*
+- **Staying open:** the card stays open while the pointer moves from the step letter into the card, and while the pointer or keyboard focus is in it. It closes when the pointer leaves both for a moment, on Escape, or when the user types or scrolls the editor. Each new hover starts at the lane list. *(Assumption.)*
+- **Go to definition** from any level jumps to that definition, as in §6, and Go Back returns to the hovered letter.
+- **Cmd/Ctrl+click or F12 on a step letter** goes to that letter's clip definition, like a lane name in §8. *(Assumption: consistent with §8.)*
+- **Hover docs toggle:** the lane card follows the same toggle as other hover cards (§6).
+- **Unchanged:** hovering the lane name (`fills:`) still shows the §8 card. Playback highlighting of the row's cells (below) keeps working.
+- **Never changes the code** and **nothing is evaluated**: everything comes from the editor's text and syntax tree, as in §6–§8.
+
 ### Playlist rows during playback (no app change)
 
 Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of the code standard) write each playlist row as a Strudel string, one step per bar. The layout plays a silent marker from each row, so the existing playback highlighting (#97) lights the current bar's cell in every lane that is playing. This was checked headlessly: in each bar, exactly the playing lanes' cells are marked. The editor needs no change for it, and this feature must not break it.
 
 ## Non-goals
 
+- (#213) Previewing or auditioning a clip or instrument from the lane card, editing from the card, showing which bars use each clip, and lane cards for rows outside a recognised playlist page.
 - (#206) Find all references as a list, rename symbol, peek definition inline, go to definition across files or into Strudel's own source, and a keyboard-reachable outline of definitions.
 
 - Nested sticky lines (more than one pinned level).
@@ -122,7 +143,7 @@ Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of th
 
 ## Privacy and security
 
-Nothing new crosses any boundary. All three features read the editor's own text in the parent app and never run code. Section headings are read as plain text and shown as text. Nothing is logged, stored or sent to the local API or the player. The player sandbox, AI key handling and audio deletion are unaffected.
+Nothing new crosses any boundary. All three features read the editor's own text in the parent app and never run code. Section headings are read as plain text and shown as text. The lane card (§9, #213) follows the same rule: clip and instrument names and code excerpts come from the editor's syntax tree and are rendered as text, never as HTML. Nothing is logged, stored or sent to the local API or the player. The player sandbox, AI key handling and audio deletion are unaffected.
 
 ## Acceptance criteria
 
@@ -152,7 +173,15 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card.
 24. Nothing in §5–§8 evaluates code, logs names or code, or stores anything.
 
+25. (#213) In the reference playlist track, hovering `s` in `fills: "- - s t"` shows a lane card listing `s → snareBuild` and `t → tomFill` with line numbers, with `s` marked current. Hovering `i` in the `bass` row lists the entries of `const bassClips`. Hovering `-`, a mini-notation symbol, or a letter that isn't one of the lane's clip keys shows no lane card.
+26. Choosing a clip shows its definition (§6 card rules) and the file-defined names it uses, in order, each once, without Strudel names or properties. Choosing one of those shows its definition and its own names, and so on.
+27. The breadcrumb shows the path. Back, Backspace and Alt+← go up a level, a breadcrumb jumps to its level, names already on the path can't be chosen again, and the card can be used fully by keyboard once focused.
+28. The card stays open while the pointer moves into it and while it has pointer or focus, and closes on leaving, Escape, typing or scrolling. A new hover starts at the lane list.
+29. Go to definition from any level jumps there and Go Back returns to the hovered letter. Cmd/Ctrl+click or F12 on a step letter goes to that clip's definition.
+30. The Hover docs toggle turns lane cards off. Lane-name hover (§8), playback highlighting of playlist rows, and the document, undo history and unsaved state are unchanged. Nothing in §9 evaluates code, logs names or code, or stores anything.
+
 ## Open product decisions
 
 - **"Lighter" in the light theme.** The assumption is that the request is about the dark theme, and light-theme colours only need to stay readable.
 - **Should the code standard and the Create agent write `// MARK:` headings** so every new track gets minimap labels? That would follow on from this feature.
+- **(#213) What counts as an "instrument".** The assumption is any file-defined name a clip uses, followed as deep as the user drills. If instruments should be only a specific kind of definition (for example the objects under an `// MARK: INSTRUMENTS` heading), this changes.
