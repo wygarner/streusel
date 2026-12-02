@@ -1,7 +1,7 @@
 # Create editor: readable colours, a pinned definition line and a minimap
 
-**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours)  
-**Status:** Implemented (#197). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
+**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours), [#206](https://github.com/wygarner/streusel/issues/206) (code navigation, §5–§8)  
+**Status:** §1–§4 implemented (#197, #202, #204). §5–§8 planned (#206): product brief [tasks/create-editor-code-navigation/product-brief.md](../../../../tasks/create-editor-code-navigation/product-brief.md). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Code standard](../code-standard/README.md) (#68), the active-line highlight (#181)
 
 ## User problem and outcome
@@ -65,11 +65,51 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 - The minimap takes width from the editor, not from the side panel. Line wrapping adjusts to the narrower text area.
 - **Accessibility:** the minimap is a pointer convenience. Keyboard and screen-reader users already have the editor's own navigation. Section headings are reachable through CodeMirror's search. The minimap is hidden from screen readers and is not a tab stop. *(Assumption; engineering may propose a keyboard-reachable heading list as later work.)*
 
+### 5. The minimap replaces the scrollbar (#206)
+
+- While the minimap is shown, the editor has **no scrollbar**. The minimap's viewport box is the scroll indicator and control. Wheel, trackpad, keyboard, Page Up/Down and touch scrolling are unchanged.
+- At phone width, where there is no minimap, the native scrollbar stays. *(Assumption: otherwise nothing would show the position.)*
+
+### 6. Variables behave like VS Code (#206)
+
+A **variable** is a name the file defines: `const`/`let`/`var` names (including names inside destructuring), function names and function parameters. A **reference** is a use of that name that resolves to it, following JavaScript's scopes. For example, `x` in `x => x.add(…)` refers to the parameter, not to a top-level `x`.
+
+- **Hover:** resting the pointer on a variable, at its definition or at a reference, shows a card. The card shows the definition's statement, from its first line, in the editor's syntax colours, with its line number. At most 8 lines are shown, followed by "…" when the statement is longer. A hint reads "Cmd/Ctrl+click to go to definition" (with the platform's key). Hovering the definition itself also shows the card.
+  - A name the file defines **wins over Strudel's hover docs** (#178). A user `const chords` shows its definition, not docs. Strudel function names the file doesn't define still show docs as before.
+  - The hover card follows the existing **Hover docs** toggle. With it off, neither kind of card appears on hover. *(Assumption: one toggle for "cards on hover".)*
+- **Go to definition:** **Cmd/Ctrl+click** a reference, or press **F12** with the cursor on it. This moves the cursor to the definition's name and selects it, and scrolls it into view. Holding Cmd/Ctrl while pointing at a variable underlines it and shows a pointer cursor, as in VS Code. Clicking a definition itself does nothing extra.
+- **Occurrence highlight:** while the cursor is on a variable, the definition and every reference that resolves to it get a subtle background highlight. It disappears when the cursor moves off.
+- **Go back:** VS Code's keys, **Ctrl+-** on Mac and **Alt+←** on Windows/Linux, return the cursor to where it was before the last go-to-definition. Up to 20 places are remembered, in memory only. While the editor has focus, these keys never trigger the browser's own Back or zoom. If one can't be captured reliably, engineering picks a non-conflicting key and records it here. That is not a product decision. *(Assumption: VS Code's "Go Back".)*
+- **Never changes the code:** nothing here edits the document, adds undo history or marks the track unsaved. Moving the cursor is the only effect.
+- Names are resolved from the syntax tree. **Nothing is evaluated.** Names Strudel provides (`s`, `note`, `stack`) and properties (`.lpf`, `drums.kick`) are not variables.
+
+### 7. Definition labels on the minimap (#206)
+
+- Every **top-level** definition gets a label on the minimap at its line: `const` and `let` names, including each name in a top-level destructuring, and function declarations. Examples are `kick`, `bassClips`, `bars1to28` and `solo`.
+- Definition labels are **smaller and not bold**, in the definition colour, so they are visibly secondary to `// MARK:` labels.
+- **Definition labels never move away from their line.** MARK labels are placed first, laid out as in §4. A definition label that would overlap a label already placed is **hidden** (decided: Wyatt, 2026-12-02). Earlier lines are placed first.
+- **Hovering the minimap** shows a small tooltip with the name of the top-level definition (or MARK section) at the pointed line, so hidden labels can still be found.
+- Clicking a definition label scrolls its line to the top, as MARK labels do. Labels are text, cut to 24 characters.
+
+### 8. Jump from a playlist lane to its clip (#206)
+
+This works with the playlist layout (see below). A **lanes table** is a top-level object whose entries look like `name: { …, clips: … }`. A **playlist page** is any object whose properties have string values. In a playlist page, a property name that matches a lanes-table entry (`kick:` in `bars1to28`) is a **lane name**.
+
+- **Cmd/Ctrl+click or F12 on a lane name goes straight to the clip that plays it** (decided: Wyatt, 2026-12-02):
+  - if the entry's `clips` is a variable (`clips: bassClips`), it goes to that variable's definition (`const bassClips`);
+  - if `clips` is an object with exactly one value that is a variable (`clips: { x: kick }`), it goes to that variable's definition (`const kick`);
+  - otherwise (several clips listed inline, such as `{ s: snareBuild, t: tomFill }`), it goes to the lanes-table entry itself, where each clip can be Cmd/Ctrl+clicked.
+- **Hovering a lane name** shows the same card as a variable hover, for its target.
+- Holding Cmd/Ctrl underlines lane names like variables. Lane names in the lanes table itself (`kick: { color, clips }`) are not lane names. Their clips are ordinary references.
+- If no lanes table matches, the property is plain text, as today.
+
 ### Playlist rows during playback (no app change)
 
 Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of the code standard) write each playlist row as a Strudel string, one step per bar. The layout plays a silent marker from each row, so the existing playback highlighting (#97) lights the current bar's cell in every lane that is playing. This was checked headlessly: in each bar, exactly the playing lanes' cells are marked. The editor needs no change for it, and this feature must not break it.
 
 ## Non-goals
+
+- (#206) Find all references as a list, rename symbol, peek definition inline, go to definition across files or into Strudel's own source, and a keyboard-reachable outline of definitions.
 
 - Nested sticky lines (more than one pinned level).
 - Showing playback highlights, change marks, search results or errors on the minimap.
@@ -98,6 +138,17 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 12. Typing, sliders (#68), hover docs (#178), change marks (#180) and playback highlighting (#97) behave as before. That includes highlighted cells in the playlist rows of the reference playlist-layout track while it plays.
 13. A 500-line track scrolls and types without visible lag with the minimap and sticky line on.
 14. `// MARK:` heading lines are bold, in a heading colour distinct from comments, code, playback highlights and change marks, at ≥ 4.5:1 contrast in both themes. Editing a heading so it no longer matches removes the styling immediately.
+
+15. (#206) With the minimap shown, the editor has no visible scrollbar, and wheel, keyboard and minimap scrolling still work. At phone width the native scrollbar is shown.
+16. Hovering a variable reference or definition shows a card with the definition's statement (≤ 8 lines, "…" if longer, syntax coloured, line number) and the go-to hint. A file-defined name shadows Strudel's hover docs, and other Strudel names still show docs. The Hover docs toggle turns both off.
+17. Cmd/Ctrl+click or F12 on a reference moves the cursor to the definition's name, selected and scrolled into view. Scopes are respected (an arrow-function parameter resolves to itself). The document, undo history and unsaved state are unchanged.
+18. With Cmd/Ctrl held, pointing at a variable or lane name underlines it and shows a pointer cursor.
+19. With the cursor on a variable, its definition and all resolving references are highlighted, and the highlight clears when the cursor leaves.
+20. Go Back (Ctrl+- on Mac, Alt+← elsewhere, without triggering browser Back or zoom) returns to the place before the last go-to-definition, remembering up to 20 places in memory only.
+21. Each top-level definition has a smaller, non-bold label in the definition colour at its line. MARK labels always show, laid out as in §4. A definition label that would overlap a label already shown is hidden, and definition labels are never moved from their line.
+22. Hovering the minimap shows the name of the definition or MARK section at that line. Clicking a definition label scrolls it to the top.
+23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card.
+24. Nothing in §5–§8 evaluates code, logs names or code, or stores anything.
 
 ## Open product decisions
 
