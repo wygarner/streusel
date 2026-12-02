@@ -110,7 +110,7 @@ How it shows:
   - melodies that fit the chords and have a recognizable motif;
   - drums that match the genre, with accents and a fill or variation every few bars.
 - *(Assumption)* Replies stay short by default (one to three sentences, as today).
-- When the user asks *why* or *how*, the agent explains the theory or the Strudel concept plainly, with a small example. Teaching happens on request, not in every reply.
+- When the user asks *why* or *how*, the agent explains the theory or the Strudel concept plainly, with a small example. Teaching happens on request, not in every reply. *(Superseded for replies that change the file by [#180](../create-chat-change-explain/README.md#4-explaining-the-change-in-strudel-syntax): those always explain the change in Strudel syntax.)*
 - When the user asks about Strudel, the agent answers from the documentation and can link the matching strudel.cc page.
 
 ### Prompts in Markdown
