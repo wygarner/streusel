@@ -1,7 +1,8 @@
 import type { AiToolName } from '@streusel/shared';
-import { applyEdits, parseChatReply } from '../index.js';
+import { applyEdits, parseChatReply, type EditChange } from '../index.js';
 import type { EvalCatalog } from './catalog.js';
 import { checkOutput, passed, type CheckOptions, type CheckResult } from './checks.js';
+import { checkExplanation, explanationPassed, type ExplainResult } from './explain.js';
 import { DEFAULT_FORBID, isAgent, isConversation, type Fixture } from './fixtures.js';
 
 export interface Score {
@@ -18,6 +19,8 @@ export interface Score {
   missingTools: string[];
   /** Check 20, v6 fixtures with `targeted`: the change came as edits, not a whole file. */
   targeted: boolean | null;
+  /** Checks 21–24 (v7 fixtures with `explain`, #180). null when they don't apply or nothing changed. */
+  explain: ExplainResult | null;
 }
 
 export interface ScoreContext {
@@ -42,11 +45,13 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
 }
 
 /** The prompt versions that are asked to follow the Streusel code standard (#68). */
-export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6'];
+export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7'];
 /** The prompt versions whose piano rolls are coloured and labelled (#84). */
-export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6'];
+export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7'];
 /** The prompt versions that change an existing file with targeted edits (#171). */
-export const EDIT_VERSIONS: readonly string[] = ['v6'];
+export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7'];
+/** The prompt versions that explain each change in Strudel syntax (#180). */
+export const EXPLAIN_VERSIONS: readonly string[] = ['v7'];
 
 function standardOption(f: Fixture, ctx: ScoreContext): CheckOptions {
   if (!isConversation(f) || !f.standard || !STANDARD_VERSIONS.includes(ctx.version ?? ''))
@@ -84,26 +89,39 @@ export async function scoreOutput(
       tools,
       missingTools,
       targeted: null,
+      explain: null,
     };
   const reply = parseChatReply(output);
   let code = reply.file?.complete ? reply.file.code : null;
+  let changes: EditChange[] | null = null;
   if (reply.edits?.complete) {
     const result = applyEdits(f.currentCode, reply.edits.list);
-    if (result.ok) code = result.code;
+    if (result.ok) ({ code, changes } = result);
   }
   const file = (code !== null) === f.expectFile;
   const targeted =
     f.targeted && EDIT_VERSIONS.includes(ctx.version ?? '') ? reply.edits !== undefined : null;
-  if (code === null) return { check: null, file, tools, missingTools, targeted };
+  const explain =
+    code !== null && f.explain && EXPLAIN_VERSIONS.includes(ctx.version ?? '')
+      ? checkExplanation({
+          message: reply.message,
+          code,
+          changes,
+          ...(f.detail ? { detail: true } : {}),
+          ...(f.explained ? { explained: f.explained } : {}),
+        })
+      : null;
+  if (code === null) return { check: null, file, tools, missingTools, targeted, explain };
   const check = await checkOutput(code, f.constraints, {
     ...agentOptions(f, ctx),
     ...standardOption(f, ctx),
   });
-  return { check, file, tools, missingTools, targeted };
+  return { check, file, tools, missingTools, targeted, explain };
 }
 
 export const scorePassed = (s: Score): boolean =>
   s.file !== false &&
   s.tools !== false &&
   s.targeted !== false &&
+  (s.explain === null || explanationPassed(s.explain)) &&
   (s.check ? passed(s.check) : s.file === true);

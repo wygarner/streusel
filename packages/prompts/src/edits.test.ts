@@ -53,12 +53,63 @@ describe('parseChatReply with edits (v6, #171)', () => {
   });
 });
 
+describe('edit labels (v7, #180)', () => {
+  const labelled = (label: string, old: string, next: string) =>
+    `<edit label="${label}">\n<old>\n${old}\n</old>\n<new>\n${next}\n</new>\n</edit>`;
+
+  it('reads a label and keeps it out of the message', () => {
+    const r = parseChatReply(
+      `Brighter.\n${labelled(' bass  filter ', 'a', 'b')}\n${block('c', 'd')}`,
+    );
+    expect(r.message).toBe('Brighter.');
+    expect(r.edits?.list).toEqual([
+      { old: 'a', new: 'b', label: 'bass filter' },
+      { old: 'c', new: 'd' },
+    ]);
+  });
+
+  it('drops an empty or over-long label without failing the edit', () => {
+    for (const label of ['', '   ', 'x'.repeat(41)])
+      expect(parseChatReply(labelled(label, 'a', 'b')).edits?.list).toEqual([
+        { old: 'a', new: 'b' },
+      ]);
+  });
+
+  it('never shows a half-written labelled tag while streaming', () => {
+    const reply = `Brighter.\n${labelled('bass', 'SECRET', 'CODE')}`;
+    for (let n = 1; n <= reply.length; n++) {
+      const { message, file } = parseChatReply(reply.slice(0, n));
+      expect('Brighter.'.startsWith(message)).toBe(true);
+      expect(file).toBeNull();
+    }
+  });
+
+  it('leaves other text that starts with <edit alone', () => {
+    expect(parseChatReply('Open the <editor> panel.')).toEqual({
+      message: 'Open the <editor> panel.',
+      file: null,
+    });
+  });
+
+  it('gives each change its edit number and label, skipping edits that change nothing', () => {
+    const r = applyEdits('a\nb\nc\n', [
+      { old: 'a', new: 'a' },
+      { old: 'b', new: 'B', label: 'second' },
+      { old: 'c', new: 'C' },
+    ]);
+    expect(r.ok && r.changes.map((c) => [c.edit, c.label])).toEqual([
+      [2, 'second'],
+      [3, undefined],
+    ]);
+  });
+});
+
 describe('applyEdits', () => {
   it('changes only the differing text', () => {
     const r = apply(FILE, ['  s("bd*4"),', '  s("bd*4"),\n  s("cp*2"),']);
     expect(r.ok && r.code).toBe(FILE.replace('s("bd*4"),', 's("bd*4"),\n  s("cp*2"),'));
     const at = FILE.indexOf('s("bd*4"),') + 's("bd*4"),'.length;
-    expect(r.ok && r.changes).toEqual([{ from: at, to: at, insert: '\n  s("cp*2"),' }]);
+    expect(r.ok && r.changes).toEqual([{ from: at, to: at, insert: '\n  s("cp*2"),', edit: 1 }]);
   });
 
   it('applies several edits in any order, matched against the original', () => {

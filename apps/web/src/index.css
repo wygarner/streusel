@@ -13,6 +13,8 @@
   --destructive: #b91c1c;
   --destructive-soft: #fef2f2;
   --ring: #d97706;
+  /* AI change marks (#180): distinct from --primary, which playback highlights use. */
+  --ai-change: #0f766e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,6 +30,7 @@
     --destructive: #f87171;
     --destructive-soft: #2a1414;
     --ring: #f59e0b;
+    --ai-change: #2dd4bf;
   }
 }
 

@@ -11,5 +11,7 @@
   },
   "reference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<file>\nsetcps(124/60/4)\n\nstack(\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n)\n</file>",
   "targeted": true,
-  "editReference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<edit>\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n</new>\n</edit>"
+  "editReference": "Added a filtered sawtooth bassline on the off-beats, under the kick, and kept the drums as they were.\n<edit>\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n</new>\n</edit>",
+  "explain": true,
+  "explainReference": "Added a filtered sawtooth bassline on the off-beats, under the kick.\n\n`note(\"<[~ a1]*4 [~ f1]*4>\")` — `<…>` plays one part per cycle, so the bass alternates A and F each bar. Inside, `[~ a1]*4` is a rest then a note, four times a bar, which puts the bass between the kicks. `.s(\"sawtooth\").lpf(700)` picks a sawtooth synth and filters off its buzzy top above 700 Hz.\n<edit label=\"bassline\">\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"[~ hh]*4\").gain(0.6),\n  // bass\n  note(\"<[~ a1]*4 [~ f1]*4>\").s(\"sawtooth\").lpf(700),\n</new>\n</edit>"
 }

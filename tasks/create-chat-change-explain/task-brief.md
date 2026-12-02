@@ -2,7 +2,7 @@
 title: "Create chat: change marks and Strudel explanations (prompt v7)"
 type: enhancement
 issue: 180
-status: awaiting approval
+status: in review
 ---
 
 # Task brief: change marks and Strudel explanations
@@ -12,7 +12,7 @@ status: awaiting approval
 - **Issue:** [#180](https://github.com/wygarner/streusel/issues/180)
 - **Contracts:** [packages/prompts/README.md](../../packages/prompts/README.md), [architecture.md § AI features](../../docs/system-docs/engineering/architecture.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md), [playback highlighting](../../docs/product-docs/features/playback-highlighting/README.md), [targeted edits task brief](../create-targeted-edits/task-brief.md)
 
-**Approval:** awaiting the operator. Implementation starts after this PR is approved.
+**Approval:** given by the operator by merging the planning PR (#186), 2026-12-01.
 
 ## Decisions (engineering)
 
@@ -115,5 +115,5 @@ New eval checks (v7, targeted fixtures unless stated):
 |---|---|---|---|
 | `docs/180-create-chat-change-explain-product-brief` | [#184](https://github.com/wygarner/streusel/pull/184) | Product doc and brief | merged |
 | `docs/create-chat-change-explain-product-brief` | [#182](https://github.com/wygarner/streusel/pull/182) | Mistaken PR (carried #178's commit, no #180 content) | merged, no effect |
-| `docs/180-create-chat-change-explain-task-brief` | this PR | Task brief | open, awaiting approval |
-| `enhancement/180-create-chat-change-explain` | implementation, into `develop`, `Closes #180` | Subtasks 1–5 | not started |
+| `docs/180-create-chat-change-explain-task-brief` | [#186](https://github.com/wygarner/streusel/pull/186) | Task brief | merged |
+| `enhancement/180-create-chat-change-explain` | implementation, into `develop`, `Closes #180` | Subtasks 1–5 | open, in review |

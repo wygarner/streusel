@@ -1,7 +1,7 @@
 // Prompt eval: `pnpm --filter @streusel/prompts eval [-- --dry-run] [-- --only <id>] [-- --repeat 3]`.
 // Live runs call Anthropic with ANTHROPIC_API_KEY using the same requests the app sends: `buildRequest`
 // (v1) for new/edit fixtures, `buildChatRequest` (v2) for chat fixtures, and the agent loop
-// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v5 and v6) for chat and agent
+// (`runAgentTurn` over `buildAgentRequest` and `buildProviderRequest`, v6 and v7) for chat and agent
 // fixtures, with checks 15–18 (the code standard, #68) on their replies to fixtures that set `standard`,
 // and fixture executors behind the tools (task brief A19).
 // Non-blocking in CI: the exit code is 0 unless the harness itself breaks. Prints fixture ids and

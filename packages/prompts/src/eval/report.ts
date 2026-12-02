@@ -10,6 +10,7 @@ import {
 } from '../index.js';
 import { EVAL_CYCLES } from './checks.js';
 import { isAgent, isChat, isConversation, type Fixture } from './fixtures.js';
+import { explanationPassed } from './explain.js';
 import { scorePassed, type Score } from './score.js';
 
 export interface Row {
@@ -84,6 +85,8 @@ function versionTable(version: string, rows: Row[]): string[] {
   if (rollCol) head.push('Labelled roll');
   const editCol = rows.some((r) => r.score && r.score.targeted !== null);
   if (editCol) head.push('Targeted');
+  const explainCol = rows.some((r) => r.score?.explain);
+  if (explainCol) head.push('Explained');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -143,6 +146,14 @@ function versionTable(version: string, rows: Row[]): string[] {
       cells.push(opt(c?.standard), opt(c?.colors), opt(c?.sliders), opt(c?.keptStyle));
     if (rollCol) cells.push(opt(c?.labelledRoll));
     if (editCol) cells.push(mark(r.score?.targeted ?? null));
+    if (explainCol) {
+      const e = r.score?.explain;
+      cells.push(
+        e
+          ? `${mark(explanationPassed(e))}${e.failures.length ? ` ${e.failures.join(', ')}` : ''}`
+          : '–',
+      );
+    }
     cells.push(notes);
     lines.push(`| ${cells.join(' | ')} |`);
   }

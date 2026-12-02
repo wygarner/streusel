@@ -60,6 +60,7 @@ import {
   SYSTEM_V4,
   SYSTEM_V5,
   SYSTEM_V6,
+  SYSTEM_V7,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -354,12 +355,12 @@ describe('eval fixtures and checks', () => {
     },
   );
 
-  it('scores agent and chat fixtures against v5 and v6 separately (#84, #171)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v5', 'v6']);
+  it('scores agent and chat fixtures against v6 and v7 separately (#171, #180)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v6', 'v7']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v5', 'v6']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v5', 'v6']);
+    expect(versionsOf(agent)).toEqual(['v6', 'v7']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v6', 'v7']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -548,7 +549,7 @@ describe('SYSTEM_V6 (v5 with targeted edits, #171)', () => {
     expect((SYSTEM_V6.length + toolChars) / 4).toBeLessThan(8000);
   });
 
-  it('check 20: a small change must come as edits that apply, on v6 only', async () => {
+  it('check 20: a small change must come as edits that apply, from v6', async () => {
     const f = loadFixtures().find((x) => x.id === 'chat-add-part')!;
     const score = (reply: string, version: string) =>
       scoreOutput(f, reply, { catalog: loadCatalog(), version });
@@ -558,6 +559,48 @@ describe('SYSTEM_V6 (v5 with targeted edits, #171)', () => {
     expect((await score(referenceOf(f, 'v6'), 'v6')).targeted).toBe(true);
     const missed = await score('Ok.\n<edit><old>nope</old><new>s("bd")</new></edit>', 'v6');
     expect([missed.file, scorePassed(missed)]).toEqual([false, false]);
+  });
+});
+
+describe('SYSTEM_V7 (v6 explaining each change in Strudel syntax, #180)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V7)).toBe(
+      '7a1e620cb25eac68f3e37bbf85363d937ad1f714bfdff0284dc74c6d21967cc0',
+    );
+  });
+
+  it('asks for labelled edits and an explanation that quotes the new code', () => {
+    for (const tag of ['<edit label="', EDIT_CLOSE, '<old>', '</new>', FILE_OPEN, FILE_CLOSE])
+      expect(SYSTEM_V7).toContain(tag);
+    expect(SYSTEM_V7).toContain('Quote only code that is in the file after your change');
+    expect(SYSTEM_V7).not.toContain("otherwise don't teach");
+    // The same music, code and tools sections as v6.
+    const sections = (t: string) => t.split('\n').filter((l) => /^# (?!How to reply)/.test(l));
+    expect(sections(SYSTEM_V7)).toEqual(sections(SYSTEM_V6));
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V7.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('checks 21–24 score the explanation on v7 only', async () => {
+    const f = loadFixtures().find((x) => x.id === 'chat-add-part')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    expect((await score(referenceOf(f, 'v6'), 'v6')).explain).toBeNull();
+    const good = await score(referenceOf(f, 'v7'), 'v7');
+    expect([good.explain?.quotesReal, good.explain?.eachExplained, scorePassed(good)]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // v6's reply (no quotes) fails check 22 on v7.
+    const bare = await score(referenceOf(f, 'v6'), 'v7');
+    expect([bare.explain?.eachExplained, scorePassed(bare)]).toEqual([false, false]);
+    // A quote of code that isn't in the file fails check 21.
+    const fake = await score(referenceOf(f, 'v7').replace('Added', 'Added `.lpf(9999)` and'), 'v7');
+    expect([fake.explain?.quotesReal, scorePassed(fake)]).toEqual([false, false]);
   });
 });
 
@@ -748,26 +791,27 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v6 by default, v5 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v7 by default, v6 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v6');
+    expect(AGENT_PROMPT_VERSION).toBe('v7');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v5').request).toEqual({
-      promptVersion: 'v5',
+    expect(buildAgentRequest(input, 'v6').request).toEqual({
+      promptVersion: 'v6',
       messages: chat.messages,
     });
   });
 
-  it('v4, v5 and v6 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v7 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
       ['v4', SYSTEM_V4],
       ['v5', SYSTEM_V5],
       ['v6', SYSTEM_V6],
+      ['v7', SYSTEM_V7],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -789,7 +833,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V6, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V7, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([
@@ -823,6 +867,7 @@ describe('agent eval fixtures and checks (#54, A19)', () => {
       'agent-docs-question',
       'agent-drums-backbeat',
       'agent-drums-house',
+      'agent-explain-no-repeat',
       'agent-harmony-251',
       'agent-keep-sounds',
       'agent-melody-over-chords',

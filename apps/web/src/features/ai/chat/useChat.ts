@@ -3,7 +3,7 @@ import {
   NOT_APPLIED_MARK,
   parseChatReply,
   type ChatTurn,
-  type TextChange,
+  type EditChange,
   type ToolInput,
 } from '@streusel/prompts';
 import { useCallback, useRef, useState, type RefObject } from 'react';
@@ -29,6 +29,19 @@ export interface ChatMessage {
   stopped?: boolean;
   /** Assistant only: one line per lookup (#54 A17). Shown only; never sent back or stored. */
   activity?: Activity[];
+  /** Assistant only: one chip per targeted change (#180), to jump to its mark. Shown only; never sent back or stored. */
+  chips?: ChangeChip[];
+}
+
+/** A link from a reply to one of its changes in the editor (#180). */
+export interface ChangeChip {
+  markId: number;
+  /** The edit's short label from the reply, when it had one. */
+  label?: string;
+  /** 1-based lines right after the change applied. */
+  fromLine: number;
+  toLine: number;
+  removed: boolean;
 }
 
 /** The latest AI change: what Revert puts back. */
@@ -61,6 +74,8 @@ export function useChat({
   const [error, setError] = useState<GenerationFailure | null>(null);
   const [trimmed, setTrimmed] = useState(false);
   const [lastChange, setLastChange] = useState<LastChange | null>(null);
+  /** The change marks still in the editor (#180); a chip whose mark is gone can't be used. */
+  const [liveMarks, setLiveMarks] = useState<ReadonlySet<number>>(() => new Set());
   const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
   const nextId = useRef(1);
@@ -159,7 +174,7 @@ export function useChat({
         const reply = parseChatReply(result.text);
         let code = reply.file?.code ?? '';
         let base = before;
-        let changes: TextChange[] | undefined;
+        let changes: EditChange[] | undefined;
         let notApplied = false;
         if (reply.edits) {
           // Read-only since the first edit, so this is what the edits were checked against.
@@ -177,13 +192,26 @@ export function useChat({
         }
         const changed =
           began && !notApplied && code !== base && (changes !== undefined || code.trim() !== '');
+        let chips: ChangeChip[] | undefined;
         if (changed) {
-          editor.current?.commitAi(code, changes);
+          const placed = editor.current?.commitAi(code, changes) ?? [];
+          if (placed.length)
+            chips = placed.map((p, i) => {
+              const label = changes?.[i]?.label;
+              return {
+                markId: p.id,
+                fromLine: p.fromLine,
+                toLine: p.toLine,
+                removed: p.removed,
+                ...(label ? { label } : {}),
+              };
+            });
           setLastChange({ messageId: replyId, before: base });
         } else if (began) {
           editor.current?.cancelAi();
         }
         update(replyId, {
+          ...(chips ? { chips } : {}),
           text: reply.message,
           changedFile: changed,
           streaming: false,
@@ -231,6 +259,7 @@ export function useChat({
       abort.current = null;
       editor.current?.cancelAi();
     }
+    editor.current?.clearMarks();
     setMessages([]);
     setBusy(false);
     setError(null);
@@ -238,11 +267,37 @@ export function useChat({
     setLastChange(null);
   }, [editor]);
 
+  const onMarksChange = useCallback((ids: readonly number[]) => setLiveMarks(new Set(ids)), []);
+
+  /** Chips are live only on the latest change's reply, and only while their mark is in the file. */
+  const latestChipsId = [...messages].reverse().find((m) => m.chips?.length)?.id;
+  const chipLive = (messageId: number, chip: ChangeChip) =>
+    messageId === latestChipsId && liveMarks.has(chip.markId);
+  const isLatestChips = (messageId: number) => messageId === latestChipsId;
+  const goToChange = useCallback(
+    (chip: ChangeChip) => editor.current?.goToMark(chip.markId) ?? false,
+    [editor],
+  );
+
   /** Revert is offered only for the latest AI change, and only until the user edits by hand. */
   const canRevert = (messageId: number) =>
     !busy && lastChange?.messageId === messageId && !editor.current?.editedSinceLastAi();
 
-  return { messages, busy, error, trimmed, send, stop, revert, clear, canRevert };
+  return {
+    messages,
+    busy,
+    error,
+    trimmed,
+    send,
+    stop,
+    revert,
+    clear,
+    canRevert,
+    onMarksChange,
+    chipLive,
+    isLatestChips,
+    goToChange,
+  };
 }
 
 export type Chat = ReturnType<typeof useChat>;
