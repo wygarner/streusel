@@ -305,7 +305,7 @@ test('hovering a variable shows its definition; Strudel names still show docs', 
   const card = page.getByTestId('definition-card');
   await expect(card).toBeVisible();
   await expect(card).toContainText('const bassClips = {');
-  await expect(card).toContainText('to go to definition');
+  await expect(card.getByRole('button', { name: 'Go to definition' })).toBeVisible();
   await expect(page.getByTestId('hover-docs')).toHaveCount(0);
 });
 
@@ -330,6 +330,22 @@ test('Cmd/Ctrl+click on a lane name goes straight to its clip, and Go Back retur
     await page.keyboard.press(goBackKey);
     await expect(activeLine(page)).toHaveText(new RegExp(`^\\s+${lane}:`));
   }
+});
+
+test('the card on a lane name has a Go to definition button', async ({ page }) => {
+  await open(page, playlistTrack());
+  await page.keyboard.press('ControlOrMeta+End'); // the cursor starts away from `const kick`
+  await toPlaylist(page);
+  const { x, y } = await wordAt(page, 'kick');
+  await page.mouse.move(x, y);
+  const card = page.getByTestId('definition-card');
+  await expect(card).toContainText('const kick = s("bd*4")');
+  await expect(activeLine(page)).toHaveText('stack(kick, bassClips.x)');
+  await card.getByRole('button', { name: 'Go to definition' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(activeLine(page)).toHaveText('const kick = s("bd*4")');
+  await page.keyboard.press(goBackKey);
+  await expect(activeLine(page)).toHaveText(/^\s+kick:/);
 });
 
 test('F12 goes to a definition and occurrences are highlighted', async ({ page }) => {

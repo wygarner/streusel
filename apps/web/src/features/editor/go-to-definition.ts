@@ -15,7 +15,7 @@ import {
   type PluginValue,
 } from '@codemirror/view';
 import { occurrences, variableAt } from './code-scopes';
-import { isMac } from './definition-card';
+import { isMac } from './platform';
 import { symbolAt, type Range } from './lane-targets';
 
 /**
@@ -36,7 +36,7 @@ export function backStack(view: EditorView): number[] {
 }
 
 /** Goes to `target`, remembering `origin` (the cursor, or where Cmd/Ctrl+click landed) for Go Back. */
-function jump(view: EditorView, target: Range, origin = view.state.selection.main.head) {
+export function jump(view: EditorView, target: Range, origin = view.state.selection.main.head) {
   const stack = backStack(view);
   stack.push(origin);
   if (stack.length > BACK_LIMIT) stack.splice(0, stack.length - BACK_LIMIT);
