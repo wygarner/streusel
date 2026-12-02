@@ -1,7 +1,7 @@
 # Editor find widget: find and replace styled like VS Code
 
 **Issue:** [#187](https://github.com/wygarner/streusel/issues/187)  
-**Status:** Specified. Product brief: [tasks/editor-find-widget/product-brief.md](../../../../tasks/editor-find-widget/product-brief.md)  
+**Status:** Implemented in [#189](https://github.com/wygarner/streusel/pull/189). Product brief: [tasks/editor-find-widget/product-brief.md](../../../../tasks/editor-find-widget/product-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46)
 
 ## User problem and outcome

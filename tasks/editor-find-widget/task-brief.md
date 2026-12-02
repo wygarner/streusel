@@ -80,4 +80,4 @@ Manual: look at the widget in the running app in light and dark themes, and at p
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product spec and plan | `docs/187-editor-find-widget-product-brief` | `develop` | Refs #187 | Open: [#188](https://github.com/wygarner/streusel/pull/188) |
-| Implementation | `enhancement/187-editor-find-widget` | `develop` | Closes #187 | To open |
+| Implementation | `enhancement/187-editor-find-widget` | `develop` | Closes #187 | Open: [#189](https://github.com/wygarner/streusel/pull/189) |
