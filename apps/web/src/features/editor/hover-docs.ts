@@ -22,6 +22,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { loadDocs } from '../docs/loadDocs';
 import { HoverCard } from './HoverCard';
+import { variableAt } from './code-scopes';
 
 /** How long the pointer rests before a card shows (product: about half a second). */
 export const HOVER_DOCS_DELAY_MS = 500;
@@ -263,6 +264,8 @@ export function hoverDocsPointer(handlers: { current: HoverDocsHandlers }): Exte
     async (view, pos, side) => {
       const hit = hoverNameAt(view.state, pos, side);
       if (!hit) return null;
+      // A name the file defines shadows Strudel's docs: its definition card shows instead (#206).
+      if (variableAt(view.state, pos, side)) return null;
       const found = await lookup(hit.word);
       if (!found) return null;
       return {

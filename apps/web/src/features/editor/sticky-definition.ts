@@ -1,8 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import { highlightTree } from '@lezer/highlight';
-import { streuselHighlightStyle } from './highlight-style';
+import { renderHighlightedLine } from './highlight-line';
 
 /**
  * The pinned definition line (#197): while the top of the view is inside a multi-line top-level
@@ -35,32 +34,6 @@ export function pinnedLine(
   if (!statement) return null;
   // Its real first line is (at least partly) visible: nothing to pin.
   return state.doc.lineAt(topPos).number > statement.line ? statement : null;
-}
-
-/** The text of `line`, as spans in the editor's syntax colours. */
-function renderLine(state: EditorState, from: number, into: HTMLElement) {
-  const line = state.doc.lineAt(from);
-  into.textContent = '';
-  let at = line.from;
-  const text = (to: number, cls = '') => {
-    if (to <= at) return;
-    const span = document.createElement('span');
-    if (cls) span.className = cls;
-    span.textContent = state.sliceDoc(at, to);
-    into.append(span);
-    at = to;
-  };
-  highlightTree(
-    syntaxTree(state),
-    streuselHighlightStyle,
-    (start, end, cls) => {
-      text(Math.max(start, line.from));
-      text(Math.min(end, line.to), cls);
-    },
-    line.from,
-    line.to,
-  );
-  text(line.to);
 }
 
 class StickyDefinition {
@@ -124,7 +97,7 @@ class StickyDefinition {
         this.code.style.marginLeft = `${Math.max(0, content - gutter)}px`;
         if (this.shown?.from !== pin.from || this.shown.line !== pin.line) {
           this.gutter.textContent = String(pin.line);
-          renderLine(this.view.state, pin.from, this.code);
+          renderHighlightedLine(this.view.state, pin.from, this.code);
         }
         this.shown = pin;
       },

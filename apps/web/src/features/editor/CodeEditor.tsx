@@ -30,6 +30,8 @@ import { streuselHighlighting } from './highlight-style';
 import { markHeadings } from './mark-headings';
 import { minimap as minimapExtension } from './minimap';
 import { stickyDefinition } from './sticky-definition';
+import { definitionCard } from './definition-card';
+import { codeNavigation } from './go-to-definition';
 import {
   formatSliderValue,
   setSliders,
@@ -162,6 +164,8 @@ export function CodeEditor({
     openReference: (name) => onOpenReferenceRef.current?.(name),
     announce: (text) => setAnnouncement(text),
   });
+  // Cards on hover (#178 docs, #206 definitions): one toggle for both.
+  const hoverPointer = () => [hoverDocsPointer(hoverHandlers), definitionCard()];
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
   const minimapCompartment = useRef(new Compartment());
@@ -246,13 +250,14 @@ export function CodeEditor({
       streuselHighlighting(),
       markHeadings(),
       stickyDefinition(),
+      codeNavigation(),
       minimapCompartment.current.of(minimapRef.current ? minimapExtension() : []),
       findWidget(),
       sliderWidgets(handlers),
       playbackHighlights(),
       javascript(),
       hoverDocsBase(hoverHandlers),
-      hoverCompartment.current.of(hoverDocsRef.current ? hoverDocsPointer(hoverHandlers) : []),
+      hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
       EditorView.lineWrapping,
       readOnly.current.of(EditorState.readOnly.of(false)),
       EditorView.contentAttributes.of({ 'aria-label': label }),
@@ -328,9 +333,7 @@ export function CodeEditor({
   // Also re-applied after `setState`, which brings back the compartment's value from creation.
   const applyHoverDocs = (v: EditorView) =>
     v.dispatch({
-      effects: hoverCompartment.current.reconfigure(
-        hoverDocsRef.current ? hoverDocsPointer(hoverHandlers) : [],
-      ),
+      effects: hoverCompartment.current.reconfigure(hoverDocsRef.current ? hoverPointer() : []),
     });
   useEffect(() => {
     if (view.current) applyHoverDocs(view.current);
