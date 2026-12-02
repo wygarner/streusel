@@ -85,3 +85,27 @@ describe('placeDefinitionLabels (#206)', () => {
     expect(placeDefinitionLabels([], [0, 20, 40], 12)).toEqual([0, 1, 2]);
   });
 });
+
+describe('minimap after the editor swaps its state (#206 regression)', () => {
+  it('does not draw the old document’s labels into a shorter new one', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const long = Array.from({ length: 40 }, (_, i) => `const v${i} = ${i}`).join('\n');
+    const extensions = [javascript(), minimap()];
+    const v = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: long, extensions }),
+    });
+    // Open another track after the minimap's first frame has queued its draw, but before it runs:
+    // setState destroys the old plugin without dropping measurements it already requested.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        v.setState(EditorState.create({ doc: 'const one = 1', extensions }));
+        resolve();
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const labels = [...v.dom.querySelectorAll('.cm-minimap-def')].map((l) => l.textContent);
+    expect(labels).toEqual(['one']);
+    v.destroy();
+  });
+});

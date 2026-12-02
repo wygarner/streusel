@@ -93,6 +93,8 @@ class Minimap {
   tooltip: HTMLElement;
   colours = new Map<string, string>();
   warned = false;
+  /** Measure callbacks queued before `destroy` (e.g. when the editor swaps its state) must not run. */
+  destroyed = false;
   frame = 0;
   drag: { offset: number; byBox: boolean; pointer: number } | null = null;
   dark = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
@@ -153,6 +155,7 @@ class Minimap {
           top: this.view.scrollDOM.offsetTop,
         }),
         write: ({ width, height, top }) => {
+          if (this.destroyed) return;
           this.dom.style.top = `${top}px`;
           this.drawCanvas(width, height);
           this.placeLabels(height);
@@ -235,6 +238,9 @@ class Minimap {
   }
 
   placeLabels(height: number) {
+    // From the state being drawn, so labels always match the document on screen.
+    this.headings = findMarkHeadings(this.view.state);
+    this.defs = topLevelDefinitions(this.view.state);
     const lines = this.view.state.doc.lines;
     const tops = layoutLabels(
       this.headings.map((h) => lineToY(h.line, lines, height)),
@@ -309,6 +315,7 @@ class Minimap {
         return { topLine, bottomLine, height: this.dom.clientHeight };
       },
       write: ({ topLine, bottomLine, height }) => {
+        if (this.destroyed) return;
         const lines = this.view.state.doc.lines;
         const y1 = lineToY(topLine, lines, height);
         const y2 = lineToY(bottomLine + 1, lines, height);
@@ -373,6 +380,7 @@ class Minimap {
   }
 
   destroy() {
+    this.destroyed = true;
     if (this.frame) cancelAnimationFrame(this.frame);
     this.view.scrollDOM.removeEventListener('scroll', this.onScroll);
     this.tooltip.remove();
