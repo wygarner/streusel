@@ -13,6 +13,7 @@ import { SYSTEM_V3 } from './v3/system.js';
 import { SYSTEM_V4 } from './v4/system.js';
 import { SYSTEM_V5 } from './v5/system.js';
 import { SYSTEM_V6 } from './v6/system.js';
+import { SYSTEM_V7 } from './v7/system.js';
 import { applyEdits, correctionMessage, EDIT_OPEN, splitEdits, type FileEdit } from './edits.js';
 import { TOOL_DEFINITIONS } from './tools.js';
 
@@ -25,12 +26,13 @@ export const PROMPT_VERSION = 'v1';
 export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
 /**
  * The version behind `buildAgentRequest`: the Create agent with read-only tools (#54), following the
- * Streusel code standard (#68), with coloured, labelled piano rolls (#84) and targeted edits (#171). The eval also scores v5 on
+ * Streusel code standard (#68), with coloured, labelled piano rolls (#84), targeted edits (#171) and
+ * Strudel-syntax explanations of each change with labelled edits (#180). The eval also scores v6 on
  * the same fixtures, reported separately.
  */
-export const AGENT_PROMPT_VERSION = 'v6' satisfies AiPromptVersion;
-/** The agent versions the eval scores (tools on). v3 and v4 stay servable by the API but are no longer scored. */
-export const AGENT_PROMPT_VERSIONS = ['v5', 'v6'] as const satisfies readonly AiPromptVersion[];
+export const AGENT_PROMPT_VERSION = 'v7' satisfies AiPromptVersion;
+/** The agent versions the eval scores (tools on). v3, v4 and v5 stay servable by the API but are no longer scored. */
+export const AGENT_PROMPT_VERSIONS = ['v6', 'v7'] as const satisfies readonly AiPromptVersion[];
 export type AgentPromptVersion = (typeof AGENT_PROMPT_VERSIONS)[number];
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
@@ -83,6 +85,7 @@ export { SYSTEM_V3 } from './v3/system.js';
 export { SYSTEM_V4 } from './v4/system.js';
 export { SYSTEM_V5 } from './v5/system.js';
 export { SYSTEM_V6 } from './v6/system.js';
+export { SYSTEM_V7 } from './v7/system.js';
 export * from './edits.js';
 export * from './tools.js';
 export * from './agent.js';
@@ -184,6 +187,7 @@ const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string; tools: boolea
   v4: { system: SYSTEM_V4, tools: true },
   v5: { system: SYSTEM_V5, tools: true },
   v6: { system: SYSTEM_V6, tools: true },
+  v7: { system: SYSTEM_V7, tools: true },
 };
 
 /**
@@ -227,7 +231,7 @@ export function buildChatRequest(input: ChatInput): {
 }
 
 /**
- * Agent request for one turn (v6 by default; the eval also asks for v5): the same bounded, text-only conversation as v2 (earlier turns' tool
+ * Agent request for one turn (v7 by default; the eval also asks for v6): the same bounded, text-only conversation as v2 (earlier turns' tool
  * calls and results are not re-sent, A9), tagged with the agent's prompt version. A client sends it to
  * the local API, and `runAgentTurn` extends it with this turn's lookups.
  */

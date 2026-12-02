@@ -8,5 +8,7 @@
     "bpm": 70,
     "instruments": ["triangle"]
   },
-  "reference": "Here's a slow A minor pad on a triangle synth, alternating two chords with a long release and some reverb.\n<file>\nsetcps(70/60/4)\n\nstack(\n  note(\"<[a2,c3,e3] [f2,a2,c3]>\").s(\"triangle\").attack(0.5).release(1).room(0.6),\n)\n</file>"
+  "reference": "Here's a slow A minor pad on a triangle synth, alternating two chords with a long release and some reverb.\n<file>\nsetcps(70/60/4)\n\nstack(\n  note(\"<[a2,c3,e3] [f2,a2,c3]>\").s(\"triangle\").attack(0.5).release(1).room(0.6),\n)\n</file>",
+  "explain": true,
+  "explainReference": "Here's a slow A minor pad on a triangle synth, alternating two chords with a long release and some reverb.\n\n`setcps(70/60/4)` sets the tempo: 70 beats a minute, four beats a cycle. `note(\"<[a2,c3,e3] [f2,a2,c3]>\")` — commas inside `[…]` play notes together as a chord, and `<…>` plays one chord per cycle: A minor, then F. `.attack(0.5).release(1).room(0.6)` fades each chord in and out slowly and adds reverb.\n<file>\nsetcps(70/60/4)\n\nstack(\n  note(\"<[a2,c3,e3] [f2,a2,c3]>\").s(\"triangle\").attack(0.5).release(1).room(0.6),\n)\n</file>"
 }

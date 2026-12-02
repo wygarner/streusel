@@ -42,6 +42,14 @@ export interface ChatFixture extends FixtureBase {
   targeted?: boolean;
   /** Known-good v6 reply, for fixtures with `targeted` (`reference` is a whole-file reply). */
   editReference?: string;
+  /** Checks 21–24 (v7, #180): the reply must explain its change in Strudel syntax. */
+  explain?: boolean;
+  /** Known-good v7 reply for fixtures with `explain`: the change with its explanation. */
+  explainReference?: string;
+  /** Check 23 doesn't apply: the user asked for a detailed explanation. */
+  detail?: boolean;
+  /** No-repeat check: functions or ideas explained earlier in `turns`, not to be explained again. */
+  explained?: string[];
 }
 
 /** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */
@@ -69,8 +77,15 @@ export const isConversation = (f: Fixture): f is ChatFixture | AgentFixture =>
   isChat(f) || isAgent(f);
 
 /** The known-good reply to score for a version. */
-export const referenceOf = (f: Fixture, version: string): string =>
-  isConversation(f) && version === 'v6' && f.editReference ? f.editReference : f.reference;
+export const referenceOf = (f: Fixture, version: string): string => {
+  if (!isConversation(f)) return f.reference;
+  if (version === 'v7' && f.explainReference) return f.explainReference;
+  if (EDIT_REFERENCE_VERSIONS.includes(version) && f.editReference) return f.editReference;
+  return f.reference;
+};
+
+/** Versions whose known-good reply to a targeted fixture is `editReference` (v7 falls back to it). */
+const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7'];
 
 export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 

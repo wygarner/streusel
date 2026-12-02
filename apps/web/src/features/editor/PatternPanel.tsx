@@ -42,6 +42,7 @@ export function PatternPanel({
   leading,
   trailing,
   editorRef,
+  onMarksChange,
   resetKey,
   onSelectionChange,
   onPlay,
@@ -67,6 +68,8 @@ export function PatternPanel({
   /** Shown last in the toolbar: Save as pattern and the side-panel toggle. */
   trailing?: ReactNode;
   editorRef?: Ref<EditorHandle>;
+  /** The AI change marks still in the file (#180), for the chat's change chips. */
+  onMarksChange?: (ids: readonly number[]) => void;
   resetKey?: number;
   onSelectionChange?: (hasSelection: boolean) => void;
   /** Called before Play, so other playback (a sound preview) can stop: one sound at a time. */
@@ -253,6 +256,7 @@ export function PatternPanel({
       sliders={sliders}
       onSlider={setSlider}
       highlights={subscribeHighlights}
+      onMarksChange={onMarksChange}
     />
   );
 

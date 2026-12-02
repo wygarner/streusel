@@ -11,10 +11,70 @@ import { Alert } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
 import { classify, GENERATION_MESSAGES } from '../generate';
-import type { Chat } from './useChat';
+import { ChatText } from './ChatText';
+import type { ChangeChip, Chat } from './useChat';
 import { useFollowBottom } from './useFollowBottom';
 
 type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
+
+/** "L12–14", "L27": where a change landed, as lines right after it applied. */
+export function chipLines(chip: ChangeChip): string {
+  return chip.toLine > chip.fromLine ? `L${chip.fromLine}–${chip.toLine}` : `L${chip.fromLine}`;
+}
+
+const chipText = (chip: ChangeChip) =>
+  [chipLines(chip), chip.label, chip.removed ? 'removed' : ''].filter(Boolean).join(' · ');
+
+/**
+ * One chip per change in the reply (#180). On the latest change, a chip jumps to its mark in the editor;
+ * once the mark is gone (the user edited there) it shows as unavailable and never guesses a place.
+ * Older replies list their changes as plain text.
+ */
+function ChangeChips({
+  chips,
+  latest,
+  live,
+  onGo,
+}: {
+  chips: ChangeChip[];
+  latest: boolean;
+  live: (chip: ChangeChip) => boolean;
+  onGo: (chip: ChangeChip) => void;
+}) {
+  if (!latest)
+    return (
+      <p className="mt-2 font-mono text-xs text-muted-foreground">
+        {chips.map(chipText).join(', ')}
+      </p>
+    );
+  return (
+    <ul aria-label="Changes in the file" className="mt-2 flex flex-wrap gap-1.5">
+      {chips.map((chip) => {
+        const ok = live(chip);
+        return (
+          <li key={chip.markId}>
+            <button
+              type="button"
+              disabled={!ok}
+              onClick={() => onGo(chip)}
+              title={ok ? 'Show this change in the editor' : 'No longer in the file'}
+              aria-label={`${ok ? 'Show change' : 'Change no longer in the file'}: ${chipText(chip)}`}
+              className={cn(
+                'rounded-full border px-2 py-0.5 font-mono text-xs',
+                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                ok
+                  ? 'border-[var(--ai-change)] text-foreground hover:bg-muted'
+                  : 'cursor-not-allowed border-border text-muted-foreground line-through',
+              )}
+            >
+              {chipText(chip)}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /**
  * Whether the local server has an Anthropic key (#57). The browser never sees the key itself. Checked
@@ -163,8 +223,10 @@ export function ChatTab({
               <li
                 key={m.id}
                 className={cn(
-                  'rounded-md px-3 py-2 text-sm whitespace-pre-wrap break-words',
-                  m.role === 'user' ? 'ml-6 bg-muted' : 'mr-6 border border-border',
+                  'rounded-md px-3 py-2 text-sm break-words',
+                  m.role === 'user'
+                    ? 'ml-6 bg-muted whitespace-pre-wrap'
+                    : 'mr-6 border border-border',
                 )}
               >
                 <span className="sr-only">{m.role === 'user' ? 'You: ' : 'AI: '}</span>
@@ -185,8 +247,23 @@ export function ChatTab({
                     ))}
                   </ul>
                 )}
-                {m.text ||
-                  (m.streaming ? <span className="text-muted-foreground">Writing…</span> : null)}
+                {m.text ? (
+                  m.role === 'assistant' ? (
+                    <ChatText text={m.text} />
+                  ) : (
+                    m.text
+                  )
+                ) : m.streaming ? (
+                  <span className="text-muted-foreground">Writing…</span>
+                ) : null}
+                {m.chips && m.chips.length > 0 && (
+                  <ChangeChips
+                    chips={m.chips}
+                    latest={chat.isLatestChips(m.id)}
+                    live={(chip) => chat.chipLive(m.id, chip)}
+                    onGo={chat.goToChange}
+                  />
+                )}
                 {m.changedFile && (
                   <p className="mt-1 text-xs font-medium text-muted-foreground">Changed the file</p>
                 )}
