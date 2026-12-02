@@ -2,7 +2,7 @@
 title: "Create editor: hover a step letter in a playlist row to browse the lane's clips and their instruments"
 type: enhancement
 issue: 213
-status: proposed
+status: approved
 ---
 
 # Product brief: playlist step cards
