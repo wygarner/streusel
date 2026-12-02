@@ -12,7 +12,7 @@ Tracks in Create are getting long. An arranged track is about 500 lines, made of
 - **Scrolling loses context.** In the middle of a 40-line definition, nothing on screen says which definition it is.
 - **There is no overview.** The only way to find the arrangement or the mix is to scroll and read.
 
-**Outcome:** comments and names are easy to read; the definition being read stays named at the top of the editor; and a minimap on the right shows the whole file, with its section headings readable at a glance, and scrolls to any part of it.
+**Outcome:** comments and names are easy to read; `// MARK:` section headings stand out in the code; the definition being read stays named at the top of the editor; and a minimap on the right shows the whole file, with its section headings readable at a glance, and scrolls to any part of it.
 
 ## Target user
 
@@ -28,7 +28,19 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 - Comments stay visually quieter than code: lighter in colour, but still distinct from it (for example, still italic or a muted tone). They must never look like code.
 - These colours don't change playback highlights (#97), change marks (#180), the active line (#181) or the selection, and those stay visible over the new colours.
 
-### 2. Pinned definition line ("sticky scroll")
+### 2. MARK section headings
+
+*Decided 2026-12-02 (Wyatt): headings use an explicit `MARK:` marker, not a capitals rule.*
+
+- A **section heading** is a line comment of the form `// MARK: <name>`, for example `// MARK: CLIPS`, `// MARK: PLAYLIST` or `// MARK: LANES`.
+  - `MARK:` is written in capitals with a colon, and spaces around it are allowed. Only `//` line comments count. Block comments, `MARK` inside strings and comments placed after code on the same line do not. *(Assumption.)*
+  - The **name** is the text after `MARK:`, trimmed and cut to 24 characters. A `// MARK:` with no name is not a heading.
+  - Headings are found from the editor's text only. Nothing is evaluated.
+- **In the editor**, the whole heading line is drawn **bold** in a **distinct heading colour**, different from comments, code tokens, playback highlights and change marks. It must reach at least 4.5:1 contrast in both themes.
+- The heading is still an ordinary comment. Typing, copying, undo and playback treat it like any other comment, and it means nothing to Strudel.
+- If a heading is edited so it no longer matches (for example `MARK` without the colon), its styling and minimap label go away at once.
+
+### 3. Pinned definition line ("sticky scroll")
 
 - When the top of the editor's visible area falls **inside a top-level statement that spans several lines**, the statement's **first line is pinned** to the top of the editor. Example: halfway through `const bassClips = {`, that line stays visible.
 - **One level only:** the outermost statement. Nested blocks (an object inside a call, for example) are not pinned as well. *(Assumption: keeps the pinned area to one line.)*
@@ -38,14 +50,13 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 - It is display-only: it can't be edited or selected, it isn't announced twice by screen readers, and it never changes the document, undo history or unsaved state.
 - With line wrapping (which Create uses), the pinned line shows only the statement's first line, cut off with an ellipsis if it is wider than the editor.
 
-### 3. Minimap with section headings
+### 4. Minimap with section headings
 
 - A narrow **minimap** runs down the right edge of the editor. It shows the whole file in miniature, in the same syntax colours.
 - The part currently on screen is shown as a **shaded viewport box**.
 - **Clicking** the minimap scrolls there. **Dragging** the viewport box scrolls continuously. The minimap never moves the cursor or edits anything.
-- **Section headings:** a comment line whose text begins with a word in capitals of at least two letters is a section heading. Examples are `// CLIPS …`, `// PLAYLIST …` and `// LANES …`. Its first word appears on the minimap as a **readable label** at its place in the file, at normal text size, legible without zooming. *(Assumption about the rule; see open questions.)*
-  - Headings are read as plain text. Nothing is evaluated.
-  - The label is the capitalised word only, cut to 24 characters, and shown as text.
+- **Section headings:** each `// MARK:` heading (§2) appears on the minimap as a **readable label** at its place in the file, at normal text size, legible without zooming, in the heading colour.
+  - The label is the heading's name, shown as text.
   - Labels that would overlap are moved apart or merged so each stays readable.
   - Clicking a label scrolls its heading to the top of the editor.
 - **When it shows:** whenever the editor is wider than a phone. It is hidden at phone width, where the editor needs every column. There's no setting in this version. *(Assumption.)*
@@ -79,14 +90,14 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 6. Clicking the pinned line scrolls its statement into view without changing the cursor, selection, document, undo history or unsaved state.
 7. The pinned line is not editable, not selectable, and not announced twice by screen readers.
 8. At desktop and tablet widths, a minimap on the right shows the whole file and a viewport box. Clicking scrolls there, and dragging the box scrolls continuously.
-9. Comment lines starting with a capitalised word of two or more letters show that word as a readable label on the minimap. Clicking it scrolls the heading to the top. In a file with `// CLIPS`, `// PLAYLIST` and `// LANES` headings, all three labels are readable at once.
-10. Heading text is never evaluated and is rendered as text, at most 24 characters.
+9. Each `// MARK: <name>` line shows its name as a readable label on the minimap. Clicking it scrolls the heading to the top. In a file with `// MARK: CLIPS`, `// MARK: PLAYLIST` and `// MARK: LANES`, all three labels are readable at once.
+10. Heading text is never evaluated and is rendered as text, at most 24 characters. `// MARK:` with no name, `MARK` without a colon, block comments, strings and trailing comments after code are not headings.
 11. At phone width there is no minimap and the editor uses the full width.
 12. Typing, sliders (#68), hover docs (#178), change marks (#180) and playback highlighting (#97) behave as before. That includes highlighted cells in the playlist rows of the reference playlist-layout track while it plays.
 13. A 500-line track scrolls and types without visible lag with the minimap and sticky line on.
+14. `// MARK:` heading lines are bold, in a heading colour distinct from comments, code, playback highlights and change marks, at ≥ 4.5:1 contrast in both themes. Editing a heading so it no longer matches removes the styling immediately.
 
 ## Open product decisions
 
-- **Section heading rule.** Capitalised first word (assumed), or an explicit marker such as `// MARK: Clips` or `// #region`? The capitals rule also matches `// TODO`. The explicit marker means the agent and the code standard must write it.
 - **"Lighter" in the light theme.** The assumption is that the request is about the dark theme, and light-theme colours only need to stay readable.
-- **Should the code standard and the Create agent write section headings** so every new track gets minimap labels? That would follow on from this feature.
+- **Should the code standard and the Create agent write `// MARK:` headings** so every new track gets minimap labels? That would follow on from this feature.
