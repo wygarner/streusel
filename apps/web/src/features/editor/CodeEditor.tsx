@@ -207,6 +207,14 @@ export function CodeEditor({
           backgroundColor: 'var(--muted)',
           borderRight: '1px solid var(--border)',
         },
+        // Barely lighter than the background (#181). Translucent on purpose: the selection layer is
+        // drawn behind line backgrounds, so an opaque tint would hide selections on the active line.
+        '.cm-activeLine': {
+          backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)',
+        },
+        '.cm-activeLineGutter': {
+          backgroundColor: 'color-mix(in srgb, var(--foreground) 6%, var(--muted))',
+        },
         '&.cm-focused': { outline: '2px solid var(--ring)', outlineOffset: '-2px' },
       }),
     ];
