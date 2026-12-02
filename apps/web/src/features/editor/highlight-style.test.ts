@@ -2,7 +2,7 @@ import { defaultHighlightStyle } from '@codemirror/language';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OVERRIDES, streuselHighlightStyle } from './highlight-style';
+import { OVERRIDES, overrideFor, streuselHighlightStyle } from './highlight-style';
 
 // Vitest runs from apps/web.
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
@@ -29,23 +29,38 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const CODE_TOKENS = ['code-comment', 'code-definition', 'code-local', 'code-heading'];
+const CODE_TOKENS = [
+  'code-comment',
+  'code-definition',
+  'code-local',
+  'code-keyword',
+  'code-number',
+  'code-heading',
+];
 // CodeMirror's default colours for the overridden tags (defaultHighlightStyle).
 const DEFAULTS = {
   'code-comment': '#994400',
   'code-definition': '#0000ff',
   'code-local': '#3300aa',
+  'code-keyword': '#770088',
+  'code-number': '#116644',
 };
 
 describe('streuselHighlightStyle', () => {
-  it('keeps every default spec except comments and variable-name definitions', () => {
+  it('keeps every default spec except comments, definitions, keywords and numbers', () => {
     const specs = streuselHighlightStyle.specs;
     expect(specs).toHaveLength(defaultHighlightStyle.specs.length);
+    let overridden = 0;
     defaultHighlightStyle.specs.forEach((spec, i) => {
-      if (OVERRIDES.has(spec.tag)) expect(specs[i]).toMatchObject(OVERRIDES.get(spec.tag)!);
-      else expect(specs[i]).toBe(spec);
+      const override = overrideFor(spec);
+      if (override) {
+        overridden++;
+        expect(specs[i]).toMatchObject(override);
+      } else expect(specs[i]).toBe(spec);
     });
-    expect(OVERRIDES.size).toBe(3);
+    // Every override matched exactly one default spec.
+    expect(overridden).toBe(OVERRIDES.size);
+    expect(OVERRIDES.size).toBe(5);
   });
 });
 
@@ -69,7 +84,14 @@ describe('editor colour tokens', () => {
   it('headings differ from playback highlights, change marks and comments in both themes', () => {
     for (const theme of ['light', 'dark'] as const) {
       const heading = token('code-heading', theme);
-      for (const other of ['primary', 'ai-change', 'code-comment', 'foreground'])
+      for (const other of [
+        'primary',
+        'ai-change',
+        'code-comment',
+        'code-keyword',
+        'code-number',
+        'foreground',
+      ])
         expect(heading, `${other} (${theme})`).not.toBe(token(other, theme));
     }
   });

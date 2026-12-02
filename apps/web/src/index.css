@@ -19,6 +19,8 @@
   --code-comment: #994400;
   --code-definition: #0000ff;
   --code-local: #3300aa;
+  --code-keyword: #770088;
+  --code-number: #116644;
   /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
   --code-heading: #a21caf;
 }
@@ -40,6 +42,8 @@
     --code-comment: #a8a29e;
     --code-definition: #93c5fd;
     --code-local: #a5b4fc;
+    --code-keyword: #c4b5fd;
+    --code-number: #86efac;
     --code-heading: #f0abfc;
   }
 }

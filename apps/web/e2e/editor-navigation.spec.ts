@@ -66,17 +66,21 @@ async function scrollToLine(page: Page, line: number) {
   await scroller(page).evaluate((s, top) => (s.scrollTop = top), (line - 1) * h);
 }
 
-for (const [scheme, comment, definition] of [
-  ['dark', 'rgb(168, 162, 158)', 'rgb(147, 197, 253)'],
-  ['light', 'rgb(153, 68, 0)', 'rgb(0, 0, 255)'],
+for (const [scheme, comment, definition, keyword, number] of [
+  ['dark', 'rgb(168, 162, 158)', 'rgb(147, 197, 253)', 'rgb(196, 181, 253)', 'rgb(134, 239, 172)'],
+  ['light', 'rgb(153, 68, 0)', 'rgb(0, 0, 255)', 'rgb(119, 0, 136)', 'rgb(17, 102, 68)'],
 ] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('comments and definitions use the editor colour tokens', async ({ page }) => {
-      await open(page, '// a comment\nconst bass = note("c2")\nbass');
+    test('comments, definitions, keywords and numbers use the editor colour tokens', async ({
+      page,
+    }) => {
+      await open(page, '// a comment\nconst bass = note("c2").gain(0.5)\nbass');
       expect(await colourOf(page, '// a comment')).toBe(comment);
       expect(await colourOf(page, 'bass')).toBe(definition);
+      expect(await colourOf(page, 'const')).toBe(keyword);
+      expect(await colourOf(page, '0.5')).toBe(number);
     });
   });
 }
