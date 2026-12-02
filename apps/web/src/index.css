@@ -15,6 +15,12 @@
   --ring: #d97706;
   /* AI change marks (#180): distinct from --primary, which playback highlights use. */
   --ai-change: #0f766e;
+  /* Editor syntax colours (#197). Light keeps CodeMirror's defaults; dark is lighter for contrast. */
+  --code-comment: #994400;
+  --code-definition: #0000ff;
+  --code-local: #3300aa;
+  /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
+  --code-heading: #a21caf;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,6 +37,10 @@
     --destructive-soft: #2a1414;
     --ring: #f59e0b;
     --ai-change: #2dd4bf;
+    --code-comment: #a8a29e;
+    --code-definition: #93c5fd;
+    --code-local: #a5b4fc;
+    --code-heading: #f0abfc;
   }
 }
 

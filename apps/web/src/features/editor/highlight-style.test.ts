@@ -1,0 +1,76 @@
+import { defaultHighlightStyle } from '@codemirror/language';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { OVERRIDES, streuselHighlightStyle } from './highlight-style';
+
+// Vitest runs from apps/web.
+const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
+
+/** A token's value in the light (`:root`) or dark block of index.css. */
+function token(name: string, theme: 'light' | 'dark'): string {
+  const block = theme === 'light' ? css.slice(0, darkStart) : css.slice(darkStart);
+  const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block);
+  if (!match?.[1]) throw new Error(`no --${name} in ${theme}`);
+  return match[1].toLowerCase();
+}
+
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const CODE_TOKENS = ['code-comment', 'code-definition', 'code-local', 'code-heading'];
+// CodeMirror's default colours for the overridden tags (defaultHighlightStyle).
+const DEFAULTS = {
+  'code-comment': '#994400',
+  'code-definition': '#0000ff',
+  'code-local': '#3300aa',
+};
+
+describe('streuselHighlightStyle', () => {
+  it('keeps every default spec except comments and variable-name definitions', () => {
+    const specs = streuselHighlightStyle.specs;
+    expect(specs).toHaveLength(defaultHighlightStyle.specs.length);
+    defaultHighlightStyle.specs.forEach((spec, i) => {
+      if (OVERRIDES.has(spec.tag)) expect(specs[i]).toMatchObject(OVERRIDES.get(spec.tag)!);
+      else expect(specs[i]).toBe(spec);
+    });
+    expect(OVERRIDES.size).toBe(3);
+  });
+});
+
+describe('editor colour tokens', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    it(`reach 4.5:1 against the editor background (${theme})`, () => {
+      for (const name of CODE_TOKENS)
+        expect(contrast(token(name, theme), token('card', theme)), name).toBeGreaterThanOrEqual(
+          4.5,
+        );
+    });
+  }
+
+  it('light keeps the defaults; dark is lighter than the defaults', () => {
+    for (const [name, value] of Object.entries(DEFAULTS)) {
+      expect(token(name, 'light')).toBe(value);
+      expect(luminance(token(name, 'dark'))).toBeGreaterThan(luminance(value));
+    }
+  });
+
+  it('headings differ from playback highlights, change marks and comments in both themes', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const heading = token('code-heading', theme);
+      for (const other of ['primary', 'ai-change', 'code-comment', 'foreground'])
+        expect(heading, `${other} (${theme})`).not.toBe(token(other, theme));
+    }
+  });
+});

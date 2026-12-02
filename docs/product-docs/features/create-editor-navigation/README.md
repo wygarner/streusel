@@ -1,7 +1,7 @@
 # Create editor: readable colours, a pinned definition line and a minimap
 
 **Issue:** [#197](https://github.com/wygarner/streusel/issues/197)  
-**Status:** Product brief ready. Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md)  
+**Status:** Implemented (#197). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Code standard](../code-standard/README.md) (#68), the active-line highlight (#181)
 
 ## User problem and outcome

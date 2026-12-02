@@ -33,6 +33,7 @@ The operator writing Strudel tracks on their own local Streusel instance. They u
   - *(Assumption)* If the user expands the navigation while on Create, it stays expanded until they leave Create. The next visit to Create collapses it again.
   - At phone width the navigation already starts hidden. Nothing changes there.
 - **Editor plus panel fill the content area.** There is no page heading card and no surrounding cards. The editor and panel take all the width and height next to the navigation rail, and the page itself never scrolls. The editor and the panel each scroll on their own.
+- **Editor navigation** (#197). Comments and variable names use readable colours, `// MARK:` section headings are bold and coloured, the first line of a long definition stays pinned at the top while scrolling, and a minimap on the right (hidden at phone width) labels the headings. See [Create editor navigation](../create-editor-navigation/README.md).
   - The page still has a title for assistive technology, such as a visually hidden "Create" heading, and the document title names the page.
 - **Editor toolbar.** A compact toolbar sits above the editor. It holds every control Create has after saved tracks ship:
   - the current track's name and whether it has unsaved changes ("Untitled" when it was never saved, and "copy of an import" when that applies);

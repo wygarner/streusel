@@ -26,6 +26,10 @@ import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
 import { hoverDocsBase, hoverDocsPointer, type HoverDocsHandlers } from './hover-docs';
 import { findWidget } from './find-widget';
 import { playbackHighlights, setHighlights } from './playback-highlights';
+import { streuselHighlighting } from './highlight-style';
+import { markHeadings } from './mark-headings';
+import { minimap as minimapExtension } from './minimap';
+import { stickyDefinition } from './sticky-definition';
 import {
   formatSliderValue,
   setSliders,
@@ -120,6 +124,7 @@ export function CodeEditor({
   hoverDocs = true,
   onOpenReference,
   onMarksChange,
+  minimap = true,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -142,6 +147,8 @@ export function CodeEditor({
   onOpenReference?: (name: string) => void;
   /** The ids of the AI change marks still in the file, whenever they change (#180). */
   onMarksChange?: (ids: readonly number[]) => void;
+  /** The minimap on the right (#197). Off at phone width. */
+  minimap?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -157,6 +164,9 @@ export function CodeEditor({
   });
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
+  const minimapCompartment = useRef(new Compartment());
+  const minimapRef = useRef(minimap);
+  minimapRef.current = minimap;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onSelectionRef = useRef(onSelectionChange);
@@ -232,6 +242,11 @@ export function CodeEditor({
     };
     extensions.current = [
       basicSetup,
+      // Comment and name colours from design tokens (#197); replaces basicSetup's fallback style.
+      streuselHighlighting(),
+      markHeadings(),
+      stickyDefinition(),
+      minimapCompartment.current.of(minimapRef.current ? minimapExtension() : []),
       findWidget(),
       sliderWidgets(handlers),
       playbackHighlights(),
@@ -301,6 +316,7 @@ export function CodeEditor({
     const query = getSearchQuery(v.state);
     v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
     applyHoverDocs(v);
+    applyMinimap(v);
     v.dispatch({ effects: setSearchQuery.of(query) });
     onSelectionRef.current?.(false);
     reportMarks(v.state);
@@ -317,6 +333,15 @@ export function CodeEditor({
   useEffect(() => {
     if (view.current) applyHoverDocs(view.current);
   }, [hoverDocs]);
+
+  // The minimap (#197): removed at phone width, where the editor needs every column.
+  const applyMinimap = (v: EditorView) =>
+    v.dispatch({
+      effects: minimapCompartment.current.reconfigure(minimapRef.current ? minimapExtension() : []),
+    });
+  useEffect(() => {
+    if (view.current) applyMinimap(view.current);
+  }, [minimap]);
 
   // New sliders from the player: show controls where the evaluated code's positions still hold.
   useEffect(() => {
