@@ -2,7 +2,7 @@
 title: "Create: show Strudel function docs on hover in the editor"
 type: enhancement
 issue: 178
-status: planned
+status: in review
 ---
 
 # Task brief: Editor hover docs
@@ -120,10 +120,17 @@ There are no Python changes, so no `uv` checks are needed.
 - **Chord conflicts** on some platforms: see E5.
 - **Hover noise or name collisions**: accepted by product. The toggle mitigates noise.
 
+## Implementation notes
+
+- **E9 detail:** `SidePanel` exposes `showReference(name)` as planned. The Reference tab receives the request as a `request` prop (`{ name, seq }`) instead of an imperative handle, because the tab mounts lazily and would have no handle on its first request. It opens the function once its docs load. Asking for the function that's already open does nothing.
+- **E6 addition:** a document-level Escape listener closes an open card when focus is outside the editor and the card, for example after selecting text in a pointer card. It acts only while a card is open.
+- **Toggle and state resets:** `setState` (Open, New, AI restore) brings back the compartment's initial value, so the editor re-applies the current toggle after each `setState`.
+- **Tests:** in jsdom the chord is typed with Ctrl held through both keys, because jsdom's modifier keydowns have no `keyCode`, which CodeMirror's chord prefix uses to skip them. The Playwright spec presses the chord as two separate key combinations.
+
 ## Branch / PR table
 
 | Purpose | Branch | Target | Issue link | Status |
 |---|---|---|---|---|
 | Product spec and brief | `docs/178-editor-hover-docs-product-brief` | `develop` | Refs #178 | Merged (#179) |
-| Task brief (this plan) | `docs/178-editor-hover-docs-task-brief` | `develop` | Refs #178 | Open, awaiting approval |
-| Implementation (subtasks 1–7) | `enhancement/178-editor-hover-docs` | `develop` | `Closes #178` | Not started |
+| Task brief (this plan) | `docs/178-editor-hover-docs-task-brief` | `develop` | Refs #178 | Merged (#185), approved by Wyatt |
+| Implementation (subtasks 1–7) | `enhancement/178-editor-hover-docs` | `develop` | `Closes #178` | Open |

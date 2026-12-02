@@ -30,7 +30,20 @@ interface Entry {
  * version, and Copy or Insert examples. Content is bundled (no network beyond the app's own chunk) and
  * rendered as text: nothing here evaluates or plays code. State lives in memory only.
  */
-export function ReferenceTab({ editor }: { editor: RefObject<EditorHandle | null> }) {
+/** A request from outside the tab (the editor's hover docs, #178) to open one function. */
+export interface ReferenceRequest {
+  name: string;
+  /** Increases with each request, so asking for the same function twice opens it again. */
+  seq: number;
+}
+
+export function ReferenceTab({
+  editor,
+  request,
+}: {
+  editor: RefObject<EditorHandle | null>;
+  request?: ReferenceRequest | null;
+}) {
   const [docs, setDocs] = useState<Docs | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
@@ -62,6 +75,17 @@ export function ReferenceTab({ editor }: { editor: RefObject<EditorHandle | null
     setNotice('');
     restore.current = { scrollTop: 0, focus: 'heading' };
   };
+
+  // Open in Reference from a hover card: once the docs are loaded, push the function like a link in
+  // the tab would, so Back returns to whatever the tab showed before.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!docs || !request || request.seq === handled.current) return;
+    handled.current = request.seq;
+    const name = docs.resolveFunction(request.name);
+    if (!name || (current.view === 'detail' && current.name === name)) return;
+    open(name);
+  });
 
   const back = () => {
     if (stack.length < 2) return;

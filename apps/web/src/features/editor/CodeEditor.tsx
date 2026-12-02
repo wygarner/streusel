@@ -8,9 +8,10 @@ import {
 } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
 import type { TextChange } from '@streusel/prompts';
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { SliderId } from '../../protocol/player';
 import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
+import { hoverDocsBase, hoverDocsPointer, type HoverDocsHandlers } from './hover-docs';
 import { playbackHighlights, setHighlights } from './playback-highlights';
 import {
   formatSliderValue,
@@ -89,6 +90,8 @@ export function CodeEditor({
   sliders,
   onSlider,
   highlights,
+  hoverDocs = true,
+  onOpenReference,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -105,11 +108,25 @@ export function CodeEditor({
   onSlider?: (sliderId: SliderId, value: number) => void;
   /** What the player is sounding now (#97): marked in the code while it plays. */
   highlights?: SubscribeHighlights;
+  /** Pointer hover docs on (#178). The keyboard shortcut works either way. */
+  hoverDocs?: boolean;
+  /** Opens a function in the Reference tab, from a hover docs card. */
+  onOpenReference?: (name: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const extensions = useRef<Extension[]>([]);
   const readOnly = useRef(new Compartment());
+  const hoverCompartment = useRef(new Compartment());
+  const [announcement, setAnnouncement] = useState('');
+  const onOpenReferenceRef = useRef(onOpenReference);
+  onOpenReferenceRef.current = onOpenReference;
+  const hoverHandlers = useRef<HoverDocsHandlers>({
+    openReference: (name) => onOpenReferenceRef.current?.(name),
+    announce: (text) => setAnnouncement(text),
+  });
+  const hoverDocsRef = useRef(hoverDocs);
+  hoverDocsRef.current = hoverDocs;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onSelectionRef = useRef(onSelectionChange);
@@ -182,6 +199,8 @@ export function CodeEditor({
       sliderWidgets(handlers),
       playbackHighlights(),
       javascript(),
+      hoverDocsBase(hoverHandlers),
+      hoverCompartment.current.of(hoverDocsRef.current ? hoverDocsPointer(hoverHandlers) : []),
       EditorView.lineWrapping,
       readOnly.current.of(EditorState.readOnly.of(false)),
       EditorView.contentAttributes.of({ 'aria-label': label }),
@@ -239,8 +258,21 @@ export function CodeEditor({
     ai.current = null;
     editedSinceAi.current = false;
     v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
+    applyHoverDocs(v);
     onSelectionRef.current?.(false);
   }, [resetKey, value]);
+
+  // The hover docs toggle (#178 E7): removing the pointer extension also removes its open card.
+  // Also re-applied after `setState`, which brings back the compartment's value from creation.
+  const applyHoverDocs = (v: EditorView) =>
+    v.dispatch({
+      effects: hoverCompartment.current.reconfigure(
+        hoverDocsRef.current ? hoverDocsPointer(hoverHandlers) : [],
+      ),
+    });
+  useEffect(() => {
+    if (view.current) applyHoverDocs(view.current);
+  }, [hoverDocs]);
 
   // New sliders from the player: show controls where the evaluated code's positions still hold.
   useEffect(() => {
@@ -278,6 +310,7 @@ export function CodeEditor({
   /** Puts back a saved state. `setState` fires no update listeners, so report the document here. */
   const restore = (v: EditorView, state: EditorState) => {
     v.setState(state);
+    applyHoverDocs(v);
     onChangeRef.current(state.doc.toString());
     onSelectionRef.current?.(state.selection.ranges.some((r) => !r.empty));
   };
@@ -378,10 +411,17 @@ export function CodeEditor({
   );
 
   return (
-    <div
-      ref={host}
-      data-testid="code-editor"
-      className={className ?? 'max-h-[60vh] min-h-48 overflow-auto rounded-md border border-border'}
-    />
+    <>
+      <div
+        ref={host}
+        data-testid="code-editor"
+        className={
+          className ?? 'max-h-[60vh] min-h-48 overflow-auto rounded-md border border-border'
+        }
+      />
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+    </>
   );
 }

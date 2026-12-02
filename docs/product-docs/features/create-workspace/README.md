@@ -216,6 +216,10 @@ Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel
 
 *Added 2026-12-01 (Wyatt), [#173](https://github.com/wygarner/streusel/issues/173).* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
 
+### Hover docs
+
+*Added 2026-12-01 (Wyatt), [#178](https://github.com/wygarner/streusel/issues/178).* Resting the pointer on a Strudel function name in the editor, or pressing Ctrl/Cmd+K Ctrl/Cmd+I, shows its reference entry in a card, with a link to open it in the Reference tab. A **Hover docs** toggle in the toolbar turns pointer cards off. Spec: [Editor hover docs](../editor-hover-docs/README.md).
+
 ## Non-goals
 
 - Changing how audio conversion works, or moving it back into Create.

@@ -52,6 +52,8 @@ export function PatternPanel({
   playDisabledReason,
   onVisualChange,
   visualSlot = null,
+  hoverDocs,
+  onOpenReference,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -95,6 +97,10 @@ export function PatternPanel({
   };
   /** Shown under the editor (and drawer), above this player: e.g. another player's frame. */
   below?: ReactNode;
+  /** Pointer hover docs in the editor (#178); the keyboard shortcut works either way. */
+  hoverDocs?: boolean;
+  /** Opens a function in the Reference tab, from a hover docs card (#178). */
+  onOpenReference?: (name: string) => void;
   /** When set, Play is disabled and this says why (e.g. while Keys records, #100). */
   playDisabledReason?: string;
   /** Told whether a visual is showing (it isn't while the frame asks for a click to start audio). */
@@ -253,6 +259,8 @@ export function PatternPanel({
       sliders={sliders}
       onSlider={setSlider}
       highlights={subscribeHighlights}
+      hoverDocs={hoverDocs}
+      onOpenReference={onOpenReference}
     />
   );
 
