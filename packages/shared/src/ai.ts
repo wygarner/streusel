@@ -37,9 +37,10 @@ const AI_MAX_OPAQUE_CHARS = 256 * 1024;
 /**
  * Prompt versions the API can serve: `v2` (the Create chat), `v3` (the Create agent with tools, #54) and
  * `v4` (the agent following the Streusel code standard, #68) and `v5` (v4 with coloured, labelled piano
- * rolls, #84) and `v6` (v5 with targeted edits, #171).
+ * rolls, #84), `v6` (v5 with targeted edits, #171) and `v7` (v6 explaining each change in Strudel
+ * syntax, with labelled edits, #180).
  */
-export const AI_PROMPT_VERSIONS = ['v2', 'v3', 'v4', 'v5', 'v6'] as const;
+export const AI_PROMPT_VERSIONS = ['v2', 'v3', 'v4', 'v5', 'v6', 'v7'] as const;
 export const AiPromptVersion = z.enum(AI_PROMPT_VERSIONS);
 export type AiPromptVersion = z.infer<typeof AiPromptVersion>;
 
@@ -127,6 +128,7 @@ const ALLOWED_BLOCKS: Record<AiPromptVersion, ReadonlySet<string>> = {
   v4: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
   v5: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
   v6: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
+  v7: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
 };
 
 /** `POST /ai/messages` body: one provider turn. */

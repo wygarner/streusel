@@ -176,7 +176,7 @@ describe('chat', () => {
     const [body] = aiBodies(requests);
     expect(AiMessagesRequest.safeParse(body).success).toBe(true);
     expect(Object.keys(body!).sort()).toEqual(['messages', 'promptVersion']);
-    expect(body!.promptVersion).toBe('v6'); // the Create agent with targeted edits (#54, #68, #84, #171)
+    expect(body!.promptVersion).toBe('v7'); // the Create agent explaining its changes (#54, #68, #84, #171, #180)
     expect(body!.messages).toHaveLength(1);
     expect(texts(body!, 0)).toEqual([
       expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),
@@ -217,6 +217,116 @@ describe('chat', () => {
       view().focus();
       await user.keyboard('{Control>}z{/Control}');
       expect(doc()).toBe(BEFORE);
+    });
+
+    describe('change marks, chips and explanations (#180)', () => {
+      const LABELLED = `Busier hats: \`s("hh*16")\` plays 16 per cycle.\n${block('  s("hh*8"),', '  s("hh*16"),').replace('<edit>', '<edit label="LABEL-SENTINEL hats">')}`;
+      const changedLines = () => document.querySelectorAll('.cm-ai-changed-line').length;
+      const bar = () => document.querySelector('.cm-ai-bar');
+      const chip = () => screen.getByRole('button', { name: /^Show change: L5/ });
+
+      it('marks the change, explains it with code and offers a chip, without moving the cursor', async () => {
+        const { user, requests } = await start(aiStream([LABELLED]), aiStream(['Ok.']));
+        act(() => view().dispatch({ selection: { anchor: 0 } }));
+        await send(user);
+        await screen.findByText('Changed the file');
+        expect(doc()).toBe(AFTER);
+        expect(view().state.selection.main.head).toBe(0);
+        expect(changedLines()).toBe(1);
+        expect(document.querySelector('.cm-ai-changed')).toHaveTextContent('16');
+        expect(bar()).toHaveTextContent('1 change');
+        expect(conversation()!.querySelector('code')).toHaveTextContent('s("hh*16")');
+        expect(chip()).toHaveTextContent('L5 · LABEL-SENTINEL hats');
+
+        await user.click(chip());
+        expect(view().state.selection.main.head).toBe(AFTER.indexOf('16'));
+
+        // Labels and marks are never sent back to the model.
+        await send(user, 'next');
+        await screen.findByText('Ok.');
+        expect(JSON.stringify(aiBodies(requests)[1])).not.toContain('LABEL-SENTINEL');
+      });
+
+      it('marks never add an undo step or change the unsaved state', async () => {
+        const { user } = await start(aiStream([LABELLED]));
+        await send(user);
+        await screen.findByText('Changed the file');
+        await user.click(screen.getByRole('button', { name: 'Dismiss change marks' }));
+        expect(changedLines()).toBe(0);
+        expect(bar()).toBeNull();
+        view().focus();
+        await user.keyboard('{Control>}z{/Control}');
+        expect(doc()).toBe(BEFORE); // dismissing was not an undo step; the AI change was
+      });
+
+      it('an edit inside the change clears its mark and disables its chip', async () => {
+        const { user } = await start(aiStream([LABELLED]));
+        await send(user);
+        await screen.findByText('Changed the file');
+        const at = AFTER.indexOf('16');
+        act(() => view().dispatch({ changes: { from: at, to: at + 2, insert: '12' } }));
+        expect(changedLines()).toBe(0);
+        expect(
+          screen.getByRole('button', { name: /^Change no longer in the file: L5/ }),
+        ).toBeDisabled();
+      });
+
+      it('undo of the AI change and Revert clear the marks', async () => {
+        const { user } = await start(aiStream([LABELLED]), aiStream([LABELLED]));
+        await send(user);
+        await screen.findByText('Changed the file');
+        view().focus();
+        await user.keyboard('{Control>}z{/Control}');
+        expect(changedLines()).toBe(0);
+        await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+        expect(changedLines()).toBe(0); // redo doesn't bring them back
+
+        setDoc(BEFORE);
+        await send(user, 'again');
+        await screen.findByRole('button', { name: 'Revert this change' });
+        expect(changedLines()).toBe(1);
+        await user.click(screen.getByRole('button', { name: 'Revert this change' }));
+        expect(changedLines()).toBe(0);
+      });
+
+      it('Clear chat clears the marks', async () => {
+        const { user } = await start(aiStream([LABELLED]));
+        await send(user);
+        await screen.findByText('Changed the file');
+        await user.click(screen.getByRole('button', { name: 'Clear chat' }));
+        expect(changedLines()).toBe(0);
+        expect(doc()).toBe(AFTER);
+      });
+
+      it('a change that is not made shows no marks or chips', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { user } = await start(aiStream([BAD]), aiStream([BAD]));
+        await send(user);
+        await screen.findByText(/didn’t match the file/);
+        expect(changedLines()).toBe(0);
+        expect(bar()).toBeNull();
+        expect(screen.queryByRole('list', { name: 'Changes in the file' })).toBeNull();
+      });
+
+      it('a whole new file gets no marks', async () => {
+        const { user } = await start(aiStream([REPLY]));
+        setDoc('');
+        await send(user);
+        await screen.findByText('Changed the file');
+        expect(changedLines()).toBe(0);
+        expect(bar()).toBeNull();
+      });
+
+      it('never renders markup from a reply', async () => {
+        const evil = `<img src=x onerror="alert(1)"> [x](javascript:alert(1)) <script>alert(1)</script>\n${block('  s("hh*8"),', '  s("hh*16"),')}`;
+        const { user } = await start(aiStream([evil]));
+        await send(user);
+        await screen.findByText('Changed the file');
+        const log = conversation()!;
+        expect(log.querySelector('img, script')).toBeNull();
+        expect(log.querySelector('a')).toBeNull();
+        expect(log).toHaveTextContent('<script>alert(1)</script>');
+      });
     });
 
     it('Revert puts the file back', async () => {

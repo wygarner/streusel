@@ -9,6 +9,17 @@ import {
 } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
 import type { TextChange } from '@streusel/prompts';
+import {
+  changeMarks,
+  clearMarks,
+  currentMarks,
+  goToMark,
+  marksFor,
+  PULSE_MS,
+  flashMarks,
+  marksField,
+  setMarks,
+} from './change-marks';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { SliderId } from '../../protocol/player';
 import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
@@ -49,13 +60,27 @@ export interface EditorHandle {
    * (targeted edits, #171, in the starting document's positions) only those ranges are touched, so the
    * cursor, scroll, sliders and highlights elsewhere stay put.
    */
-  commitAi(code: string, changes?: readonly TextChange[]): void;
+  commitAi(code: string, changes?: readonly TextChange[]): PlacedMark[];
   /** Ends an AI change by restoring the starting document. Adds nothing to the history. */
   cancelAi(): void;
   /** True when the user changed the document after the last committed AI change. */
   editedSinceLastAi(): boolean;
   /** Replaces the whole document as one undo step (Revert, so the revert itself can be undone). */
   replace(code: string): void;
+  /** Scrolls to an AI change mark, puts the cursor there and pulses it (#180). False when it's gone. */
+  goToMark(id: number): boolean;
+  /** Removes every AI change mark. */
+  clearMarks(): void;
+}
+
+/** Where an AI change was marked (#180): one per targeted change, in the order given. */
+export interface PlacedMark {
+  id: number;
+  /** 1-based lines in the document right after the change. */
+  fromLine: number;
+  toLine: number;
+  /** The change only removed text. */
+  removed: boolean;
 }
 
 /** Marks changes the app makes itself (sync, streaming, restore), as opposed to user edits. */
@@ -94,6 +119,7 @@ export function CodeEditor({
   highlights,
   hoverDocs = true,
   onOpenReference,
+  onMarksChange,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -114,6 +140,8 @@ export function CodeEditor({
   hoverDocs?: boolean;
   /** Opens a function in the Reference tab, from a hover docs card. */
   onOpenReference?: (name: string) => void;
+  /** The ids of the AI change marks still in the file, whenever they change (#180). */
+  onMarksChange?: (ids: readonly number[]) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -142,6 +170,12 @@ export function CodeEditor({
   const editedSinceAi = useRef(false);
   const onSliderRef = useRef(onSlider);
   onSliderRef.current = onSlider;
+  const onMarksRef = useRef(onMarksChange);
+  onMarksRef.current = onMarksChange;
+  const nextMarkId = useRef(1);
+  /** Reports the marks in `state`. `setState` fires no update listeners, so callers of it use this too. */
+  const reportMarks = (state: EditorState) =>
+    onMarksRef.current?.(currentMarks(state).map((m) => m.id));
   /**
    * A slider drag in progress. Intermediate rewrites skip history; at the end the starting literal is put
    * back and the final value applied once, so a whole gesture is one undo step.
@@ -215,7 +249,10 @@ export function CodeEditor({
         if (u.selectionSet || u.docChanged) {
           onSelectionRef.current?.(u.state.selection.ranges.some((r) => !r.empty));
         }
+        if (u.startState.field(marksField).marks !== u.state.field(marksField).marks)
+          reportMarks(u.state);
       }),
+      changeMarks(),
       EditorView.theme({
         '&': {
           height: '100%',
@@ -266,6 +303,7 @@ export function CodeEditor({
     applyHoverDocs(v);
     v.dispatch({ effects: setSearchQuery.of(query) });
     onSelectionRef.current?.(false);
+    reportMarks(v.state);
   }, [resetKey, value]);
 
   // The hover docs toggle (#178 E7): removing the pointer extension also removes its open card.
@@ -319,6 +357,7 @@ export function CodeEditor({
     applyHoverDocs(v);
     onChangeRef.current(state.doc.toString());
     onSelectionRef.current?.(state.selection.ranges.some((r) => !r.empty));
+    reportMarks(state);
   };
 
   const setReadOnly = (v: EditorView, on: boolean) =>
@@ -379,24 +418,40 @@ export function CodeEditor({
       commitAi(code, changes) {
         const v = view.current;
         const started = ai.current;
-        if (!v || !started) return;
+        if (!v || !started) return [];
         // Back to the exact starting state, then one recorded change: a single undo step that
         // leaves the user's earlier history intact.
         ai.current = null;
         if (changes && v.state.doc.eq(started.state.doc)) {
-          // Nothing was streamed into the document, so there is nothing to restore.
+          // Nothing was streamed into the document, so there is nothing to restore. The change marks
+          // (#180) arrive in the same transaction, already in the new document's positions.
           setReadOnly(v, false);
+          const marks = marksFor(changes, nextMarkId.current);
+          nextMarkId.current += marks.length;
           v.dispatch({
             changes: [...changes],
+            effects: [setMarks.of(marks), flashMarks.of('all')],
             annotations: fromApp.of(true),
             userEvent: 'ai.edit',
           });
           editedSinceAi.current = false;
-          return;
+          setTimeout(() => {
+            if (view.current?.state.field(marksField).flash === 'all')
+              view.current.dispatch({ effects: flashMarks.of(null) });
+          }, PULSE_MS);
+          const doc = v.state.doc;
+          return marks.map((m) => ({
+            id: m.id,
+            fromLine: doc.lineAt(m.from).number,
+            toLine: doc.lineAt(m.to).number,
+            removed: m.from === m.to,
+          }));
         }
+        // A whole new file gets no marks; replacing the document clears any earlier ones.
         restore(v, started.state);
         if (code !== started.state.doc.toString()) replaceAll(v, code, true, 'ai.edit');
         editedSinceAi.current = false;
+        return [];
       },
       cancelAi() {
         const v = view.current;
@@ -411,6 +466,13 @@ export function CodeEditor({
         const v = view.current;
         if (!v || ai.current || v.state.doc.toString() === code) return;
         replaceAll(v, code, true, 'ai.revert');
+      },
+      goToMark(id) {
+        const v = view.current;
+        return v ? goToMark(v, id) : false;
+      },
+      clearMarks() {
+        if (view.current) clearMarks(view.current);
       },
     }),
     [],

@@ -1,0 +1,29 @@
+{
+  "id": "agent-explain-no-repeat",
+  "mode": "agent",
+  "turns": [
+    {
+      "role": "user",
+      "text": "Make the keys wider in stereo."
+    },
+    {
+      "role": "assistant",
+      "text": "Made the keys play in stereo.\n\n`.jux(rev)` — `jux` plays the pattern twice, once in each ear, and applies the function only on the right: here `rev` plays it backwards, so the two sides differ.",
+      "changedFile": true
+    }
+  ],
+  "message": "Do the same stereo trick on the bass.",
+  "currentCode": "setcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  // keys\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\").jux(rev),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n)\n",
+  "expectFile": true,
+  "targeted": true,
+  "explain": true,
+  "explained": ["jux"],
+  "constraints": {
+    "bpm": 120,
+    "instruments": ["sawtooth"],
+    "keepInstruments": ["bd", "sd", "triangle", "sawtooth"]
+  },
+  "reference": "Added the same stereo trick to the bass.\n<file>\nsetcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  // keys\n  n(\"0 2 4 7\").scale(\"C4:minor\").s(\"triangle\").jux(rev),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\").jux(rev),\n)\n</file>",
+  "editReference": "Added the same stereo trick to the bass.\n<edit>\n<old>\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n</old>\n<new>\n  note(\"<c2 g1>\").s(\"sawtooth\").jux(rev),\n</new>\n</edit>",
+  "explainReference": "Gave the bass the same stereo trick as the keys: `.jux(rev)`, as explained above, now on `note(\"<c2 g1>\").s(\"sawtooth\")`. The bass notes are long, so the backwards copy mostly shifts their attacks between your ears.\n<edit label=\"bass stereo\">\n<old>\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n</old>\n<new>\n  note(\"<c2 g1>\").s(\"sawtooth\").jux(rev),\n</new>\n</edit>"
+}

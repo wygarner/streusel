@@ -194,6 +194,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       onCodeChange={setCode}
       active={active}
       editorRef={editor}
+      onMarksChange={conversation.onMarksChange}
       resetKey={tracks.loadId}
       onSelectionChange={setHasSelection}
       onPlay={() => stopSoundsRef.current?.()}

@@ -366,7 +366,7 @@ describe('runAgentTurn', () => {
       message: 'louder',
       currentCode: '',
     });
-    expect(r.promptVersion).toBe('v6');
+    expect(r.promptVersion).toBe('v7');
     expect(r.messages.flatMap((m: AiMessage) => m.content.map((b) => b.type))).toEqual([
       'text',
       'text',

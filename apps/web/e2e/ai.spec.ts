@@ -280,3 +280,63 @@ test('a reply that finishes while another tab is showing is at the bottom on ret
   await page.getByRole('tab', { name: 'Chat' }).click();
   await expectAtBottom(page);
 });
+
+test('an AI edit off-screen is marked, signposted and reachable from its chip (#180)', async ({
+  page,
+}) => {
+  const parts = Array.from(
+    { length: 60 },
+    (_, i) => `  s("bd").gain(0.${(i % 9) + 1}), // part ${i}`,
+  );
+  const LONG = `setcps(1)\n\nstack(\n${parts.join('\n')}\n  s("hh*8"),\n)\n`;
+  const replies = [
+    `A long file.\n<file>\n${LONG}</file>`,
+    'Busier hats: `s("hh*16")` plays 16 per cycle.\n<edit label="hats">\n<old>\n  s("hh*8"),\n</old>\n<new>\n  s("hh*16"),\n</new>\n</edit>',
+  ];
+  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
+  await page.route('**/api/ai/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/ai/status') return route.fulfill({ json: { configured: true } });
+    const text = replies.shift()!;
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/x-ndjson; charset=utf-8' },
+      body: ndjson([
+        { type: 'text_delta', text },
+        {
+          type: 'message',
+          content: [{ type: 'text', text }],
+          stopReason: 'end_turn',
+          usage: { inputTokens: 1, outputTokens: 5 },
+        },
+      ]),
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/create');
+  const message = page.getByLabel('Message', { exact: true });
+  const log = page.getByRole('log', { name: 'Conversation' });
+  await message.fill('a long file');
+  await page.keyboard.press('Enter');
+  await expect(log.getByText('Changed the file')).toHaveCount(1, { timeout: 15_000 });
+  // A whole new file gets no marks.
+  await expect(page.locator('.cm-ai-bar')).toHaveCount(0);
+
+  await page.locator('.cm-scroller').evaluate((el) => (el.scrollTop = 0));
+  await message.fill('busier hats');
+  await page.keyboard.press('Enter');
+  await expect(log.getByText('Changed the file')).toHaveCount(2, { timeout: 15_000 });
+
+  const bar = page.locator('.cm-ai-bar');
+  await expect(bar).toContainText('1 change · 1 below');
+  expect(await page.locator('.cm-scroller').evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(log.locator('code')).toHaveText('s("hh*16")');
+
+  await log.getByRole('button', { name: /^Show change: L64 · hats/ }).click();
+  await expect(page.locator('.cm-ai-changed-line')).toBeInViewport();
+  await expect(bar).toHaveText(/^1 change↑↓✕$/);
+
+  await page.getByRole('button', { name: 'Dismiss change marks' }).click();
+  await expect(page.locator('.cm-ai-changed-line')).toHaveCount(0);
+  await expect(log.getByRole('button', { name: /no longer in the file/ })).toBeDisabled();
+});
