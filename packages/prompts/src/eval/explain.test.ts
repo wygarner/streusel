@@ -8,8 +8,10 @@ import {
   proseWords,
   quotes,
   sentences,
+  spacingFree,
 } from './explain.js';
 import { loadFixtures } from './fixtures.js';
+import { cellQuote } from './report.js';
 
 const CODE = 'stack(\n  s("bd*4"),\n  s("hh*8").gain(0.6),\n)\n';
 
@@ -193,5 +195,92 @@ describe('v8 rules (#192)', () => {
       ['.slow(4). fast'],
       [],
     ]);
+  });
+});
+
+describe('Amendment 1 (#192: Q6′, Q8, Q9)', () => {
+  const ORIGINAL = 'stack(\n  s("bd*4"),\n  s("hh*8").jux(rev),\n)\n';
+  const opts = (message: string, version = 'v8') => ({
+    message,
+    code: ORIGINAL,
+    changes: null,
+    original: ORIGINAL,
+    explained: ['jux'],
+    version,
+    detail: true,
+  });
+
+  it('Q6′: a summary sentence and a short later mention of an explained term pass on v8', () => {
+    const msg = 'Added `.jux(rev)` to the hats. As before, jux splits left and right.';
+    expect(checkExplanation(opts(msg)).noRepeat).toBe(true);
+    // v7 is scored as it shipped: two sentences naming the term fail.
+    expect(checkExplanation(opts(msg, 'v7')).noRepeat).toBe(false);
+  });
+
+  it('Q6′: a later sentence over 15 prose words that names the term fails on v8', () => {
+    const long =
+      'Added `.jux(rev)` to the hats. The jux function takes the pattern, plays it once in the left ' +
+      'speaker and once reversed in the right speaker for width.';
+    const r = checkExplanation(opts(long));
+    expect(r.noRepeat).toBe(false);
+    expect(r.failures).toContain('re-explained 1 term(s)');
+    // The first sentence alone may be long: it is the summary.
+    const first =
+      'Added `.jux(rev)` so the jux on the hats plays the pattern forwards on one side and reversed ' +
+      'on the other, which widens them a lot.';
+    expect(checkExplanation(opts(first)).noRepeat).toBe(true);
+  });
+
+  it('Q6′: inline quotes count as one word in the 15', () => {
+    // 15 prose words with the long quote counted as one: passes.
+    const ok = `Done. Here \`s("hh*8").jux(rev).gain(0.5).lpf(900)\` uses jux ${'w '.repeat(10)}end.`;
+    expect(proseWords(sentences(ok)[1]!.text)).toBe(15);
+    expect(checkExplanation(opts(ok)).noRepeat).toBe(true);
+    const over = ok.replace('end.', 'more end.');
+    expect(checkExplanation(opts(over)).noRepeat).toBe(false);
+  });
+
+  it('Q9: spacing next to brackets and commas is ignored on v8, other spacing still counts', () => {
+    expect(spacingFree('s( "bd*4" ) , x [ a b ]')).toBe('s("bd*4"),x[a b]');
+    const v8 = (message: string, version = 'v8') =>
+      checkExplanation({ message, code: CODE, changes: null, version, original: CODE }).quotesReal;
+    expect(v8('Uses `s( "hh*8" ).gain( 0.6 )` now.')).toBe(true);
+    expect(v8('Uses `stack( s("bd*4") ,` now.')).toBe(true);
+    // Spaces between steps in mini-notation are content: a different spacing there fails.
+    expect(v8('Uses `s("bd* 4")` now.')).toBe(false);
+    expect(v8('Uses `s("hh*8"). gain(0.6)` now.')).toBe(false);
+    // v7 is scored as it shipped.
+    expect(v8('Uses `s( "hh*8" ).gain( 0.6 )` now.', 'v7')).toBe(false);
+  });
+
+  it('Q9 also applies to labelled removed code', () => {
+    const code = CODE.replace('.gain(0.6)', '');
+    const at0 = CODE.indexOf('.gain(0.6)');
+    const r = checkExplanation({
+      message: 'Removed `.gain( 0.6 )` from the hats.',
+      code,
+      changes: [{ from: at0, to: at0 + 10, insert: '', edit: 1 }],
+      version: 'v8',
+      original: CODE,
+    });
+    expect(r.quotesReal).toBe(true);
+  });
+
+  it('Q8: lists up to 3 failing quotes for the report, and keeps them out of the notes', () => {
+    const msg = 'Try `a("1")`, `b("2")`, `c("3")`, `d("4")` and `s("bd*4")`.';
+    const r = checkExplanation({ message: msg, code: CODE, changes: null, version: 'v8' });
+    expect(r.quotesReal).toBe(false);
+    expect(r.failingQuotes).toEqual(['a("1")', 'b("2")', 'c("3")']);
+    expect(r.failures.join(' ')).not.toMatch(/a\("1"\)/);
+    const ok = checkExplanation({ message: 'Uses `s("bd*4")`.', code: CODE, changes: null });
+    expect(ok.failingQuotes).toEqual([]);
+  });
+
+  it('Q8: a report quote is truncated to 60 characters and escaped for the table', () => {
+    expect(cellQuote('a|b`c`')).toBe('«a\\|b\\`c\\`»');
+    expect(cellQuote('x\ny')).toBe('«x\\ny»');
+    const long = 'z'.repeat(80);
+    expect(cellQuote(long)).toBe(`«${'z'.repeat(60)}…»`);
+    expect(cellQuote(long)).not.toContain('|');
   });
 });

@@ -44,6 +44,18 @@ export const versionsOf = (f: Fixture): string[] =>
  * One section per prompt version, each with its own pass rate, so versions are never averaged
  * together (task brief A19). Versions appear in order (v1, v2, v3).
  */
+/** Max characters of a failing quote shown in the report (#192 Q8). */
+export const QUOTE_CELL_MAX = 60;
+
+/**
+ * A failing check-21 quote as a table-safe cell fragment (#192 Q8): truncated to 60 characters, with
+ * `|`, backticks and line breaks escaped. Eval report only; fixtures are synthetic.
+ */
+export function cellQuote(q: string): string {
+  const cut = q.length > QUOTE_CELL_MAX ? `${q.slice(0, QUOTE_CELL_MAX)}…` : q;
+  return `«${cut.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/`/g, '\\`').replace(/\r?\n/g, '\\n')}»`;
+}
+
 export function report(rows: Row[], dryRun: boolean): string {
   const versions = [...new Set(rows.map((r) => r.version))].sort();
   const lines = [
@@ -150,7 +162,9 @@ function versionTable(version: string, rows: Row[]): string[] {
       const e = r.score?.explain;
       cells.push(
         e
-          ? `${mark(explanationPassed(e))}${e.failures.length ? ` ${e.failures.join(', ')}` : ''}`
+          ? `${mark(explanationPassed(e))}${e.failures.length ? ` ${e.failures.join(', ')}` : ''}${
+              e.failingQuotes.length ? `: ${e.failingQuotes.map(cellQuote).join(' · ')}` : ''
+            }`
           : '–',
       );
     }

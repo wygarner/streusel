@@ -1089,4 +1089,15 @@ describe('eval report', () => {
     expect(md).toContain('2 lookups');
     expect(md).toContain(`| ${f.id} #2 |`);
   });
+
+  it('shows failing check-21 quotes in the Explained cell (#192 Q8)', async () => {
+    const f = loadFixtures().find((x) => x.id === 'agent-explain-replace')!;
+    const reply = referenceOf(f, 'v8').replace('Replaced', 'Swung');
+    const score = await scoreOutput(f, reply, { catalog: loadCatalog(), version: 'v8' });
+    const quotes = score.explain!.failingQuotes;
+    expect(quotes.length).toBeGreaterThan(0);
+    const md = report([{ fixture: f, version: 'v8', score, stopReason: null, seconds: 0 }], true);
+    const row = md.split('\n').find((l) => l.startsWith(`| ${f.id} |`))!;
+    expect(row).toContain(`quote(s) not in the file: «${quotes[0]}»`);
+  });
 });

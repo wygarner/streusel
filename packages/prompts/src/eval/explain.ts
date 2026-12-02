@@ -10,7 +10,11 @@ export const MAX_EDIT_PROSE_WORDS = 120;
 export const MAX_WALKTHROUGH_PROSE_WORDS = 160;
 /** From v8, a quote of code that isn't in the file passes when its sentence says it was removed or replaced. */
 export const REMOVAL_WORDS = /\b(remov|replac|instead of|dropp|delet|swapp)/i;
-/** The versions scored with the v8 rules (Q3–Q5 of the #192 task brief). */
+/** v8 (Q6′): a sentence after the first that names an explained term may have at most this many prose words. */
+export const MAX_MENTION_WORDS = 15;
+/** Check 21 diagnostics (Q8): the most failing quotes the eval report shows. */
+export const MAX_FAILING_QUOTES = 3;
+/** The versions scored with the v8 rules (Q3–Q6′ and Q9 of the #192 task brief). */
 const STRICT_VERSIONS: readonly string[] = ['v8'];
 
 export interface ExplainOptions {
@@ -39,13 +43,23 @@ export interface ExplainResult {
   short: boolean | null;
   /** Check 24 (whole file): at least two quotes from the new file. null for edits. */
   walkthrough: boolean | null;
-  /** No re-explaining: each term in `explained` is in at most one sentence. null when none given. */
+  /**
+   * No re-explaining. v7: each term in `explained` is in at most one sentence. v8 (Q6′): no sentence
+   * but the first that names a term has more than 15 prose words. null when none given.
+   */
   noRepeat: boolean | null;
-  /** Safe notes for the report: check names and counts only, never quoted text. */
+  /** Notes: check names and counts only, never quoted text. */
   failures: string[];
+  /**
+   * Check 21 diagnostics for the eval report only (#192 Q8): up to 3 quotes not found in the file,
+   * as written in the reply. Fixtures are synthetic (#54 A19), so these never hold user data.
+   */
+  failingQuotes: string[];
 }
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** v8 (Q9): squashed, and whitespace next to `(`, `)`, `,`, `[` and `]` ignored. */
+export const spacingFree = (s: string) => squash(s).replace(/\s*([(),[\]])\s*/g, '$1');
 
 /** Inline code spans and fenced code blocks in a message, in order. */
 export function quotes(message: string): string[] {
@@ -125,22 +139,25 @@ export function checkExplanation(o: ExplainOptions): ExplainResult {
   const failures: string[] = [];
   const all = quotes(o.message);
   const file = squash(o.code);
-  let fakeCount: number;
+  let fake: string[];
   if (strict) {
     // v8 (Q3): a quote not in the new file passes only as labelled removed or replaced code that was
     // in the file before. Quotes in fenced blocks have no sentence, so they must be in the file.
-    const before = squash(o.original ?? '');
+    // Q9: spacing next to brackets and commas is ignored on both sides.
+    const after = spacingFree(o.code);
+    const before = spacingFree(o.original ?? '');
     const labelled = new Set(
       sentences(o.message)
         .filter((st) => REMOVAL_WORDS.test(st.text))
-        .flatMap((st) => st.quotes.filter((q) => before.includes(q))),
+        .flatMap((st) => st.quotes.filter((q) => before.includes(spacingFree(q)))),
     );
-    fakeCount = all.filter((q) => codeLike(q) && !file.includes(q) && !labelled.has(q)).length;
+    fake = all.filter((q) => codeLike(q) && !after.includes(spacingFree(q)) && !labelled.has(q));
   } else {
-    fakeCount = all.filter((q) => codeLike(q) && !file.includes(q)).length;
+    fake = all.filter((q) => codeLike(q) && !file.includes(q));
   }
-  const quotesReal = fakeCount === 0;
-  if (!quotesReal) failures.push(`${fakeCount} quote(s) not in the file`);
+  const quotesReal = fake.length === 0;
+  if (!quotesReal) failures.push(`${fake.length} quote(s) not in the file`);
+  const failingQuotes = fake.slice(0, MAX_FAILING_QUOTES);
 
   let eachExplained: boolean | null = null;
   let walkthrough: boolean | null = null;
@@ -183,13 +200,22 @@ export function checkExplanation(o: ExplainOptions): ExplainResult {
 
   let noRepeat: boolean | null = null;
   if (o.explained?.length) {
-    const split = o.message.split(/(?<=[.!?])\s+|\n+/);
-    const repeated = o.explained.filter((term) => split.filter((t) => t.includes(term)).length > 1);
+    let repeated: string[];
+    if (strict) {
+      // Q6′: the summary sentence and short mentions pass; a longer later sentence re-explains.
+      const later = sentences(o.message).slice(1);
+      repeated = o.explained.filter((term) =>
+        later.some((st) => st.text.includes(term) && proseWords(st.text) > MAX_MENTION_WORDS),
+      );
+    } else {
+      const split = o.message.split(/(?<=[.!?])\s+|\n+/);
+      repeated = o.explained.filter((term) => split.filter((t) => t.includes(term)).length > 1);
+    }
     noRepeat = repeated.length === 0;
     if (!noRepeat) failures.push(`re-explained ${repeated.length} term(s)`);
   }
 
-  return { quotesReal, eachExplained, short, walkthrough, noRepeat, failures };
+  return { quotesReal, eachExplained, short, walkthrough, noRepeat, failures, failingQuotes };
 }
 
 export const explanationPassed = (r: ExplainResult) =>
