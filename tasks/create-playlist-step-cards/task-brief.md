@@ -104,4 +104,4 @@ None needed. Nothing is persisted.
 | Branch | PR | Contents | Status |
 |---|---|---|---|
 | `docs/213-playlist-step-hover-product-brief` | #214 | Spec §9, product brief, this task brief | open |
-| `enhancement/213-playlist-step-cards` | — | Subtasks 1–5; closes #213 | not started |
+| `enhancement/213-playlist-step-cards` | #215 | Subtasks 1–5; closes #213. E7 built as one `showTooltip` (see PR) | in review |
