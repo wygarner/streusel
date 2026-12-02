@@ -1,10 +1,9 @@
-import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, hoverTooltip } from '@codemirror/view';
 import { jump } from './go-to-definition';
 import { renderHighlightedLine } from './highlight-line';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
-import { symbolAt, type Range, type Symbol } from './lane-targets';
+import { statementAt, symbolAt, type Range, type Symbol } from './lane-targets';
 import { isMac } from './platform';
 
 /**
@@ -14,21 +13,9 @@ import { isMac } from './platform';
 
 export const CARD_MAX_LINES = 8;
 
-/** Nodes whose whole text is "the definition" for a card. */
-const STATEMENTS = new Set([
-  'VariableDeclaration',
-  'FunctionDeclaration',
-  'Property',
-  'ArrowFunction',
-  'FunctionExpression',
-]);
-
 /** The lines a card shows for `target`: from its statement's first line, at most 8. */
 export function cardLines(state: EditorState, target: Range): { lines: number[]; more: boolean } {
-  let node: ReturnType<ReturnType<typeof syntaxTree>['resolveInner']> | null = syntaxTree(
-    state,
-  ).resolveInner(target.from, 1);
-  while (node && !STATEMENTS.has(node.name)) node = node.parent;
+  const node = statementAt(state, target);
   const first = state.doc.lineAt(node ? node.from : target.from).number;
   const last = state.doc.lineAt(node ? node.to : target.to).number;
   const count = Math.min(CARD_MAX_LINES, last - first + 1);
@@ -38,15 +25,10 @@ export function cardLines(state: EditorState, target: Range): { lines: number[];
   };
 }
 
-function cardDom(view: EditorView, sym: Symbol): HTMLElement {
-  const { state } = view;
-  const { target } = sym;
-  const dom = document.createElement('div');
-  dom.className = 'cm-definitionCard';
-  dom.setAttribute('role', 'tooltip');
-  dom.dataset.testid = 'definition-card';
+/** A definition's code as a card shows it: line numbers, syntax colours, at most 8 lines, then "…". */
+export function renderDefinition(state: EditorState, target: Range): HTMLElement {
   const { lines, more } = cardLines(state, target);
-  const code = dom.appendChild(document.createElement('div'));
+  const code = document.createElement('div');
   code.className = 'cm-definitionCard-code';
   for (const n of lines) {
     const row = code.appendChild(document.createElement('div'));
@@ -61,24 +43,42 @@ function cardDom(view: EditorView, sym: Symbol): HTMLElement {
     row.className = 'cm-definitionCard-more';
     row.textContent = '…';
   }
-  const footer = dom.appendChild(document.createElement('div'));
+  return code;
+}
+
+/** The Go to definition button and its hint. Go Back returns to `origin`. */
+export function goToFooter(view: EditorView, target: Range, origin: number, before?: () => void) {
+  const footer = document.createElement('div');
   footer.className = 'cm-definitionCard-hint';
   // The pointer's way to the definition; Go Back returns to the hovered name.
   const button = footer.appendChild(document.createElement('button'));
   button.type = 'button';
   button.className = 'cm-definitionCard-go';
   button.textContent = 'Go to definition';
+  const go = () => {
+    before?.();
+    jump(view, target, origin);
+  };
   // On mousedown: CodeMirror closes hover cards on mousedown, so a click would never arrive. The
   // click handler covers keyboard activation (Enter/Space) of a focused button.
   button.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    jump(view, target, sym.from);
+    go();
   });
-  button.addEventListener('click', () => jump(view, target, sym.from));
+  button.addEventListener('click', go);
   const hint = footer.appendChild(document.createElement('span'));
   hint.textContent = `${isMac() ? '⌘' : 'Ctrl'}+click or F12`;
+  return footer;
+}
+
+function cardDom(view: EditorView, sym: Symbol): HTMLElement {
+  const dom = document.createElement('div');
+  dom.className = 'cm-definitionCard';
+  dom.setAttribute('role', 'tooltip');
+  dom.dataset.testid = 'definition-card';
+  dom.append(renderDefinition(view.state, sym.target), goToFooter(view, sym.target, sym.from));
   return dom;
 }
 
@@ -88,7 +88,8 @@ export function definitionCard(): Extension {
     hoverTooltip(
       (view, pos, side) => {
         const sym = symbolAt(view.state, pos, side);
-        if (!sym) return null;
+        // Step letters get the lane card (#213, lane-card.ts) instead.
+        if (!sym || sym.kind === 'step') return null;
         return {
           pos: sym.from,
           end: sym.to,

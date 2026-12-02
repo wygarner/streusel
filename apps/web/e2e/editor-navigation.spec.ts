@@ -392,3 +392,156 @@ test('the minimap labels top-level definitions without overlap and names the lin
   await page.mouse.move(map.x - 200, map.y + 10);
   await expect(page.locator('.cm-minimap-tooltip')).toBeHidden();
 });
+
+// ── Playlist step cards (#213) ──────────────────────────────────────────────────────────────────────
+
+/** The screen centre of `letter` inside the row string of playlist lane `lane`. */
+async function rowLetter(page: Page, lane: string, letter: string) {
+  const box = await editor(page).evaluate(
+    (root, [l, ch]) => {
+      for (const line of root.querySelectorAll('.cm-line')) {
+        const text = line.textContent ?? '';
+        const start = text.indexOf(`${l}: "`);
+        if (start < 0) continue;
+        const quote = text.indexOf('"', start);
+        const at = text.indexOf(` ${ch}`, quote) + 1;
+        // Walk the line's text nodes to the character offset.
+        const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        let offset = at;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const len = node.textContent!.length;
+          if (offset < len) {
+            const range = document.createRange();
+            range.setStart(node, offset);
+            range.setEnd(node, offset + 1);
+            const r = range.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }
+          offset -= len;
+        }
+      }
+      return null;
+    },
+    [lane, letter] as const,
+  );
+  if (!box) throw new Error(`no "${letter}" in lane ${lane}`);
+  return box;
+}
+
+/** The reference track with an instrument the clips use, for drilling. */
+function stepTrack(): string {
+  return playlistTrack().replace(
+    'const snareBuild = s("sd")',
+    'const snareBuild = kick.struct("x*4")',
+  );
+}
+
+test('hovering a step letter lists its lane clips; drilling reaches instruments and back', async ({
+  page,
+}) => {
+  await open(page, stepTrack());
+  await toPlaylist(page);
+  const laneCard = page.getByTestId('lane-card');
+
+  // A rest shows nothing.
+  const rest = await wordAt(page, 'fills');
+  await page.mouse.move(rest.x + 50, rest.y);
+  await page.waitForTimeout(800);
+  await expect(laneCard).toHaveCount(0);
+
+  const { x, y } = await rowLetter(page, 'fills', 's');
+  await page.mouse.move(x, y);
+  await expect(laneCard).toBeVisible();
+  await expect(page.getByTestId('definition-card')).toHaveCount(0);
+  const rows = laneCard.locator('.cm-laneCard-row');
+  await expect(rows).toHaveText([/^s\s*snareBuild\s*line 3$/, /^t\s*tomFill\s*line 4$/]);
+  await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+
+  // The pointer can travel into the card; it stays open.
+  const box = (await rows.first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+  await rows.first().click();
+  await expect(laneCard.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
+  await expect(laneCard).toContainText('const snareBuild = kick.struct("x*4")');
+  await expect(rows).toHaveText([/^kick\s*line 1$/]);
+  await rows.first().click();
+  await expect(laneCard.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild › kick');
+  await expect(laneCard).toContainText('const kick = s("bd*4")');
+
+  // Keyboard: Backspace goes up, arrows move, Enter opens, Escape closes.
+  await page.keyboard.press('Backspace');
+  await expect(laneCard.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
+  await laneCard.getByRole('button', { name: 'fills' }).click();
+  await expect(laneCard.locator('.cm-laneCard-crumbs')).toHaveText('fills');
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(laneCard.locator('.cm-laneCard-crumbs')).toHaveText('fills › tomFill');
+  // With focus inside, the card stays open after the pointer leaves.
+  await page.mouse.move(10, 10);
+  await page.waitForTimeout(600);
+  await expect(laneCard).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(laneCard).toHaveCount(0);
+
+  // Nothing changed the code.
+  await expect(editor(page)).toContainText('fills: "- - s t",');
+  await expect(editor(page)).toContainText('const lanes = {');
+});
+
+test('Go to definition from the lane card, Go Back to the letter, and Cmd/Ctrl+click on a letter', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  await toPlaylist(page);
+  let { x, y } = await rowLetter(page, 'fills', 't');
+  await page.mouse.move(x, y);
+  const laneCard = page.getByTestId('lane-card');
+  await laneCard.locator('.cm-laneCard-row').nth(1).click();
+  await laneCard.getByRole('button', { name: 'Go to definition' }).click();
+  await expect(laneCard).toHaveCount(0);
+  await expect(activeLine(page)).toHaveText('const tomFill = s("ht")');
+  await page.keyboard.press(goBackKey);
+  await expect(activeLine(page)).toHaveText(/^\s+fills: "- - s t",/);
+
+  await toPlaylist(page);
+  ({ x, y } = await rowLetter(page, 'fills', 's'));
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.move(x, y);
+  await expect(editor(page).locator('.cm-gotoLink')).toHaveText('s');
+  await page.mouse.click(x, y);
+  await page.keyboard.up('ControlOrMeta');
+  await expect(activeLine(page)).toHaveText('const snareBuild = s("sd")');
+});
+
+test('the lane card closes on typing and scrolling, and the Hover docs toggle turns it off', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  await toPlaylist(page);
+  const laneCard = page.getByTestId('lane-card');
+  const hover = async () => {
+    const { x, y } = await rowLetter(page, 'fills', 's');
+    await page.mouse.move(x - 1, y);
+    await page.mouse.move(x, y);
+  };
+  // Put the cursor on a visible line so typing edits the document.
+  await editor(page).getByText('const bars1to28 = {').click();
+  await hover();
+  await expect(laneCard).toBeVisible();
+  await page.keyboard.type('x');
+  await expect(laneCard).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Z');
+
+  await toPlaylist(page);
+  await hover();
+  await expect(laneCard).toBeVisible();
+  await page.mouse.wheel(0, -200); // the playlist is near the end: scroll up
+  await expect(laneCard).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Hover docs' }).click();
+  await toPlaylist(page);
+  await hover();
+  await page.waitForTimeout(800);
+  await expect(laneCard).toHaveCount(0);
+});

@@ -31,6 +31,7 @@ import { markHeadings } from './mark-headings';
 import { minimap as minimapExtension } from './minimap';
 import { stickyDefinition } from './sticky-definition';
 import { definitionCard } from './definition-card';
+import { laneCard } from './lane-card';
 import { codeNavigation } from './go-to-definition';
 import {
   formatSliderValue,
@@ -164,8 +165,8 @@ export function CodeEditor({
     openReference: (name) => onOpenReferenceRef.current?.(name),
     announce: (text) => setAnnouncement(text),
   });
-  // Cards on hover (#178 docs, #206 definitions): one toggle for both.
-  const hoverPointer = () => [hoverDocsPointer(hoverHandlers), definitionCard()];
+  // Cards on hover (#178 docs, #206 definitions, #213 lane cards): one toggle for all.
+  const hoverPointer = () => [hoverDocsPointer(hoverHandlers), definitionCard(), laneCard()];
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
   const minimapCompartment = useRef(new Compartment());
