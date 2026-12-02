@@ -25,9 +25,9 @@ This is web client only: four CodeMirror extensions in `apps/web/src/features/ed
   | `--code-comment` | `#994400` | `#a8a29e` | `tags.comment` |
   | `--code-definition` | `#0000ff` | `#93c5fd` | `definition(variableName)` |
   | `--code-local` | `#3300aa` | `#a5b4fc` | `local(variableName)` |
-  | `--code-heading` | `#6d28d9` | `#e9d5ff` | `// MARK:` lines (E3) |
+  | `--code-heading` | `#a21caf` | `#f0abfc` | `// MARK:` lines (E3) |
 
-  The light values are CodeMirror's current defaults, so the light theme doesn't get paler (product assumption). Dark values must be ≥ 4.5:1 against `--card` (`#1c1917`), and the heading colour must differ from `--primary` (playback highlights), `--ai-change` (change marks) and the comment colour. The implementer may tune any dark value within these constraints and records the final values here.
+  The light values are CodeMirror's current defaults, so the light theme doesn't get paler (product assumption). Dark values must be ≥ 4.5:1 against `--card` (`#1c1917`), and the heading colour must differ from `--primary` (playback highlights), `--ai-change` (change marks) and the comment colour. The implementer may tune any dark value within these constraints and records the final values here. *Final (implementation): the heading colour is fuchsia (`#a21caf` / `#f0abfc`), not violet. The violet planned at first was too close to white and to the indigo `--code-local` in dark.*
   Plain variable uses (`tags.variableName`) have no colour in CodeMirror's default style and are already drawn in `--foreground`, the lightest text colour. They need no change.
 - **E2. One HighlightStyle replaces the default.** `basicSetup` installs `defaultHighlightStyle` as a *fallback*. A new `streuselHighlightStyle` = `HighlightStyle.define(defaultHighlightStyle.specs` with the comment, definition and local entries replaced by `var(--code-*)` colours`)`, installed with `syntaxHighlighting(streuselHighlightStyle)`. This disables the fallback by design. Every other token keeps its exact default spec (product: other tokens unchanged). Comments stay distinct from code by colour and gain `fontStyle: 'italic'`.
 - **E3. MARK headings are line decorations from the syntax tree.** `findMarkHeadings(state): { line, from, to, name }[]` is a pure function. It is a heading when:
