@@ -6,8 +6,10 @@
 import { SLIDER_STEP } from '@streusel/shared';
 import {
   Annotation,
+  ChangeSet,
   StateEffect,
   StateField,
+  type ChangeDesc,
   type EditorState,
   type Extension,
   type Transaction,
@@ -29,8 +31,18 @@ export interface PlacedSlider {
   to: number;
 }
 
-/** Replaces the shown sliders. `code` is the evaluated code the positions refer to. */
-export const setSliders = StateEffect.define<{ code: string; sliders: SliderSpec[] }>();
+/**
+ * Replaces the shown sliders. `code` is the evaluated code the positions refer to. `toDoc` maps its
+ * positions to the document's when the code is not the whole document (#219); without it they match.
+ */
+export const setSliders = StateEffect.define<{
+  code: string;
+  sliders: SliderSpec[];
+  toDoc?: ChangeDesc;
+}>();
+
+/** Replaces the shown sliders with ones already placed: the lane card's editor mirrors the main one (#219). */
+export const replaceSliders = StateEffect.define<PlacedSlider[]>();
 
 /** Marks the editor's own rewrite of a slider's literal, so its range follows the new text. */
 export const sliderEdit = Annotation.define<SliderId>();
@@ -42,20 +54,29 @@ export interface SliderHandlers {
 
 const NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
-/** Positions from the player are trusted only where the current text still holds that slider's number. */
+/**
+ * Positions from the player are trusted only where the current text still holds that slider's number.
+ * `toDoc` maps positions in `code` to the document's (identity when the code is the whole document).
+ */
 export function placeSliders(
   state: EditorState,
   code: string,
   sliders: SliderSpec[],
+  toDoc: ChangeDesc = ChangeSet.empty(code.length).desc,
 ): PlacedSlider[] {
   const doc = state.doc.toString();
   const placed: PlacedSlider[] = [];
   for (const spec of sliders) {
-    if (spec.to > doc.length || spec.to > code.length) continue;
-    const now = doc.slice(spec.from, spec.to);
+    if (spec.to > code.length || toDoc.length !== code.length) continue;
+    // A literal at or across a seam of the map isn't one piece of the document.
+    if (toDoc.touchesRange(spec.from, spec.to)) continue;
+    const from = toDoc.mapPos(spec.from, 1);
+    const to = toDoc.mapPos(spec.to, -1);
+    if (to > doc.length || to - from !== spec.to - spec.from) continue;
+    const now = doc.slice(from, to);
     if (now !== code.slice(spec.from, spec.to) || !NUMBER.test(now.trim())) continue;
     if (Number(now) !== spec.value) continue;
-    placed.push({ spec, from: spec.from, to: spec.to });
+    placed.push({ spec, from, to });
   }
   return placed;
 }
@@ -97,9 +118,11 @@ export const sliderField = StateField.define<PlacedSlider[]>({
   create: () => [],
   update(list, tr) {
     let next = mapPlaced(list, tr);
-    for (const effect of tr.effects)
+    for (const effect of tr.effects) {
       if (effect.is(setSliders))
-        next = placeSliders(tr.state, effect.value.code, effect.value.sliders);
+        next = placeSliders(tr.state, effect.value.code, effect.value.sliders, effect.value.toDoc);
+      if (effect.is(replaceSliders)) next = effect.value;
+    }
     return next;
   },
 });

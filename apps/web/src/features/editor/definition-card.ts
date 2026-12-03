@@ -3,7 +3,7 @@ import { EditorView, hoverTooltip } from '@codemirror/view';
 import { jump } from './go-to-definition';
 import { renderHighlightedLine } from './highlight-line';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
-import { statementAt, symbolAt, type Range, type Symbol } from './lane-targets';
+import { laneAt, statementAt, symbolAt, type Range, type Symbol } from './lane-targets';
 import { isMac } from './platform';
 
 /**
@@ -88,8 +88,9 @@ export function definitionCard(): Extension {
     hoverTooltip(
       (view, pos, side) => {
         const sym = symbolAt(view.state, pos, side);
-        // Step letters get the lane card (#213, lane-card.ts) instead.
+        // Step letters (#213) and lane names whose clips can be listed (#219) get the lane card instead.
         if (!sym || sym.kind === 'step') return null;
+        if (sym.kind === 'lane' && laneAt(view.state, sym.from, 1)) return null;
         return {
           pos: sym.from,
           end: sym.to,

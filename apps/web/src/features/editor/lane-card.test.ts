@@ -70,8 +70,8 @@ describe('lane card', () => {
     openLaneCard(v, letter(v, 't'));
     rows()[1]!.click();
     expect(crumbs()).toBe('fills › tomFill');
-    expect(card()!.querySelector('.cm-definitionCard-code')!.textContent).toContain(
-      'const tomFill = n("0 1")',
+    expect(card()!.querySelector('.cm-laneCard-code .cm-content')!.textContent).toBe(
+      'const tomFill = n("0 1").s("tom").gain(snareBuild)',
     );
     expect(rows().map((r) => r.textContent)).toEqual(['snareBuildline 2']);
     rows()[0]!.click();

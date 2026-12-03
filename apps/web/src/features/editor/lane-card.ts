@@ -1,4 +1,11 @@
-import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
+import {
+  StateEffect,
+  StateField,
+  type ChangeDesc,
+  type EditorState,
+  type Extension,
+  type Transaction,
+} from '@codemirror/state';
 import {
   EditorView,
   ViewPlugin,
@@ -6,18 +13,34 @@ import {
   showTooltip,
   type PluginValue,
   type Tooltip,
+  type TooltipView,
+  type ViewUpdate,
 } from '@codemirror/view';
 import { variableAt } from './code-scopes';
-import { goToFooter, renderDefinition } from './definition-card';
+import { goToFooter } from './definition-card';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
-import { referencedDefinitions, stepAt, type Clip, type Range, type Step } from './lane-targets';
+import { BoundEditor, cardScrollHold, laneCardEdit } from './lane-card-editor';
+import {
+  laneAt,
+  laneClips,
+  laneEntry,
+  referencedDefinitions,
+  statementAt,
+  stepAt,
+  type Clip,
+  type Range,
+  type Step,
+} from './lane-targets';
+import type { SliderHandlers } from './slider-widgets';
 
 /**
- * The lane card (#213, spec §9): resting on a step letter in a playlist row lists the lane's clips.
- * From there the user drills into a clip's definition, the instruments it uses, theirs, and back.
+ * The lane card (#213, spec §9): resting on a step letter in a playlist row, or on a lane name whose
+ * clips can be listed (#219, §10), lists the lane's clips. From there the user drills into a clip's
+ * definition, the instruments it uses, theirs, and back. Each definition is editable in place (§10).
  *
  * One tooltip, opened and closed here rather than by `hoverTooltip`, so it can stay open while it
- * has focus and be used from the keyboard. Reads the syntax tree only; text only, never HTML.
+ * has focus and be used from the keyboard. Reads the syntax tree only; text only, never HTML. Edits
+ * made in the card change the main document through `BoundEditor`; nothing is evaluated.
  */
 
 /** How long the pointer may be away from both the letter and the card before it closes. */
@@ -27,32 +50,53 @@ const FIRST_LINE_CHARS = 40;
 const openCard = StateEffect.define<Step>();
 const closeCard = StateEffect.define<null>();
 
-/** The step the card is open for, or null. Any edit closes it. */
-export const laneCardField = StateField.define<Step | null>({
+/** An open card: what it is for, and whether an edit has since removed that clip or lane. */
+export interface OpenCard {
+  step: Step;
+  /** The step (or lane) no longer resolves after an edit made from the card (§10). */
+  gone: boolean;
+  /** The same function for the card's lifetime, so CodeMirror keeps the card (and its editor) on update. */
+  create: (view: EditorView) => TooltipView;
+}
+
+/** Edits the card survives: its own, and undo/redo (which the card's code runs on the main view). */
+const survives = (tr: Transaction) =>
+  !!tr.annotation(laneCardEdit) || tr.isUserEvent('undo') || tr.isUserEvent('redo');
+
+/** The card's step after `changes`: found again, or kept in place and marked gone. */
+function follow(state: EditorState, open: OpenCard, changes: ChangeDesc): OpenCard {
+  const { step } = open;
+  const from = changes.mapPos(step.from, 1);
+  const next = step.onLane ? laneAt(state, from, 1) : stepAt(state, from, 1);
+  if (next && next.lane === step.lane && next.word === step.word)
+    return { ...open, step: next, gone: false };
+  const to = Math.max(from, changes.mapPos(step.to, -1));
+  return { ...open, step: { ...step, from, to }, gone: true };
+}
+
+/** The card that is open, or null. Edits close it, except the card's own (spec §10). */
+export const laneCardField = StateField.define<OpenCard | null>({
   create: () => null,
   update(value, tr) {
     for (const e of tr.effects) {
-      if (e.is(openCard)) return e.value;
+      if (e.is(openCard)) return { step: e.value, gone: false, create: (v) => new LaneCard(v) };
       if (e.is(closeCard)) return null;
     }
-    return tr.docChanged ? null : value;
+    if (!value || !tr.docChanged) return value;
+    return survives(tr) ? follow(tr.state, value, tr.changes) : null;
   },
   provide: (f) =>
-    showTooltip.from(f, (step): Tooltip | null =>
-      step
-        ? {
-            pos: step.from,
-            end: step.to,
-            above: false,
-            create: (view) => new LaneCard(view, step),
-          }
-        : null,
+    showTooltip.from(f, (open): Tooltip | null =>
+      open ? { pos: open.step.from, end: open.step.to, above: false, create: open.create } : null,
     ),
 });
 
-/** Opens the card for the step letter at `pos`. Returns false when there is none. */
+/** The step letter, or a lane name whose clips can be listed, at `pos`. */
+const cardTarget = (state: EditorState, pos: number) => stepAt(state, pos) ?? laneAt(state, pos);
+
+/** Opens the card for the step letter or lane name at `pos`. Returns false when there is none. */
 export function openLaneCard(view: EditorView, pos: number): boolean {
-  const step = stepAt(view.state, pos);
+  const step = cardTarget(view.state, pos);
   if (!step) return false;
   view.dispatch({ effects: openCard.of(step) });
   return true;
@@ -68,17 +112,31 @@ export function closeLaneCard(view: EditorView): boolean {
 
 const cardDom = (view: EditorView) => view.dom.querySelector<HTMLElement>('.cm-laneCard');
 
-type Level = { kind: 'lane' } | { kind: 'def'; name: string; target: Range };
+type Level =
+  | { kind: 'lane' }
+  | {
+      kind: 'def';
+      name: string;
+      target: Range;
+      /** The definition was deleted while the card showed it (§10). */
+      gone?: true;
+    };
+
+/** The slider handlers lane card editors use: the main editor's, set by `laneCard()`. */
+const sliderHandlers = new WeakMap<EditorView, SliderHandlers>();
+const noSliders: SliderHandlers = { drag: () => {} };
 
 /** The card's DOM and its drill-down path. Lives as long as the tooltip. */
-class LaneCard {
+class LaneCard implements TooltipView {
   dom: HTMLElement;
   private path: Level[];
+  private editor: BoundEditor | null = null;
+  private refresh: number | null = null;
+  private initial: Step;
 
-  constructor(
-    private view: EditorView,
-    private step: Step,
-  ) {
+  constructor(private view: EditorView) {
+    const step = view.state.field(laneCardField)!.step;
+    this.initial = step;
     this.dom = document.createElement('div');
     this.dom.className = 'cm-laneCard';
     this.dom.tabIndex = -1;
@@ -105,7 +163,73 @@ class LaneCard {
     return this.path[this.path.length - 1]!;
   }
 
+  /** The step the card is for, as of the latest edit. */
+  private get step(): Step {
+    return this.view.state.field(laneCardField, false)?.step ?? this.initial;
+  }
+
+  private get gone(): boolean {
+    return this.view.state.field(laneCardField, false)?.gone ?? false;
+  }
+
+  /** Every main-view update: follow edits, and keep the card's editor in line with the document. */
+  update(u: ViewUpdate) {
+    if (!u.docChanged) {
+      this.editor?.mainUpdate(u);
+      return;
+    }
+    for (const level of this.path)
+      if (level.kind === 'def') {
+        const from = u.changes.mapPos(level.target.from, 1);
+        level.target = { from, to: Math.max(from, u.changes.mapPos(level.target.to, -1)) };
+      }
+    this.editor?.mainUpdate(u);
+    this.refreshSoon();
+  }
+
+  /** After edits: redraw everything but the editor, once per frame. */
+  private refreshSoon() {
+    if (this.refresh !== null) return;
+    this.refresh = requestAnimationFrame(() => {
+      this.refresh = null;
+      if (this.editor) this.refreshAround();
+      else this.render(false);
+    });
+  }
+
+  /** Redraws the header, notices and "Uses" list around the editor, which keeps its focus and cursor. */
+  private refreshAround() {
+    const level = this.level;
+    if (level.kind !== 'def') return;
+    this.dom.querySelector('.cm-laneCard-header')?.replaceWith(this.header());
+    this.dom.querySelector('.cm-laneCard-notice')?.remove();
+    const notice = this.notice();
+    if (notice) this.dom.querySelector('.cm-laneCard-body')?.prepend(notice);
+    this.dom.querySelector('.cm-laneCard-uses')?.replaceWith(this.nameList(this.view.state, level));
+  }
+
+  /** "This clip is no longer in the lane" while an edit has removed it (§10). */
+  private notice(): HTMLElement | null {
+    if (!this.gone) return null;
+    const notice = document.createElement('div');
+    notice.className = 'cm-laneCard-notice';
+    notice.setAttribute('role', 'status');
+    notice.textContent = this.step.onLane
+      ? 'This lane is no longer in the lanes table.'
+      : 'This clip is no longer in the lane.';
+    return notice;
+  }
+
+  destroy() {
+    if (this.refresh !== null) cancelAnimationFrame(this.refresh);
+    this.editor?.destroy();
+    this.editor = null;
+  }
+
   private onKey(e: KeyboardEvent) {
+    // Keys typed in the card's code belong to the code (Backspace edits, ↑/↓ move the cursor). Escape
+    // is the code editor's own (it closes the card).
+    if (e.defaultPrevented || this.editor?.view.dom.contains(e.target as Node)) return;
     const rows = [...this.dom.querySelectorAll<HTMLElement>('[data-row]:not([aria-disabled])')];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     let handled = true;
@@ -139,15 +263,21 @@ class LaneCard {
   /** Redraws the current level. With `focus`, keyboard focus moves to its first row. */
   private render(focus: boolean) {
     const { state } = this.view;
+    this.editor?.destroy();
+    this.editor = null;
     this.dom.textContent = '';
     this.dom.append(this.header());
     const body = this.dom.appendChild(document.createElement('div'));
     body.className = 'cm-laneCard-body';
+    const notice = this.notice();
+    if (notice) body.append(notice);
     const level = this.level;
-    if (level.kind === 'lane') body.append(this.clipList(state, this.step.clips ?? []));
-    else {
-      body.append(renderDefinition(state, level.target));
-      body.append(this.nameList(state, level.target));
+    if (level.kind === 'lane') {
+      const clips = this.gone ? this.listAgain(state) : this.step.clips;
+      if (clips) body.append(this.clipList(state, clips));
+    } else {
+      body.append(this.code(level));
+      body.append(this.nameList(state, level));
       this.dom.append(
         goToFooter(this.view, level.target, this.step.from, () => closeLaneCard(this.view)),
       );
@@ -183,6 +313,41 @@ class LaneCard {
     return header;
   }
 
+  /** The lane's clips listed again, when the card's own clip is gone but the lane may not be. */
+  private listAgain(state: EditorState): Clip[] | null {
+    const entry = laneEntry(state, this.step.lane);
+    return entry && laneClips(state, entry);
+  }
+
+  /** The definition's code, editable in place (§10), or a note that it has been deleted. */
+  private code(level: Extract<Level, { kind: 'def' }>): HTMLElement {
+    const { state } = this.view;
+    const statement = statementAt(state, level.target);
+    const range = statement
+      ? { from: statement.from, to: statement.to }
+      : { from: level.target.from, to: level.target.to };
+    if (level.gone || range.to <= range.from) {
+      const gone = document.createElement('div');
+      gone.className = 'cm-laneCard-notice';
+      gone.setAttribute('role', 'status');
+      gone.textContent = 'This definition is gone.';
+      return gone;
+    }
+    this.editor = new BoundEditor(this.view, range, {
+      onEscape: () => closeLaneCard(this.view),
+      onEdit: () => this.refreshSoon(),
+      onGone: () => {
+        level.gone = true;
+        this.render(false);
+      },
+      sliders: sliderHandlers.get(this.view) ?? noSliders,
+    });
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-laneCard-code';
+    wrap.append(this.editor.view.dom);
+    return wrap;
+  }
+
   private clipList(state: EditorState, clips: Clip[]): HTMLElement {
     const list = document.createElement('div');
     list.className = 'cm-laneCard-list';
@@ -193,7 +358,7 @@ class LaneCard {
         () => this.open({ kind: 'def', name: clip.name ?? clip.key, target: clip.target }),
         clip.target,
       );
-      if (clip === this.step.clip) {
+      if (!this.step.onLane && clip.key === this.step.word) {
         row.classList.add('cm-laneCard-current');
         row.setAttribute('aria-current', 'true');
       }
@@ -209,8 +374,8 @@ class LaneCard {
     return list;
   }
 
-  private nameList(state: EditorState, target: Range): HTMLElement {
-    const names = referencedDefinitions(state, target);
+  private nameList(state: EditorState, level: Extract<Level, { kind: 'def' }>): HTMLElement {
+    const names = level.gone ? [] : referencedDefinitions(state, level.target);
     const section = document.createElement('div');
     section.className = 'cm-laneCard-uses';
     const title = section.appendChild(document.createElement('div'));
@@ -318,7 +483,7 @@ class LaneHover implements PluginValue {
       return;
     }
     const step = this.stepUnder(e);
-    if (step && open && step.from === open.from) {
+    if (step && open && step.from === open.step.from) {
       this.cancelOpen();
       this.cancelClose();
       return;
@@ -338,11 +503,11 @@ class LaneHover implements PluginValue {
     }, HOVER_DOCS_DELAY_MS);
   }
 
-  /** The step letter the pointer is actually over (not just nearest to). */
+  /** The step letter or lane name the pointer is actually over (not just nearest to). */
   private stepUnder(e: MouseEvent): Step | null {
     const pos = this.view.posAtCoords({ x: e.clientX, y: e.clientY });
     if (pos === null) return null;
-    const step = stepAt(this.view.state, pos);
+    const step = cardTarget(this.view.state, pos);
     if (!step) return null;
     const start = this.view.coordsAtPos(step.from, 1);
     const end = this.view.coordsAtPos(step.to, -1);
@@ -388,11 +553,18 @@ class LaneHover implements PluginValue {
 
 // ── Extension ─────────────────────────────────────────────────────────────────────────────────────
 
-/** The lane card. Lives in the hover-docs compartment, so the Hover docs toggle covers it. */
-export function laneCard(): Extension {
+/**
+ * The lane card. Lives in the hover-docs compartment, so the Hover docs toggle covers it. `sliders` are
+ * the main editor's slider handlers, used by the card's code editor (§10).
+ */
+export function laneCard(options: { sliders?: SliderHandlers } = {}): Extension {
   return [
     laneCardField,
-    ViewPlugin.fromClass(LaneHover),
+    cardScrollHold,
+    ViewPlugin.define((view) => {
+      if (options.sliders) sliderHandlers.set(view, options.sliders);
+      return new LaneHover(view);
+    }),
     keymap.of([{ key: 'Escape', run: closeLaneCard }]),
     EditorView.theme({
       // The card is the tooltip element itself (showTooltip adds `cm-tooltip` to it): this outranks
@@ -472,6 +644,13 @@ export function laneCard(): Extension {
         whiteSpace: 'pre',
       },
       '.cm-laneCard-line': { marginLeft: 'auto', color: 'var(--muted-foreground)' },
+      '.cm-laneCard-code': { padding: '2px 4px 4px 0' },
+      '.cm-laneCard-code .cm-editor': { maxHeight: 'none' },
+      '.cm-laneCard-notice': {
+        padding: '4px 10px',
+        color: 'var(--muted-foreground)',
+        fontStyle: 'italic',
+      },
     }),
   ];
 }
