@@ -101,11 +101,6 @@ class LaneCard {
     this.render(false);
   }
 
-  /** Tags the tooltip box, so the card's colours outrank CodeMirror's light/dark tooltip theme. */
-  mount() {
-    this.dom.parentElement?.classList.add('cm-tooltip-laneCard');
-  }
-
   private get level(): Level {
     return this.path[this.path.length - 1]!;
   }
@@ -400,7 +395,9 @@ export function laneCard(): Extension {
     ViewPlugin.fromClass(LaneHover),
     keymap.of([{ key: 'Escape', run: closeLaneCard }]),
     EditorView.theme({
-      '.cm-tooltip.cm-tooltip-laneCard': {
+      // The card is the tooltip element itself (showTooltip adds `cm-tooltip` to it): this outranks
+      // CodeMirror's light/dark tooltip theme.
+      '.cm-tooltip.cm-laneCard': {
         color: 'var(--foreground)',
         border: '1px solid var(--border)',
         backgroundColor: 'var(--card)',
