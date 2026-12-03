@@ -1,0 +1,537 @@
+import {
+  EditorSelection,
+  Prec,
+  StateField,
+  type EditorState,
+  type Extension,
+  type Range,
+} from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  ViewPlugin,
+  WidgetType,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { playlistField, sectionSpans, type PlaylistSection } from './playlist-section';
+
+/**
+ * How the playlist section looks (#221, spec §2, §3, §6). Display only: nothing here changes the
+ * document, selection or history.
+ *
+ * - Its lines don't wrap. In each row, the text before the string (indent and lane name) is pinned in
+ *   a box `keyWidth` characters wide, and the string is clipped beside it and moved sideways by
+ *   `--pl-x` on the content element, so all rows scroll together and the rest of the editor doesn't.
+ * - Each step is at least its bar's column width, so bars line up across rows and with the header
+ *   (rows written with single spaces, as the agent and the editor's commands write them).
+ * - A sticky header (section names, bar numbers, the top scrollbar) and a bottom scrollbar are block
+ *   widgets inside the object. Both scrollbars are native and kept in step.
+ */
+
+/** The layout every decoration and widget agrees on. */
+export interface PlaylistLayout {
+  section: PlaylistSection;
+  /** Characters from line start to the opening quote, in the widest row. */
+  keyWidth: number;
+  /** Characters from the opening quote to the end of the widest row's text. */
+  contentWidth: number;
+  /** Each bar's column start, in characters after the opening quote. */
+  columns: number[];
+}
+
+/** The layout, or null when the object isn't laid out one property per line. */
+export function playlistLayout(state: EditorState): PlaylistLayout | null {
+  const section = state.field(playlistField, false);
+  if (!section) return null;
+  const doc = state.doc;
+  const open = doc.lineAt(section.object.from).number;
+  const close = doc.lineAt(section.object.to).number;
+  const lines = new Set<number>();
+  for (const row of section.rows) {
+    const line = doc.lineAt(row.prop.from);
+    if (line.number !== doc.lineAt(row.prop.to).number) return null;
+    if (line.number === open || line.number === close || lines.has(line.number)) return null;
+    lines.add(line.number);
+  }
+  let keyWidth = 0;
+  let tail = 0;
+  for (const row of section.rows) {
+    const line = doc.lineAt(row.prop.from);
+    keyWidth = Math.max(keyWidth, row.str.from - line.from);
+    // After the last step: closing quote, comma, anything else on the line.
+    const last = row.steps[row.steps.length - 1];
+    tail = Math.max(tail, line.to - (last ? last.to : row.content.from));
+  }
+  const columns: number[] = [];
+  let x = 1; // the opening quote
+  section.widths.forEach((w, i) => {
+    columns.push(x);
+    x += w + (i < section.widths.length - 1 ? 1 : 0);
+  });
+  return { section, keyWidth, contentWidth: x + tail, columns };
+}
+
+export const layoutField = StateField.define<PlaylistLayout | null>({
+  create: (state) => playlistLayout(state),
+  update(value, tr) {
+    const before = tr.startState.field(playlistField, false);
+    const after = tr.state.field(playlistField, false);
+    return before === after && !tr.docChanged ? value : playlistLayout(tr.state);
+  },
+});
+
+// ── Header and scrollbars ────────────────────────────────────────────────────────────────────────
+
+/** The scroll offset for one editor, in pixels, shared by both scrollbars and every row. */
+class Scroll {
+  x = 0;
+  bars = new Set<HTMLElement>();
+  syncing = false;
+  constructor(readonly view: EditorView) {}
+
+  set(x: number, from?: HTMLElement) {
+    const max = this.max();
+    this.x = Math.max(0, Math.min(x, max));
+    this.view.contentDOM.style.setProperty('--pl-x', String(this.x));
+    this.syncing = true;
+    for (const bar of this.bars)
+      if (bar !== from && bar.scrollLeft !== this.x) bar.scrollLeft = this.x;
+    this.syncing = false;
+  }
+
+  max() {
+    for (const bar of this.bars) if (!bar.isConnected) this.bars.delete(bar);
+    for (const bar of this.bars) return Math.max(0, bar.scrollWidth - bar.clientWidth);
+    return 0;
+  }
+
+  attach(bar: HTMLElement) {
+    this.bars.add(bar);
+    bar.addEventListener('scroll', () => {
+      if (!this.syncing) this.set(bar.scrollLeft, bar);
+    });
+    // Once laid out, show the current position.
+    requestAnimationFrame(() => {
+      if (bar.isConnected) bar.scrollLeft = this.x;
+    });
+  }
+}
+
+const scrolls = new WeakMap<EditorView, Scroll>();
+export function scrollOf(view: EditorView): Scroll {
+  let s = scrolls.get(view);
+  if (!s) scrolls.set(view, (s = new Scroll(view)));
+  return s;
+}
+
+function scrollbar(view: EditorView, layout: PlaylistLayout, where: 'top' | 'bottom') {
+  const bar = document.createElement('div');
+  bar.className = `cm-playlistScrollbar cm-playlistScrollbar-${where}`;
+  bar.style.marginLeft = `${layout.keyWidth}ch`;
+  bar.setAttribute('aria-hidden', 'true');
+  bar.tabIndex = -1;
+  const spacer = bar.appendChild(document.createElement('div'));
+  spacer.className = 'cm-playlistScrollbar-spacer';
+  spacer.style.width = `${layout.contentWidth}ch`;
+  scrollOf(view).attach(bar);
+  return bar;
+}
+
+/** A stable description of what the header shows, so unchanged headers aren't rebuilt. */
+function headerKey(layout: PlaylistLayout) {
+  return JSON.stringify([
+    layout.keyWidth,
+    layout.contentWidth,
+    layout.columns,
+    layout.section.widths,
+    sectionSpans(layout.section),
+  ]);
+}
+
+/** Bar numbers wider than their column don't fit at full size: shrink them, keeping a gap. */
+export function numberSize(digits: number, room: number) {
+  return digits < room ? 1 : Math.max(0.5, (room - 0.35) / digits);
+}
+
+class HeaderWidget extends WidgetType {
+  constructor(
+    readonly layout: PlaylistLayout,
+    readonly key: string,
+  ) {
+    super();
+  }
+  eq(other: HeaderWidget) {
+    return other.key === this.key;
+  }
+  toDOM(view: EditorView) {
+    const { layout } = this;
+    const dom = document.createElement('div');
+    dom.className = 'cm-playlistHeader';
+    dom.contentEditable = 'false';
+
+    const rows = dom.appendChild(document.createElement('div'));
+    rows.className = 'cm-playlistHeader-rows';
+    rows.style.marginLeft = `${layout.keyWidth}ch`;
+    const track = rows.appendChild(document.createElement('div'));
+    track.className = 'cm-playlistHeader-track';
+    track.style.width = `${layout.contentWidth}ch`;
+
+    const sections = track.appendChild(document.createElement('div'));
+    sections.className = 'cm-playlistHeader-sections';
+    const col = (i: number) => layout.columns[i] ?? layout.contentWidth;
+    for (const span of sectionSpans(layout.section)) {
+      const el = sections.appendChild(document.createElement('span'));
+      el.className = 'cm-playlistHeader-section';
+      el.textContent = span.name;
+      el.title = span.name;
+      el.style.left = `${col(span.from)}ch`;
+      el.style.width = `${col(span.to) - col(span.from) - (span.to < layout.columns.length ? 1 : 0)}ch`;
+    }
+
+    const numbers = track.appendChild(document.createElement('div'));
+    numbers.className = 'cm-playlistHeader-bars';
+    numbers.setAttribute('aria-hidden', 'true');
+    layout.section.widths.forEach((w, i) => {
+      const el = numbers.appendChild(document.createElement('span'));
+      el.className = 'cm-playlistHeader-bar';
+      el.dataset.bar = String(i);
+      const label = String(i + 1);
+      // The column plus the space after it, positioned at full size; the number inside may shrink.
+      const room = w + 1;
+      el.style.left = `${layout.columns[i]}ch`;
+      el.style.width = `${room}ch`;
+      const text = el.appendChild(document.createElement('span'));
+      text.textContent = label;
+      const size = numberSize(label.length, room);
+      if (size < 1) text.style.fontSize = `${size}em`;
+    });
+
+    dom.appendChild(scrollbar(view, layout, 'top'));
+    return dom;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class BottomWidget extends WidgetType {
+  constructor(
+    readonly layout: PlaylistLayout,
+    readonly key: string,
+  ) {
+    super();
+  }
+  eq(other: BottomWidget) {
+    return other.key === this.key;
+  }
+  toDOM(view: EditorView) {
+    const dom = document.createElement('div');
+    dom.className = 'cm-playlistFooter';
+    dom.contentEditable = 'false';
+    dom.appendChild(scrollbar(view, this.layout, 'bottom'));
+    return dom;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+// ── Decorations ──────────────────────────────────────────────────────────────────────────────────
+
+const lineDeco = Decoration.line({ class: 'cm-playlistLine' });
+const sectionLine = Decoration.line({ class: 'cm-playlistLine cm-playlistSectionRow' });
+const laneLine = [
+  Decoration.line({ class: 'cm-playlistLine cm-playlistLane-even' }),
+  Decoration.line({ class: 'cm-playlistLine cm-playlistLane-odd' }),
+];
+
+function buildDecorations(state: EditorState, layout: PlaylistLayout | null) {
+  if (!layout) return { main: Decoration.none, clip: Decoration.none };
+  const { section } = layout;
+  const doc = state.doc;
+  const main: Range<Decoration>[] = [];
+  const clip: Range<Decoration>[] = [];
+  const open = doc.lineAt(section.object.from);
+  const close = doc.lineAt(section.object.to);
+  const key = headerKey(layout);
+  const rowLines = new Map(section.rows.map((r) => [doc.lineAt(r.prop.from).number, r]));
+  let lane = 0;
+  for (let n = open.number; n <= close.number; n++) {
+    const line = doc.line(n);
+    const row = rowLines.get(n);
+    if (!row) {
+      main.push(lineDeco.range(line.from));
+      continue;
+    }
+    main.push((row.key === 'section' ? sectionLine : laneLine[lane++ % 2]!).range(line.from));
+    if (row.str.from > line.from)
+      main.push(
+        Decoration.mark({
+          class: 'cm-playlistKey',
+          attributes: { style: `width: ${layout.keyWidth}ch` },
+        }).range(line.from, row.str.from),
+      );
+    clip.push(
+      Decoration.mark({
+        class: 'cm-playlistClip',
+        attributes: { style: `width: calc(100% - ${layout.keyWidth}ch)` },
+      }).range(row.str.from, line.to),
+    );
+    main.push(Decoration.mark({ class: 'cm-playlistSteps' }).range(row.str.from, line.to));
+    row.steps.forEach((step, i) => {
+      const w = section.widths[i] ?? 1;
+      if (w > step.text.length)
+        main.push(
+          Decoration.mark({
+            class: 'cm-playlistStep',
+            attributes: { style: `min-width: ${w}ch` },
+          }).range(step.from, step.to),
+        );
+    });
+  }
+  main.push(
+    Decoration.widget({ widget: new HeaderWidget(layout, key), block: true, side: 1 }).range(
+      open.to,
+    ),
+  );
+  main.push(
+    Decoration.widget({ widget: new BottomWidget(layout, key), block: true, side: -1 }).range(
+      close.from,
+    ),
+  );
+  return {
+    main: Decoration.set(main, true),
+    clip: Decoration.set(clip, true),
+  };
+}
+
+const decoField = StateField.define<{ main: DecorationSet; clip: DecorationSet }>({
+  create: (state) => buildDecorations(state, state.field(layoutField)),
+  update(value, tr) {
+    const before = tr.startState.field(layoutField);
+    const after = tr.state.field(layoutField);
+    return before === after ? value : buildDecorations(tr.state, after);
+  },
+});
+
+// ── Behaviour: wheel, cursor reveal, sticky header ───────────────────────────────────────────────
+
+class PlaylistScrollPlugin {
+  onWheel = (e: WheelEvent) => {
+    if (!this.view.state.field(layoutField)) return;
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest('.cm-playlistLine, .cm-playlistHeader, .cm-playlistFooter')) return;
+    const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+    if (!dx || Math.abs(dx) < Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+    e.preventDefault();
+    const scroll = scrollOf(this.view);
+    scroll.set(scroll.x + dx);
+  };
+  onScroll = () => this.placeHeader();
+
+  constructor(readonly view: EditorView) {
+    view.contentDOM.addEventListener('wheel', this.onWheel, { passive: false });
+    view.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true });
+    view.contentDOM.style.setProperty('--pl-x', '0');
+    this.placeHeader();
+  }
+
+  update(u: ViewUpdate) {
+    const layout = u.state.field(layoutField);
+    if (!layout) {
+      if (u.startState.field(layoutField)) scrollOf(this.view).set(0);
+      return;
+    }
+    if (u.docChanged || u.geometryChanged || u.viewportChanged) this.placeHeader();
+    if (u.selectionSet || u.docChanged) this.reveal();
+  }
+
+  /** Scroll sideways so the cursor, when it is in a row, is inside the visible part of the row. */
+  reveal() {
+    const view = this.view;
+    const head = view.state.selection.main.head;
+    const layout = view.state.field(layoutField);
+    if (!layout) return;
+    const line = view.state.doc.lineAt(head);
+    const row = layout.section.rows.find((r) => r.prop.from >= line.from && r.prop.from <= line.to);
+    if (!row) return;
+    // In the lane name: show the row from its start.
+    if (head <= row.str.from) {
+      scrollOf(view).set(0);
+      return;
+    }
+    view.requestMeasure({
+      key: 'playlist-reveal',
+      read: () => {
+        const coords = view.coordsAtPos(head);
+        const { node } = view.domAtPos(head);
+        const el = (node instanceof HTMLElement ? node : node.parentElement)?.closest(
+          '.cm-playlistClip',
+        );
+        if (!coords || !el) return null;
+        const box = el.getBoundingClientRect();
+        const margin = 24;
+        if (coords.left < box.left) return coords.left - box.left - margin;
+        if (coords.right > box.right) return coords.right - box.right + margin;
+        return null;
+      },
+      write: (delta) => {
+        if (delta === null) return;
+        const scroll = scrollOf(view);
+        scroll.set(scroll.x + delta);
+      },
+    });
+  }
+
+  /** Keeps the header under the pinned definition line, and lets it go with the end of the object. */
+  placeHeader() {
+    const view = this.view;
+    view.requestMeasure({
+      key: 'playlist-header',
+      read: () => {
+        const layout = view.state.field(layoutField);
+        const header = view.contentDOM.querySelector<HTMLElement>('.cm-playlistHeader');
+        if (!layout || !header) return null;
+        const pinned = view.dom.querySelector<HTMLElement>('.cm-stickyDefinition:not([hidden])');
+        const pin = pinned?.offsetHeight ?? 0;
+        const scroller = view.scrollDOM.getBoundingClientRect();
+        const closeLine = view.lineBlockAt(layout.section.object.to);
+        const closeTop = closeLine.top + view.documentTop - scroller.top;
+        return { top: Math.min(pin, closeTop - header.offsetHeight), header };
+      },
+      write: (m) => {
+        if (m) m.header.style.top = `${m.top}px`;
+      },
+    });
+  }
+
+  destroy() {
+    this.view.contentDOM.removeEventListener('wheel', this.onWheel);
+    this.view.scrollDOM.removeEventListener('scroll', this.onScroll);
+  }
+}
+
+/**
+ * End (and Cmd+→ on Mac) in a row goes to the end of the line. CodeMirror finds the end of a wrapped
+ * line by screen position, which in a clipped row is the edge of the visible part.
+ */
+function rowEnd(extend: boolean) {
+  return (view: EditorView) => {
+    const layout = view.state.field(layoutField);
+    if (!layout) return false;
+    const { doc } = view.state;
+    const rows = new Set(layout.section.rows.map((r) => doc.lineAt(r.prop.from).number));
+    if (!view.state.selection.ranges.some((r) => rows.has(doc.lineAt(r.head).number))) return false;
+    view.dispatch({
+      selection: EditorSelection.create(
+        view.state.selection.ranges.map((r) => {
+          const end = doc.lineAt(r.head).to;
+          return extend ? EditorSelection.range(r.anchor, end) : EditorSelection.cursor(end);
+        }),
+        view.state.selection.mainIndex,
+      ),
+      scrollIntoView: true,
+      userEvent: 'select',
+    });
+    return true;
+  };
+}
+
+export function playlistScroll(): Extension {
+  return [
+    playlistField,
+    layoutField,
+    decoField,
+    Prec.low(EditorView.decorations.from(decoField, (v) => v.main)),
+    // Higher precedence is drawn inside: the clip wraps the steps, which wrap syntax colours.
+    Prec.lowest(EditorView.decorations.from(decoField, (v) => v.clip)),
+    ViewPlugin.fromClass(PlaylistScrollPlugin),
+    Prec.high(
+      keymap.of([
+        { key: 'End', run: rowEnd(false), shift: rowEnd(true) },
+        { mac: 'Mod-ArrowRight', run: rowEnd(false), shift: rowEnd(true) },
+      ]),
+    ),
+    EditorView.theme({
+      '.cm-playlistLine': { whiteSpace: 'pre' },
+      '.cm-playlistKey': {
+        display: 'inline-block',
+        verticalAlign: 'top',
+        whiteSpace: 'pre',
+      },
+      // `contain: inline-size` keeps the wide rows, header and scrollbars from raising the editor's
+      // minimum width, so the rest of the file keeps wrapping at the editor's width.
+      '.cm-playlistClip': {
+        contain: 'inline-size',
+        display: 'inline-block',
+        verticalAlign: 'top',
+        overflow: 'hidden',
+        whiteSpace: 'pre',
+      },
+      '.cm-playlistSteps': {
+        display: 'inline-block',
+        verticalAlign: 'top',
+        whiteSpace: 'pre',
+        transform: 'translateX(calc(-1px * var(--pl-x, 0)))',
+      },
+      '.cm-playlistStep': { display: 'inline-block' },
+      '.cm-playlistLane-even': {
+        backgroundColor: 'color-mix(in srgb, var(--foreground) 3%, transparent)',
+      },
+      '.cm-playlistLane-odd': {
+        backgroundColor: 'color-mix(in srgb, var(--foreground) 7%, transparent)',
+      },
+      '.cm-playlistSectionRow': { fontStyle: 'italic', opacity: '0.8' },
+      '.cm-playlistHeader': {
+        position: 'sticky',
+        top: '0',
+        zIndex: '4',
+        padding: '2px 2px 0 6px',
+        backgroundColor: 'var(--card)',
+        borderBottom: '1px solid var(--border)',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        color: 'var(--muted-foreground)',
+        userSelect: 'none',
+      },
+      '.cm-playlistHeader-rows': { overflow: 'hidden', contain: 'inline-size' },
+      '.cm-playlistHeader-track': {
+        position: 'relative',
+        transform: 'translateX(calc(-1px * var(--pl-x, 0)))',
+      },
+      '.cm-playlistHeader-sections, .cm-playlistHeader-bars': {
+        position: 'relative',
+        height: '1.4em',
+        whiteSpace: 'pre',
+      },
+      '.cm-playlistHeader-section': {
+        position: 'absolute',
+        top: '0',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        paddingLeft: '2px',
+        borderLeft: '2px solid var(--primary)',
+        color: 'var(--foreground)',
+        fontWeight: '600',
+        boxSizing: 'border-box',
+      },
+      '.cm-playlistHeader-bar': {
+        position: 'absolute',
+        top: '0',
+        lineHeight: '1.4rem',
+        cursor: 'pointer',
+        overflow: 'hidden',
+      },
+      '.cm-playlistFooter': { padding: '0 2px 0 6px' },
+      '.cm-playlistScrollbar': {
+        contain: 'inline-size',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        overflowX: 'auto',
+        overflowY: 'hidden',
+        height: '12px',
+      },
+      '.cm-playlistScrollbar-spacer': { height: '1px' },
+    }),
+  ];
+}

@@ -29,6 +29,7 @@ import { playbackHighlights, setHighlights } from './playback-highlights';
 import { streuselHighlighting } from './highlight-style';
 import { markHeadings } from './mark-headings';
 import { minimap as minimapExtension } from './minimap';
+import { playlistScroll } from './playlist-scroll';
 import { stickyDefinition } from './sticky-definition';
 import { definitionCard } from './definition-card';
 import { laneCard } from './lane-card';
@@ -256,6 +257,7 @@ export function CodeEditor({
       findWidget(),
       sliderWidgets(handlers),
       playbackHighlights(),
+      playlistScroll(),
       javascript(),
       hoverDocsBase(hoverHandlers),
       hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
