@@ -1,7 +1,7 @@
 # Create editor: readable colours, a pinned definition line and a minimap
 
-**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours), [#206](https://github.com/wygarner/streusel/issues/206) (code navigation, §5–§8), [#213](https://github.com/wygarner/streusel/issues/213) (playlist step cards, §9)  
-**Status:** Implemented (#197, #202, #204, #206, #213). §9 product brief [tasks/create-playlist-step-cards/product-brief.md](../../../../tasks/create-playlist-step-cards/product-brief.md). §5–§8 product brief [tasks/create-editor-code-navigation/product-brief.md](../../../../tasks/create-editor-code-navigation/product-brief.md). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
+**Issues:** [#197](https://github.com/wygarner/streusel/issues/197), [#202](https://github.com/wygarner/streusel/issues/202) (keyword and number colours), [#204](https://github.com/wygarner/streusel/issues/204) (string and `true`/`null` colours), [#206](https://github.com/wygarner/streusel/issues/206) (code navigation, §5–§8), [#213](https://github.com/wygarner/streusel/issues/213) (playlist step cards, §9), [#219](https://github.com/wygarner/streusel/issues/219) (lane card controls, §10)  
+**Status:** Implemented (#197, #202, #204, #206, #213); §10 (#219) planned, product brief [tasks/lane-card-controls/product-brief.md](../../../../tasks/lane-card-controls/product-brief.md). §9 product brief [tasks/create-playlist-step-cards/product-brief.md](../../../../tasks/create-playlist-step-cards/product-brief.md). §5–§8 product brief [tasks/create-editor-code-navigation/product-brief.md](../../../../tasks/create-editor-code-navigation/product-brief.md). Product brief: [tasks/create-editor-navigation/product-brief.md](../../../../tasks/create-editor-navigation/product-brief.md), task brief: [tasks/create-editor-navigation/task-brief.md](../../../../tasks/create-editor-navigation/task-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Code standard](../code-standard/README.md) (#68), the active-line highlight (#181)
 
 ## User problem and outcome
@@ -101,7 +101,7 @@ This works with the playlist layout (see below). A **lanes table** is a top-leve
   - if the entry's `clips` is a variable (`clips: bassClips`), it goes to that variable's definition (`const bassClips`);
   - if `clips` is an object with exactly one value that is a variable (`clips: { x: kick }`), it goes to that variable's definition (`const kick`);
   - otherwise (several clips listed inline, such as `{ s: snareBuild, t: tomFill }`), it goes to the lanes-table entry itself, where each clip can be Cmd/Ctrl+clicked.
-- **Hovering a lane name** shows the same card as a variable hover, for its target.
+- **Hovering a lane name** shows the same card as a variable hover, for its target. *(#219 replaces this with the lane card: see §10.)*
 - Holding Cmd/Ctrl underlines lane names like variables. Lane names in the lanes table itself (`kick: { color, clips }`) are not lane names. Their clips are ordinary references.
 - If no lanes table matches, the property is plain text, as today.
 
@@ -122,8 +122,62 @@ In a playlist page (§8), each lane's row is a string of **steps**, one per bar:
 - **Go to definition** from any level jumps to that definition, as in §6, and Go Back returns to the hovered letter.
 - **Cmd/Ctrl+click or F12 on a step letter** goes to that letter's clip definition, like a lane name in §8. *(Assumption: consistent with §8.)*
 - **Hover docs toggle:** the lane card follows the same toggle as other hover cards (§6).
-- **Unchanged:** hovering the lane name (`fills:`) still shows the §8 card. Playback highlighting of the row's cells (below) keeps working.
-- **Never changes the code** and **nothing is evaluated**: everything comes from the editor's text and syntax tree, as in §6–§8.
+- **Unchanged:** hovering the lane name (`fills:`) still shows the §8 card *(#219 changes this: see §10)*. Playback highlighting of the row's cells (below) keeps working.
+- **Never changes the code** and **nothing is evaluated**: everything comes from the editor's text and syntax tree, as in §6–§8. *(#219 changes this: see §10.)*
+
+### 10. Edit, slide, audition and loop from the lane card (#219)
+
+The lane card (§9) gets controls, so the user can work on a clip without leaving the playlist row. Everything in §9 still applies, except where this section says otherwise.
+
+**Hovering a lane name opens the lane card**
+
+- Hovering a lane name in a playlist page (`kick:`, `clap:`, `hats:` in `bars1to28`) shows the **same lane card** as hovering one of that lane's step letters. It replaces the §8 variable-style card for lane names. *(Decision, operator 2026-12-03.)*
+- It opens at the lane list. **No row is marked current**, because no step was hovered. *(Assumption.)*
+- Everything else is the same as a step letter's card: drilling in, breadcrumb and Back, staying open, the §10 controls, and the Hover docs toggle.
+- Where a step letter would get no lane card, the lane name keeps its §8 card. That is when the lane's `clips` is a variable that isn't an object literal, or a single value that isn't an object. *(Assumption, consistent with §9.)*
+- **Unchanged:** Cmd/Ctrl+click and F12 on a lane name still go to the clip, as in §8. Lane names inside the lanes table itself (`kick: { color, clips }`) are not lane names and get no lane card.
+
+
+**Editing**
+
+- At a clip or instrument level, the definition in the card is **editable code**, not a read-only excerpt. It is the same text as in the editor: typing in the card changes the document at once, as typing at that place in the editor would. That means the same undo history (Cmd/Ctrl+Z in either place), unsaved state, change marks (#180) and syntax colours. *(Assumption.)*
+- The card shows the **whole definition** while editing, scrolling inside the card when it is long. The §9 cap of 8 lines then "…" no longer applies here. *(Assumption.)*
+- **Typing in the card doesn't close it.** Typing in the editor itself still closes it, as in §9. Escape still closes the card, and focus returns to the step letter. *(Assumption.)*
+- After an edit, the card's list of names the definition uses, and the lane list, follow the new text. If an edit removes the clip (the lanes entry or the step key no longer resolves), the card shows that the clip is gone and offers Back to the lane list. *(Assumption.)*
+- Edits don't change what is already playing, in the track or in an audition. As everywhere in Create, the next Play, Update or Resume uses them.
+- While an AI change streams into the editor, the card's code is read-only, as the slider controls are disabled today (#68). *(Assumption.)*
+
+**Sliders**
+
+- A `slider(...)` in the shown definition appears in the card as the same draggable control as in the editor (#68).
+- Dragging it rewrites the number in the code (one undo step per drag, as in the editor). If that slider is part of what is playing, the track or an audition, the sound changes while it plays, without restarting.
+- Sliders show in the card under the same conditions as in the editor. Whatever the editor would show for that code, the card shows too, and nothing else.
+
+**Auditioning a clip (Play and Pause)**
+
+- At the lane list, each clip row has a **Play** button. At a clip's definition, the card's header has one too. It plays **that clip alone**: the clip's code from the editor's current text, with the file's tempo and the instruments and other names it uses, but not the arrangement, other lanes or the rest of the track. This is an **audition**. *(Decision, operator 2026-12-03: the clip alone, not the track's transport.)*
+- One sound at a time, as today. Starting an audition **stops the track** if it is playing or paused, as a sound preview does today (the position goes back to bar 1 or the looped section's start). Starting the track's Play stops an audition. Starting another clip's audition replaces the current one. *(Assumption: consistent with sound previews.)*
+- While a clip plays, its Play button becomes **Pause**. Pause holds the audition, and Play then **continues from where it paused**, using the clip's current code, edits included. *(Assumption.)*
+- **Length of one pass:** one step of the playlist, which is one bar (one cycle). *(Assumption: the playlist layout's one-step-per-bar rule.)*
+- **Instruments** (the names a clip uses) can't be auditioned on their own. Only clips can. *(Assumption.)*
+- **Closing the card stops the audition**, including on pointer leave, Escape, typing in the editor or scrolling the editor. The card doesn't close because the pointer leaves while a clip is playing and the card has focus. *(Assumption.)*
+- Create's status shows that a clip is playing and names it, for example **Playing clip snareBuild**. The seek bar shows the track as stopped. *(Assumption.)*
+- **Errors:** if the clip's code has an error, nothing plays and the error shows in the card as text, as Create's player errors are shown today.
+- Where Create's Play is disabled (for example, before the player is ready or while Keys records), the card's Play is disabled too, for the same reason.
+- Playback highlighting (#97) marks the auditioned clip's code in the editor and in the card, where that text can be mapped. *(Assumption. Nice to have, not required.)*
+
+**Loop**
+
+- The card has a **Loop** toggle that applies to auditions. When it is on, the audition repeats until Pause, Stop or the card closes. When it is off, the audition plays one pass and then stops by itself. *(Decision, operator 2026-12-03: loop applies to the auditioned clip.)*
+- It is **off by default**. Its state is kept while Create is open, across lane cards, and is not saved. *(Assumption.)*
+- Turning it on or off during an audition takes effect at the end of the current pass, without a restart. *(Assumption.)*
+- It is separate from the seek bar's **Loop section** (#176), and neither changes the other.
+
+**Accessibility**
+
+- Play/Pause and Loop are buttons with names that include the clip ("Play snareBuild"). Loop exposes its pressed state. Starting, pausing and ending an audition are each announced once.
+- The code area and its sliders can be reached from the keyboard once the card has focus. Tab leaves the code area instead of inserting a tab. *(Assumption.)*
+- The rest of the card's keyboard rules (§9) still hold. Backspace and Alt+← go Back only when focus is not in the code area.
 
 ### Playlist rows during playback (no app change)
 
@@ -131,7 +185,8 @@ Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of th
 
 ## Non-goals
 
-- (#213) Previewing or auditioning a clip or instrument from the lane card, editing from the card, showing which bars use each clip, and lane cards for rows outside a recognised playlist page.
+- (#213) Showing which bars use each clip, and lane cards for rows outside a recognised playlist page. (Editing and auditioning from the card were non-goals for #213 and are now §10, #219.)
+- (#219) Auditioning an instrument on its own, the whole lane or several clips together, soloing or muting a lane in the playing track, a loop range other than the whole clip, playing the track from the card, a tempo or volume control in the card, and storing the loop setting.
 - (#206) Find all references as a list, rename symbol, peek definition inline, go to definition across files or into Strudel's own source, and a keyboard-reachable outline of definitions.
 
 - Nested sticky lines (more than one pinned level).
@@ -144,6 +199,15 @@ Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of th
 ## Privacy and security
 
 Nothing new crosses any boundary. All three features read the editor's own text in the parent app and never run code. Section headings are read as plain text and shown as text. The lane card (§9, #213) follows the same rule: clip and instrument names and code excerpts come from the editor's syntax tree and are rendered as text, never as HTML. Nothing is logged, stored or sent to the local API or the player. The player sandbox, AI key handling and audio deletion are unaffected.
+
+**§10 (#219) changes this for auditions.** Auditioning sends code to Create's player, so clip code now crosses into the player for this feature. The existing rules still hold:
+
+- Only **editor text** goes to the player, and only when the user presses Play. Pattern code runs only in the opaque-origin player, never in the app.
+- Nothing new goes to the local API.
+- No code, names or slider values are logged or stored.
+- Error text is shown as text.
+
+Engineering decides how the clip's code is put together from the editor's text and how it reaches the player. That decision must keep the player-sandbox contract.
 
 ## Acceptance criteria
 
@@ -170,7 +234,7 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 20. Go Back (Ctrl+- on Mac, Alt+← elsewhere, without triggering browser Back or zoom) returns to the place before the last go-to-definition, remembering up to 20 places in memory only.
 21. Each top-level definition has a smaller, non-bold label in the definition colour at its line. MARK labels always show, laid out as in §4. A definition label that would overlap a label already shown is hidden, and definition labels are never moved from their line.
 22. Hovering the minimap shows the name of the definition or MARK section at that line. Clicking a definition label scrolls it to the top.
-23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card.
+23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card *(superseded by criterion 38, #219)*.
 24. Nothing in §5–§8 evaluates code, logs names or code, or stores anything.
 
 25. (#213) In the reference playlist track, hovering `s` in `fills: "- - s t"` shows a lane card listing `s → snareBuild` and `t → tomFill` with line numbers, with `s` marked current. Hovering `i` in the `bass` row lists the entries of `const bassClips`. Hovering `-`, a mini-notation symbol, or a letter that isn't one of the lane's clip keys shows no lane card.
@@ -178,10 +242,20 @@ Nothing new crosses any boundary. All three features read the editor's own text 
 27. The breadcrumb shows the path. Back, Backspace and Alt+← go up a level, a breadcrumb jumps to its level, names already on the path can't be chosen again, and the card can be used fully by keyboard once focused.
 28. The card stays open while the pointer moves into it and while it has pointer or focus, and closes on leaving, Escape, typing or scrolling. A new hover starts at the lane list.
 29. Go to definition from any level jumps there and Go Back returns to the hovered letter. Cmd/Ctrl+click or F12 on a step letter goes to that clip's definition.
-30. The Hover docs toggle turns lane cards off. Lane-name hover (§8), playback highlighting of playlist rows, and the document, undo history and unsaved state are unchanged. Nothing in §9 evaluates code, logs names or code, or stores anything.
+30. The Hover docs toggle turns lane cards off. Lane-name hover (§8, until §10's criterion 38), playback highlighting of playlist rows, and the document, undo history and unsaved state are unchanged. Nothing in §9 evaluates code, logs names or code, or stores anything.
+31. (#219) In the reference playlist track, at the `snareBuild` level of the `s` lane card, typing in the card changes `const snareBuild` in the editor at once. Cmd/Ctrl+Z in the card or the editor undoes it, the track shows unsaved, and the card stays open while the user types in it. Typing in the editor, Escape or scrolling the editor still closes it.
+32. A definition with `slider(...)` shows the same control in the card as in the editor. Dragging it rewrites the number as one undo step and, while that code is playing, changes the sound without a restart.
+33. Play on the `s` row, or at the `snareBuild` level, plays `snareBuild` alone (its instruments at the file's tempo, without other lanes) and stops the track if it was playing. Create's status names the clip. The track's Play stops the audition, and another clip's Play replaces it.
+34. Pause holds the audition, and Play continues from the held place with the current code. Closing the card stops it. A clip with an error plays nothing and shows the error as text in the card.
+35. With Loop off, an audition plays one bar and stops. With Loop on, it repeats until paused or the card closes. Toggling Loop during an audition applies at the end of the pass. Loop is off at first, kept while Create is open, and independent of Loop section.
+36. Play and Loop are disabled where Create's Play is disabled. The card's code is read-only while an AI change streams. Buttons are named with the clip, Loop's pressed state is exposed, and audition start, pause and end are announced once.
+37. The player-sandbox end-to-end test still passes, and the app never evaluates pattern code. Only editor text reaches the player, and only after the user presses Play. Nothing in §10 logs or stores code, names or slider values. §5–§9 criteria still hold, except where §10 deliberately changes them (editing from the card, typing in the card, the lane-name card).
+38. (#219) In the reference playlist track, hovering `kick:`, `clap:` or `hats:` in a playlist page shows the lane card for that lane at the lane list, with no row marked current. It has the same drill-in, controls and closing behaviour as a step letter's card. Cmd/Ctrl+click and F12 on a lane name still go to the clip (criterion 23). A lane whose clips can't be listed keeps its §8 card, and a key inside the lanes table itself shows no lane card.
 
 ## Open product decisions
 
 - **"Lighter" in the light theme.** The assumption is that the request is about the dark theme, and light-theme colours only need to stay readable.
 - **Should the code standard and the Create agent write `// MARK:` headings** so every new track gets minimap labels? That would follow on from this feature.
 - **(#213) What counts as an "instrument".** The assumption is any file-defined name a clip uses, followed as deep as the user drills. If instruments should be only a specific kind of definition (for example the objects under an `// MARK: INSTRUMENTS` heading), this changes.
+- **(#219) What an audition does to the track.** The assumption is that it stops the track, as a sound preview does. Pausing the track and resuming it after the audition is the alternative.
+- **(#219) Whether closing the card stops the audition.** The assumption is that it does. Letting an audition keep playing after the card closes, with a way to stop it elsewhere, is the alternative.
