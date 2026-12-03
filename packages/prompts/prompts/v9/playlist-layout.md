@@ -4,7 +4,7 @@ Use this layout for a new arranged track: a song with sections or parts that ent
 After the header and tempo, write exactly these four `// MARK:` sections in this order:
 The order is **PLAYLIST → LANES → CLIPS → ENGINE**.
 
-1. `// MARK: PLAYLIST`: exactly one playlist object. Its first row is `section` when the song has named sections. Every other row is a lane. Each whitespace-separated step is one bar, every row has the same number of steps, and `-` is a rest. Use single spaces between steps so bar columns line up.
+1. `// MARK: PLAYLIST`: exactly one playlist object. Its first row is `section` when the song has named sections. Every other row is a lane. Each whitespace-separated step is one bar, every row has the same number of steps, and `-` is a rest. Use single spaces between steps so bar columns line up. Write every row in double quotes, never single quotes or backticks: rows are mini-notation, and the engine reads their steps.
 2. `// MARK: LANES`: one entry per lane, `{ color, clips }`. The `section` row is not a lane. A lane may have `clips: {}` and stays silent.
 3. `// MARK: CLIPS`: every named clip is a hoisted `function` declaration that returns a Strudel pattern. Never declare a named clip with `const`: LANES comes first and refers to these functions before this section.
 4. `// MARK: ENGINE`: the fixed playlist engine and the one expression that plays the track.

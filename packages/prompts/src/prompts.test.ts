@@ -649,7 +649,7 @@ describe('SYSTEM_V8 (v7 with stricter explanation rules, #192)', () => {
 describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
   it('is pinned: any change needs a new version', () => {
     expect(sha256(SYSTEM_V9)).toBe(
-      'ba3fbad738f0c9bd412c6d98617f68e9db5cd6f1b20a347b0ce8412cacf3d872',
+      '7cb1e73fa84a227eb6b54ab77da4bb66cbebfe95b0f0186107adfaa75ecd10a2',
     );
   });
 
@@ -663,6 +663,7 @@ describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
       'hoisted `function` declaration',
       '`clips[cell]()`',
       'Do not merge a multi-page playlist',
+      'Write every row in double quotes',
     ])
       expect(SYSTEM_V9).toContain(rule);
   });
@@ -687,6 +688,14 @@ describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
       'const bassLine = () => note("a1*4").s("sawtooth")',
     );
     expect((await score(newTrack, constClip)).playlist?.playable).toBe(false);
+
+    // Single-quoted rows aren't mini-notation, so the engine can't count their steps (#229 review).
+    const singleQuoted = referenceOf(newTrack, 'v9').replace(
+      /^(\s+\w+:\s+)"([^"]*)",$/gm,
+      "$1'$2',",
+    );
+    expect(singleQuoted).toContain("drums:   'x x x x x x x x',");
+    expect((await score(newTrack, singleQuoted)).playlist?.playable).toBe(false);
 
     const wrongOrder = referenceOf(newTrack, 'v9')
       .replace('// MARK: LANES', '// MARK: TEMP')

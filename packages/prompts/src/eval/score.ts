@@ -67,6 +67,9 @@ export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9'];
 /** The prompt versions that explain each change in Strudel syntax (#180). */
 export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8', 'v9'];
 
+/** The prompt versions that write the one-object playlist layout (#221), scored by checks 25–28. */
+export const PLAYLIST_VERSIONS: readonly string[] = ['v9'];
+
 /** Whether a fixture's explanation checks apply to `version`, from its `explainFrom` on (#192). */
 const explainsFor = (from: string | undefined, version: string) =>
   EXPLAIN_VERSIONS.includes(version) &&
@@ -140,7 +143,7 @@ export async function scoreOutput(
     ...standardOption(f, ctx),
   });
   let playlist: PlaylistScore | null = null;
-  if (f.playlist && ctx.version === 'v9') {
+  if (f.playlist && PLAYLIST_VERSIONS.includes(ctx.version ?? '')) {
     const analysis = analyzePlaylist(code);
     const emptyCode = withEmptyLane(code);
     const empty = emptyCode ? await checkOutput(emptyCode) : null;
