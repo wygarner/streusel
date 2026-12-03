@@ -2,7 +2,7 @@
 title: "Create editor: hover a step letter in a playlist row to browse the lane's clips and their instruments"
 type: enhancement
 issue: 213
-status: approved
+status: done
 ---
 
 # Task brief: playlist step cards
@@ -103,5 +103,7 @@ None needed. Nothing is persisted.
 
 | Branch | PR | Contents | Status |
 |---|---|---|---|
-| `docs/213-playlist-step-hover-product-brief` | #214 | Spec §9, product brief, this task brief | open |
-| `enhancement/213-playlist-step-cards` | #215 | Subtasks 1–5; closes #213. E7 built as one `showTooltip` (see PR) | in review |
+| `docs/213-playlist-step-hover-product-brief` | #214 | Spec §9, product brief, this task brief | merged |
+| `enhancement/213-playlist-step-cards` | #215 | Subtasks 1–5; closes #213. E7 built as one `showTooltip` (see PR) | merged |
+| `bug-fix/lane-card-dark-theme` | #216 | Dark-mode card colours (selector hit the editor root; superseded) | merged |
+| `bug-fix/lane-card-dark-theme-2` | #217 | Dark-mode card colours: `.cm-tooltip.cm-laneCard`, dark e2e test | merged |
