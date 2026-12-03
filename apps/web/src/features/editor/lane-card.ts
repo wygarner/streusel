@@ -20,7 +20,7 @@ import { auditionCode, type Audition } from './audition';
 import { variableAt } from './code-scopes';
 import { goToFooter } from './definition-card';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
-import { BoundEditor, cardScrollHold, laneCardEdit } from './lane-card-editor';
+import { BoundEditor, laneCardEdit } from './lane-card-editor';
 import {
   laneAt,
   laneClips,
@@ -41,7 +41,7 @@ import type { SliderHandlers } from './slider-widgets';
  *
  * One tooltip, opened and closed here rather than by `hoverTooltip`, so it can stay open while it
  * has focus and be used from the keyboard. Reads the syntax tree only; text only, never HTML. Edits
- * made in the card change the main document through `BoundEditor`; nothing is evaluated.
+ * made in the card are a draft until Save writes them through `BoundEditor`; nothing is evaluated.
  */
 
 /** How long the pointer may be away from both the letter and the card before it closes. */
@@ -112,6 +112,11 @@ export function closeLaneCard(view: EditorView): boolean {
 }
 
 const cardDom = (view: EditorView) => view.dom.querySelector<HTMLElement>('.cm-laneCard');
+
+/** Main views whose open card has unsaved changes: it then stays open until saved or discarded. */
+const dirtyCards = new WeakSet<EditorView>();
+export const laneCardDirty = (view: EditorView) => dirtyCards.has(view);
+const DRAFT_LOCK = 'Save or discard your changes first';
 
 type Level =
   | { kind: 'lane' }
@@ -189,8 +194,8 @@ class LaneCard implements TooltipView {
     this.dom.addEventListener('focusout', (e) => {
       const next = e.relatedTarget as Node | null;
       if (next && (this.dom.contains(next) || this.view.dom.contains(next))) return;
-      // Focus left for somewhere else on the page.
-      if (next) closeLaneCard(this.view);
+      // Focus left for somewhere else on the page. Unsaved changes keep the card open.
+      if (next && !this.dirty) closeLaneCard(this.view);
     });
     this.render(false);
   }
@@ -245,6 +250,23 @@ class LaneCard implements TooltipView {
     if (notice) this.dom.querySelector('.cm-laneCard-body')?.prepend(notice);
     this.dom.querySelector('.cm-laneCard-uses')?.replaceWith(this.nameList(this.view.state, level));
     this.syncControls();
+    this.syncDraft();
+  }
+
+  /** Save and Discard under the code, with a note while there are unsaved changes. */
+  private draftBar(): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'cm-laneCard-actions';
+    const status = bar.appendChild(document.createElement('span'));
+    status.className = 'cm-laneCard-draft';
+    status.setAttribute('role', 'status');
+    const discard = bar.appendChild(this.button('Discard', () => this.discardAndClose()));
+    discard.className = 'cm-laneCard-discard';
+    discard.title = 'Discard changes and close (Esc)';
+    const save = bar.appendChild(this.button('Save', () => this.save()));
+    save.className = 'cm-laneCard-save';
+    save.title = 'Save to the file (Cmd/Ctrl+S)';
+    return bar;
   }
 
   private get audition(): AuditionView {
@@ -266,13 +288,18 @@ class LaneCard implements TooltipView {
       if (playing.mode === 'playing') handlers.pause();
       return;
     }
-    const clip = this.currentClips()?.find((c) => c.key === clipKey);
-    const built = clip && auditionCode(this.view.state, clip);
+    // An unsaved draft is what plays: the file with the card's code in it.
+    const state = this.editor?.draftState() ?? this.view.state;
+    const entry = laneEntry(state, this.step.lane);
+    const clips =
+      state === this.view.state ? this.currentClips() : entry && laneClips(state, entry);
+    const clip = clips?.find((c) => c.key === clipKey);
+    const built = clip && auditionCode(state, clip);
     if (!clip || !built) return;
     handlers.play({
       key,
       name: clip.name ?? clip.key,
-      doc: this.view.state.doc.toString(),
+      doc: state.doc.toString(),
       ...built,
     });
   }
@@ -327,7 +354,59 @@ class LaneCard implements TooltipView {
     return notice;
   }
 
+  /** Whether the card's code has changes not yet saved to the file. */
+  private get dirty(): boolean {
+    return this.editor?.dirty ?? false;
+  }
+
+  /** Save and Discard follow the draft; leaving the level waits for one of them. */
+  private syncDraft() {
+    const dirty = this.dirty;
+    if (dirty) dirtyCards.add(this.view);
+    else dirtyCards.delete(this.view);
+    const readOnly = this.view.state.readOnly;
+    const save = this.dom.querySelector<HTMLButtonElement>('.cm-laneCard-save');
+    const discard = this.dom.querySelector<HTMLButtonElement>('.cm-laneCard-discard');
+    if (save) save.disabled = !dirty || readOnly;
+    if (discard) discard.disabled = !dirty;
+    const status = this.dom.querySelector<HTMLElement>('.cm-laneCard-draft');
+    if (status) status.textContent = dirty ? 'Unsaved changes' : '';
+    for (const el of this.dom.querySelectorAll<HTMLElement>(
+      '.cm-laneCard-back, .cm-laneCard-crumbs button, .cm-laneCard-uses .cm-laneCard-row',
+    )) {
+      if (dirty && !el.hasAttribute('aria-disabled')) {
+        el.setAttribute('aria-disabled', 'true');
+        el.dataset.draftLock = '';
+        el.dataset.title = el.title;
+        el.title = DRAFT_LOCK;
+      } else if (!dirty && el.dataset.draftLock !== undefined) {
+        el.removeAttribute('aria-disabled');
+        delete el.dataset.draftLock;
+        el.title = el.dataset.title ?? '';
+        delete el.dataset.title;
+      }
+    }
+    for (const go of this.dom.querySelectorAll<HTMLButtonElement>('.cm-definitionCard-go')) {
+      go.disabled = dirty;
+      go.title = dirty ? DRAFT_LOCK : '';
+    }
+  }
+
+  /** Writes the draft into the file (§10, 2026-12-03): one undo step, the editor stays where it is. */
+  private save() {
+    if (!this.editor?.save()) return;
+    this.syncDraft();
+  }
+
+  /** Drops the draft and closes the card. */
+  private discardAndClose() {
+    this.editor?.discard();
+    dirtyCards.delete(this.view);
+    closeLaneCard(this.view);
+  }
+
   destroy() {
+    dirtyCards.delete(this.view);
     if (this.refresh !== null) cancelAnimationFrame(this.refresh);
     this.editor?.destroy();
     this.editor = null;
@@ -342,7 +421,7 @@ class LaneCard implements TooltipView {
     const rows = [...this.dom.querySelectorAll<HTMLElement>('[data-row]:not([aria-disabled])')];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     let handled = true;
-    if (e.key === 'Escape') closeLaneCard(this.view);
+    if (e.key === 'Escape') this.discardAndClose();
     else if (e.key === 'ArrowDown') rows[Math.min(at + 1, rows.length - 1)]?.focus();
     else if (e.key === 'ArrowUp') rows[Math.max(at - 1, 0)]?.focus();
     else if (e.key === 'Backspace' || (e.key === 'ArrowLeft' && e.altKey)) this.back();
@@ -355,16 +434,19 @@ class LaneCard implements TooltipView {
   }
 
   private open(level: Level) {
+    if (this.dirty) return;
     this.path.push(level);
     this.render(true);
   }
 
   private back() {
+    if (this.dirty) return;
     if (this.path.length > 1) this.path.pop();
     this.render(true);
   }
 
   private toDepth(depth: number) {
+    if (this.dirty) return;
     this.path.length = depth + 1;
     this.render(true);
   }
@@ -386,12 +468,14 @@ class LaneCard implements TooltipView {
       if (clips) body.append(this.clipList(state, clips));
     } else {
       body.append(this.code(level));
+      if (this.editor) body.append(this.draftBar());
       body.append(this.nameList(state, level));
       this.dom.append(
         goToFooter(this.view, level.target, this.step.from, () => closeLaneCard(this.view)),
       );
     }
     this.syncControls();
+    this.syncDraft();
     if (focus) {
       const first = this.dom.querySelector<HTMLElement>(
         '[data-row]:not([aria-disabled]), .cm-definitionCard-go',
@@ -459,8 +543,12 @@ class LaneCard implements TooltipView {
       return gone;
     }
     this.editor = new BoundEditor(this.view, range, {
-      onEscape: () => closeLaneCard(this.view),
-      onEdit: () => this.refreshSoon(),
+      onEscape: () => this.discardAndClose(),
+      onSave: () => this.save(),
+      onEdit: () => {
+        this.syncDraft();
+        this.refreshSoon();
+      },
       onGone: () => {
         level.gone = true;
         this.render(false);
@@ -597,10 +685,12 @@ class LaneHover implements PluginValue {
   };
   private onPointerDown = (e: Event) => {
     const card = cardDom(this.view);
-    if (card && !card.contains(e.target as Node)) closeLaneCard(this.view);
+    if (card && !card.contains(e.target as Node) && !laneCardDirty(this.view))
+      closeLaneCard(this.view);
   };
   private onScroll = () => {
-    if (this.view.state.field(laneCardField, false)) closeLaneCard(this.view);
+    if (this.view.state.field(laneCardField, false) && !laneCardDirty(this.view))
+      closeLaneCard(this.view);
   };
 
   constructor(private view: EditorView) {
@@ -625,7 +715,8 @@ class LaneHover implements PluginValue {
       return;
     }
     if (open) this.scheduleClose();
-    if (!step) return this.cancelOpen();
+    // A card with unsaved changes isn't replaced by hovering another step.
+    if (!step || laneCardDirty(this.view)) return this.cancelOpen();
     if (this.openFor?.from === step.from) return;
     this.cancelOpen();
     this.openFor = step;
@@ -671,8 +762,8 @@ class LaneHover implements PluginValue {
     if (this.closeTimer || !this.view.state.field(laneCardField, false)) return;
     this.closeTimer = setTimeout(() => {
       this.closeTimer = null;
-      // While the card has keyboard focus it stays open (spec §9).
-      if (cardDom(this.view)?.contains(document.activeElement)) return;
+      // While the card has keyboard focus or unsaved changes it stays open (spec §9, §10).
+      if (cardDom(this.view)?.contains(document.activeElement) || laneCardDirty(this.view)) return;
       closeLaneCard(this.view);
     }, LANE_CARD_LEAVE_MS);
   }
@@ -699,7 +790,6 @@ export function laneCard(
   return [
     laneCardField,
     auditionViewField,
-    cardScrollHold,
     ViewPlugin.define((view) => {
       if (options.sliders) sliderHandlers.set(view, options.sliders);
       if (options.audition) auditionHandlers.set(view, options.audition);
@@ -806,6 +896,27 @@ export function laneCard(
         whiteSpace: 'pre-wrap',
       },
       '.cm-laneCard-code .cm-editor': { maxHeight: 'none' },
+      '.cm-laneCard-actions': {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '2px 10px 4px',
+      },
+      '.cm-laneCard-draft': { marginRight: 'auto', color: 'var(--muted-foreground)' },
+      '.cm-laneCard-save, .cm-laneCard-discard': {
+        padding: '1px 10px !important',
+        borderRadius: '4px',
+        border: '1px solid var(--border) !important',
+      },
+      '.cm-laneCard-save': {
+        backgroundColor: 'var(--primary) !important',
+        color: 'var(--primary-foreground) !important',
+        borderColor: 'var(--primary) !important',
+      },
+      '.cm-laneCard-save:disabled, .cm-laneCard-discard:disabled': {
+        opacity: '0.4',
+        cursor: 'default !important',
+      },
       '.cm-laneCard-notice': {
         padding: '4px 10px',
         color: 'var(--muted-foreground)',

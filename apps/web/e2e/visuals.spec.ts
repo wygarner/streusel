@@ -528,9 +528,12 @@ test('a slider in the lane card drives the playing track and rewrites the main c
   await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });
   await page.mouse.up();
 
-  const literal = Number(/slider\((\d+(?:\.\d+)?)/.exec(await main.innerText())![1]);
+  // The drag rewrites the card's draft; the file keeps its value until Save (2026-12-03).
+  const literal = Number(
+    /slider\((\d+(?:\.\d+)?)/.exec(await card.locator('.cm-content').innerText())![1],
+  );
   expect(literal).toBeGreaterThan(800);
-  await expect(card.locator('.cm-content')).toContainText(`slider(${literal}, 100, 4000, 10)`);
+  await expect(main).toContainText('slider(800, 100, 4000, 10)');
   await expect
     .poll(() =>
       page
@@ -554,8 +557,10 @@ test('a slider in the lane card drives the playing track and rewrites the main c
     (window as unknown as { __playerMessages: string[] }).__playerMessages.join(','),
   );
   expect(after).toBe(before);
-  // One undo step, from the card's code, puts the value back.
-  await card.locator('.cm-content').click({ position: { x: 4, y: 4 } });
+  // Save writes it; one undo step in the editor puts the value back.
+  await card.getByRole('button', { name: 'Save' }).click();
+  await expect(main).toContainText(`slider(${literal}, 100, 4000, 10)`);
+  await main.click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(main).toContainText('slider(800, 100, 4000, 10)');
 });
@@ -837,8 +842,12 @@ test('during an audition, sliders show in the editor and the card and drive it w
   await page.mouse.down();
   await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });
   await page.mouse.up();
-  const literal = Number(/slider\((\d+(?:\.\d+)?)/.exec(await main.innerText())![1]);
+  // The draft's value drives the audition; the file is unchanged until Save.
+  const literal = Number(
+    /slider\((\d+(?:\.\d+)?)/.exec(await card.locator('.cm-content').innerText())![1],
+  );
   expect(literal).toBeGreaterThan(800);
+  await expect(main).toContainText('slider(800');
   await expect
     .poll(() =>
       page
