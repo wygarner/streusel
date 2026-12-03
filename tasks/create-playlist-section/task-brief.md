@@ -2,7 +2,7 @@
 title: "Create editor: one playlist object with a scrollable, bar-aware playlist section"
 type: enhancement
 issue: 221
-status: approved
+status: in-progress
 ---
 
 # Task brief: playlist section
@@ -235,10 +235,27 @@ No lane names, section names, steps, code or positions are logged. There is no a
 
 None. There is no database or storage change. Existing tracks are not rewritten. Tracks with several playlist pages keep working unchanged.
 
+## Implementation notes (PR 1)
+
+- **Spike gate passed.** Translated steps are clipped by an inline-block mark around each row's string. `posAtCoords` and `coordsAtPos` (clicks, typing), step-card hover (#213), playback highlights (#97), the minimap and the pinned line all work on scrolled rows; the e2e tests cover them. There was no need for the nested-editor fallback.
+- **E1.** The bar tokeniser `barSteps` is new, in `playlist-section.ts`. `lane-targets.ts`'s `rowWords` is unchanged: it splits a row into words for step letters, not into bars, so #213's behaviour is untouched.
+- **E2.** CodeMirror puts higher-precedence marks *inside* lower ones, so the clip mark is `Prec.lowest` and the steps marks are `Prec.low`. The clip, header and scrollbars use `contain: inline-size`, so wide rows don't stop the rest of the file wrapping. A keymap sends End, and Cmd+→ on Mac, to the real end of a row's line: CodeMirror's line-boundary motion stops at the clipped edge.
+- **E3.** The header is the in-flow block widget, made `position: sticky`. Its `top` is capped so it leaves with the object's last line. `sticky-definition.ts` is unchanged: the header decides whether a line is pinned with the exported `pinnedLine`. The optional playing-bar mark in the header is **not** done; it is listed as a follow-up.
+- **E4 and E5 tints**, chosen with the contrast unit test, which includes the active line:
+  - zebra rows are 0% and 5% of the text colour;
+  - selected bars are 8% of the primary colour plus a 2px underline.
+
+  Comments stay at 4.6:1 or better in dark and 4.9:1 or better in light.
+- **E8.** The bar right-clicked is selected if it isn't already in the selection. **Paste bars before bar N** uses the bar right-clicked.
+- **For PR 2 (E10).** With `const` declarations, the order PLAYLIST → LANES → CLIPS → ENGINE throws when the track plays: the lanes table names clips that are declared later (temporal dead zone). The v9 engine and lanes table must avoid this, for example with clip names as strings, getters or functions, or the clips must be declared before the lanes table. If that changes the order, route it to `/product`.
+- **Follow-ups:**
+  - keep a section name visible at the left edge while its first bar is scrolled out of view;
+  - mark the playing bar in the header.
+
 ## Branches and PRs
 
 | Purpose | Branch | PR | Target | Closes |
 |---|---|---|---|---|
 | Product doc, product brief and this task brief | `enhancement/221-playlist-section-product-brief` | [#222](https://github.com/wygarner/streusel/pull/222) | `develop` | — (refs #221) |
-| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | — | `develop` | — (refs #221) |
+| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | PR_URL | `develop` | — (refs #221) |
 | PR 2: Create agent prompt v9 and eval (subtask 7) | `enhancement/221-playlist-agent-v9` | — | `develop` | #221 |
