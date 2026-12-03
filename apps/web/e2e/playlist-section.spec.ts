@@ -280,3 +280,249 @@ test('playback highlights land on the playing bar in scrolled rows', async ({ pa
     .toBe(true);
   await page.getByRole('button', { name: 'Stop' }).click();
 });
+
+// ── Bars, menu and Add lane (spec §4–§5) ──────────────────────────────────────────────────────────
+
+/** Each row's step count, by lane name (and `section`). */
+async function stepCounts(page: Page) {
+  return editor(page).evaluate((root) => {
+    const out: Record<string, number> = {};
+    for (const line of root.querySelectorAll('.cm-playlistLine')) {
+      const m = /^\s*(\w+)\s*:\s*"(.*)",?$/.exec(line.textContent ?? '');
+      if (m)
+        out[m[1]!] = m[2]!
+          .trim()
+          .split(/\s+(?![^[<]*[\]>])/)
+          .filter(Boolean).length;
+    }
+    return out;
+  });
+}
+const barCell = (page: Page, n: number) => header(page).locator(`[data-bar="${n - 1}"]`);
+const menu = (page: Page) => page.getByRole('menu', { name: 'Playlist' });
+
+test('select bars 5–8, copy, paste before bar 9: every row grows by 4, one undo', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  const before = await editor(page).textContent();
+  await barCell(page, 5).click();
+  await barCell(page, 8).click({ modifiers: ['Shift'] });
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(4);
+  // Selected steps are shaded in every row: 7 rows × 4 bars.
+  await expect(editor(page).locator('.cm-playlistSteps .cm-playlistBarSelected')).toHaveCount(28);
+  await page.keyboard.press('ControlOrMeta+c');
+  await barCell(page, 9).click();
+  await page.keyboard.press('ControlOrMeta+v');
+  const counts = await stepCounts(page);
+  expect(Object.values(counts)).toEqual(Array(7).fill(BARS + 4));
+  // The section row carries the copied bars' names: bars 5–8 had none, so the chorus still starts at 21.
+  await expect(header(page).locator('.cm-playlistHeader-section')).toHaveText([
+    'intro',
+    'verse',
+    'chorus',
+    'bridge',
+  ]);
+  // The pasted bars are selected.
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(4);
+  await expect(barCell(page, 9)).toHaveClass(/cm-playlistBarSelected/);
+  await page.keyboard.press('Escape');
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await editor(page).textContent()).toBe(before);
+});
+
+test('dragging over bar numbers selects a range; clicking in the code clears it', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  const a = (await barCell(page, 2).boundingBox())!;
+  const b = (await barCell(page, 6).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(5);
+  // Keyboard: Shift+→ extends, → moves.
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(6);
+  await page.keyboard.press('ArrowRight');
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(1);
+  await lineWith(page, 'MARK: CLIPS').click();
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(0);
+});
+
+test('with no bars selected, Cmd/Ctrl+C and V copy and paste text', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! });
+  await open(page, playlistTrack());
+  await lineWith(page, 'const tomFill').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(editor(page).locator('.cm-line', { hasText: 'const tomFill' })).toHaveCount(2);
+});
+
+test('the right-click menu copies and pastes at the end', async ({ page }) => {
+  await open(page, playlistTrack());
+  // Right-clicking the lane name gives the browser's menu, not ours.
+  await lineWith(page, 'bass').locator('.cm-playlistKey').click({ button: 'right' });
+  await expect(menu(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await barCell(page, 2).click({ button: 'right' });
+  await expect(menu(page)).toBeVisible();
+  await expect(
+    menu(page).getByRole('menuitem', { name: 'Paste bars before bar 2' }),
+  ).toBeDisabled();
+  await expect(menu(page).getByRole('menuitem', { name: 'Paste at end' })).toBeDisabled();
+  await menu(page).getByRole('menuitem', { name: 'Copy bars' }).click();
+  await expect(menu(page)).toHaveCount(0);
+  // A step: its bar is selected and the menu opens there.
+  const y = (await lineWith(page, 'kick').boundingBox())!;
+  await page.mouse.click(await stepX(page, 'kick', 3), y.y + y.height / 2, { button: 'right' });
+  await expect(barCell(page, 4)).toHaveClass(/cm-playlistBarSelected/);
+  await menu(page).getByRole('menuitem', { name: 'Paste at end' }).click();
+  expect(Object.values(await stepCounts(page))).toEqual(Array(7).fill(BARS + 1));
+});
+
+test('Shift+F10 opens the menu by keyboard at the caret', async ({ page }) => {
+  await open(page, playlistTrack());
+  const y = (await lineWith(page, 'hats').boundingBox())!;
+  await page.mouse.click(await stepX(page, 'hats', 1), y.y + y.height / 2);
+  await page.keyboard.press('Shift+F10');
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu(page).getByRole('menuitem', { name: 'Copy bars' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
+});
+
+test('Add lane: a row of rests for every bar and a lanes entry, one undo', async ({ page }) => {
+  await open(page, playlistTrack());
+  const before = await editor(page).textContent();
+  await header(page).getByRole('button', { name: '+ Lane' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add lane' });
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByLabel('Lane name');
+  await input.fill('Pad');
+  await expect(dialog.getByText(/lowerCamelCase/)).toBeVisible();
+  await input.fill('bass');
+  await expect(dialog.getByText(/already a lane/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add lane' })).toBeDisabled();
+  await input.fill('pad');
+  await input.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  expect((await stepCounts(page)).pad).toBe(BARS);
+  await expect(editor(page)).toContainText("pad:    { color: 'cyan', clips: {} },");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await editor(page).textContent()).toBe(before);
+});
+
+test('Add lane from a row menu goes after that lane', async ({ page }) => {
+  await open(page, playlistTrack());
+  const y = (await lineWith(page, 'kick').boundingBox())!;
+  await page.mouse.click(await stepX(page, 'kick', 0), y.y + y.height / 2, { button: 'right' });
+  await menu(page).getByRole('menuitem', { name: 'Add lane…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add lane' });
+  await dialog.getByLabel('Lane name').fill('perc');
+  await dialog.getByRole('button', { name: 'Add lane' }).click();
+  const rows = await editor(page)
+    .locator('.cm-playlistLine')
+    .evaluateAll((ls) => ls.map((l) => /^\s*(\w+)\s*:/.exec(l.textContent ?? '')?.[1] ?? ''));
+  expect(rows.filter(Boolean)).toEqual([
+    'section',
+    'kick',
+    'perc',
+    'hats',
+    'bass',
+    'chords',
+    'lead',
+    'fills',
+  ]);
+});
+
+test('the header stays at the top while scrolling a tall playlist, below the pinned line', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1200, height: 520 });
+  await page.goto('/create');
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  // 16 more lanes make the playlist taller than the editor.
+  const extra = Array.from({ length: 16 }, (_, i) => `lane${i}`);
+  let code = playlistTrack();
+  code = code.replace(
+    '\n}\n\n// MARK: LANES',
+    `\n${extra.map((k) => row(k.padEnd(7), () => '-')).join('\n')}\n}\n\n// MARK: LANES`,
+  );
+  code = code.replace(
+    'clips: { s: snareBuild, t: tomFill } },',
+    `clips: { s: snareBuild, t: tomFill } },\n${extra.map((k) => `  ${k}: { color: 'gray', clips: {} },`).join('\n')}`,
+  );
+  await page.keyboard.insertText(code);
+  await page.keyboard.press('ControlOrMeta+Home');
+  await expect(header(page)).toBeVisible();
+  await scroller(page).evaluate((s) => (s.scrollTop = 220));
+  const sticky = page.locator('.cm-stickyDefinition');
+  await expect(sticky).toBeVisible();
+  await expect
+    .poll(async () => {
+      const h = (await header(page).boundingBox())!;
+      const p = (await sticky.boundingBox())!;
+      return Math.abs(h.y - (p.y + p.height));
+    })
+    .toBeLessThanOrEqual(2);
+  // Past the end of the object it leaves with it.
+  await scroller(page).evaluate((s) => (s.scrollTop = 2000));
+  await expect
+    .poll(async () => {
+      const h = await header(page).boundingBox();
+      const s = (await scroller(page).boundingBox())!;
+      return !h || h.y + h.height <= s.y + 1;
+    })
+    .toBe(true);
+});
+
+test('a 500-line track with a 128-bar, 12-lane playlist stays responsive', async ({ page }) => {
+  const lanes = Array.from({ length: 12 }, (_, i) => `lane${i}`);
+  const steps = (i: number) =>
+    Array.from({ length: 128 }, (_, b) => ((b + i) % 3 ? 'x' : '-')).join(' ');
+  const code = [
+    '// MARK: PLAYLIST',
+    'const playlist = {',
+    `  section: "${Array.from({ length: 128 }, (_, b) => (b % 16 ? '-' : `part${b / 16}`)).join(' ')}",`,
+    ...lanes.map((k, i) => `  ${k.padEnd(7)}: "${steps(i)}",`),
+    '}',
+    '// MARK: LANES',
+    'const lanes = {',
+    ...lanes.map((k) => `  ${k}: { color: 'gray', clips: { x: kick } },`),
+    '}',
+    '// MARK: CLIPS',
+    ...Array.from({ length: 460 }, (_, i) => `const clip${i} = s("hh").gain(0.${i % 9})`),
+    'const kick = s("bd*4")',
+    '// MARK: ENGINE',
+    'stack(kick)',
+  ].join('\n');
+  await open(page, code);
+  // Type inside a row and at the end of the file.
+  const y = (await lineWith(page, 'lane5').boundingBox())!;
+  await page.mouse.click(await stepX(page, 'lane5', 2), y.y + y.height / 2);
+  let started = Date.now();
+  await page.keyboard.type(' x'.repeat(20));
+  expect(Date.now() - started).toBeLessThan(5000);
+  await page.keyboard.press('ControlOrMeta+End');
+  started = Date.now();
+  await page.keyboard.type('.gain(0.5)'.repeat(20));
+  expect(Date.now() - started).toBeLessThan(5000);
+  await expect(editor(page)).toContainText('.gain(0.5).gain(0.5)');
+});

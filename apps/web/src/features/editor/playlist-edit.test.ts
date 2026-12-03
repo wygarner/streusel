@@ -1,4 +1,4 @@
-import type { EditorState } from '@codemirror/state';
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import {
   addLane,
@@ -12,7 +12,7 @@ import { playlistSection } from './playlist-section';
 import { PLAYLIST_DOC, stateOf } from './playlist-section.fixture';
 
 const section = (s: EditorState) => playlistSection(s)!;
-const apply = (s: EditorState, spec: Parameters<EditorState['update']>[0]) => s.update(spec).state;
+const apply = (s: EditorState, spec: TransactionSpec) => s.update(spec).state;
 const row = (s: EditorState, key: string) =>
   section(s)
     .rows.find((r) => r.key === key)!
