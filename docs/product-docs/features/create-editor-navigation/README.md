@@ -101,7 +101,7 @@ This works with the playlist layout (see below). A **lanes table** is a top-leve
   - if the entry's `clips` is a variable (`clips: bassClips`), it goes to that variable's definition (`const bassClips`);
   - if `clips` is an object with exactly one value that is a variable (`clips: { x: kick }`), it goes to that variable's definition (`const kick`);
   - otherwise (several clips listed inline, such as `{ s: snareBuild, t: tomFill }`), it goes to the lanes-table entry itself, where each clip can be Cmd/Ctrl+clicked.
-- **Hovering a lane name** shows the same card as a variable hover, for its target.
+- **Hovering a lane name** shows the same card as a variable hover, for its target. *(#219 replaces this with the lane card: see §10.)*
 - Holding Cmd/Ctrl underlines lane names like variables. Lane names in the lanes table itself (`kick: { color, clips }`) are not lane names. Their clips are ordinary references.
 - If no lanes table matches, the property is plain text, as today.
 
@@ -122,12 +122,21 @@ In a playlist page (§8), each lane's row is a string of **steps**, one per bar:
 - **Go to definition** from any level jumps to that definition, as in §6, and Go Back returns to the hovered letter.
 - **Cmd/Ctrl+click or F12 on a step letter** goes to that letter's clip definition, like a lane name in §8. *(Assumption: consistent with §8.)*
 - **Hover docs toggle:** the lane card follows the same toggle as other hover cards (§6).
-- **Unchanged:** hovering the lane name (`fills:`) still shows the §8 card. Playback highlighting of the row's cells (below) keeps working.
+- **Unchanged:** hovering the lane name (`fills:`) still shows the §8 card *(#219 changes this: see §10)*. Playback highlighting of the row's cells (below) keeps working.
 - **Never changes the code** and **nothing is evaluated**: everything comes from the editor's text and syntax tree, as in §6–§8. *(#219 changes this: see §10.)*
 
 ### 10. Edit, slide, audition and loop from the lane card (#219)
 
 The lane card (§9) gets controls, so the user can work on a clip without leaving the playlist row. Everything in §9 still applies, except where this section says otherwise.
+
+**Hovering a lane name opens the lane card**
+
+- Hovering a lane name in a playlist page (`kick:`, `clap:`, `hats:` in `bars1to28`) shows the **same lane card** as hovering one of that lane's step letters. It replaces the §8 variable-style card for lane names. *(Decision, operator 2026-12-03.)*
+- It opens at the lane list. **No row is marked current**, because no step was hovered. *(Assumption.)*
+- Everything else is the same as a step letter's card: drilling in, breadcrumb and Back, staying open, the §10 controls, and the Hover docs toggle.
+- Where a step letter would get no lane card, the lane name keeps its §8 card. That is when the lane's `clips` is a variable that isn't an object literal, or a single value that isn't an object. *(Assumption, consistent with §9.)*
+- **Unchanged:** Cmd/Ctrl+click and F12 on a lane name still go to the clip, as in §8. Lane names inside the lanes table itself (`kick: { color, clips }`) are not lane names and get no lane card.
+
 
 **Editing**
 
@@ -225,7 +234,7 @@ Engineering decides how the clip's code is put together from the editor's text a
 20. Go Back (Ctrl+- on Mac, Alt+← elsewhere, without triggering browser Back or zoom) returns to the place before the last go-to-definition, remembering up to 20 places in memory only.
 21. Each top-level definition has a smaller, non-bold label in the definition colour at its line. MARK labels always show, laid out as in §4. A definition label that would overlap a label already shown is hidden, and definition labels are never moved from their line.
 22. Hovering the minimap shows the name of the definition or MARK section at that line. Clicking a definition label scrolls it to the top.
-23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card.
+23. In the reference playlist track, Cmd/Ctrl+click on `kick:` in a playlist page goes to `const kick`, on `bass:` goes to `const bassClips`, and on `fills:` goes to the lanes entry `fills: { … }`. Hovering a lane name shows its target's card *(superseded by criterion 38, #219)*.
 24. Nothing in §5–§8 evaluates code, logs names or code, or stores anything.
 
 25. (#213) In the reference playlist track, hovering `s` in `fills: "- - s t"` shows a lane card listing `s → snareBuild` and `t → tomFill` with line numbers, with `s` marked current. Hovering `i` in the `bass` row lists the entries of `const bassClips`. Hovering `-`, a mini-notation symbol, or a letter that isn't one of the lane's clip keys shows no lane card.
@@ -233,14 +242,15 @@ Engineering decides how the clip's code is put together from the editor's text a
 27. The breadcrumb shows the path. Back, Backspace and Alt+← go up a level, a breadcrumb jumps to its level, names already on the path can't be chosen again, and the card can be used fully by keyboard once focused.
 28. The card stays open while the pointer moves into it and while it has pointer or focus, and closes on leaving, Escape, typing or scrolling. A new hover starts at the lane list.
 29. Go to definition from any level jumps there and Go Back returns to the hovered letter. Cmd/Ctrl+click or F12 on a step letter goes to that clip's definition.
-30. The Hover docs toggle turns lane cards off. Lane-name hover (§8), playback highlighting of playlist rows, and the document, undo history and unsaved state are unchanged. Nothing in §9 evaluates code, logs names or code, or stores anything.
+30. The Hover docs toggle turns lane cards off. Lane-name hover (§8, until §10's criterion 38), playback highlighting of playlist rows, and the document, undo history and unsaved state are unchanged. Nothing in §9 evaluates code, logs names or code, or stores anything.
 31. (#219) In the reference playlist track, at the `snareBuild` level of the `s` lane card, typing in the card changes `const snareBuild` in the editor at once. Cmd/Ctrl+Z in the card or the editor undoes it, the track shows unsaved, and the card stays open while the user types in it. Typing in the editor, Escape or scrolling the editor still closes it.
 32. A definition with `slider(...)` shows the same control in the card as in the editor. Dragging it rewrites the number as one undo step and, while that code is playing, changes the sound without a restart.
 33. Play on the `s` row, or at the `snareBuild` level, plays `snareBuild` alone (its instruments at the file's tempo, without other lanes) and stops the track if it was playing. Create's status names the clip. The track's Play stops the audition, and another clip's Play replaces it.
 34. Pause holds the audition, and Play continues from the held place with the current code. Closing the card stops it. A clip with an error plays nothing and shows the error as text in the card.
 35. With Loop off, an audition plays one bar and stops. With Loop on, it repeats until paused or the card closes. Toggling Loop during an audition applies at the end of the pass. Loop is off at first, kept while Create is open, and independent of Loop section.
 36. Play and Loop are disabled where Create's Play is disabled. The card's code is read-only while an AI change streams. Buttons are named with the clip, Loop's pressed state is exposed, and audition start, pause and end are announced once.
-37. The player-sandbox end-to-end test still passes, and the app never evaluates pattern code. Only editor text reaches the player, and only after the user presses Play. Nothing in §10 logs or stores code, names or slider values. §5–§9 criteria still hold, except where §10 deliberately changes them (editing from the card, typing in the card).
+37. The player-sandbox end-to-end test still passes, and the app never evaluates pattern code. Only editor text reaches the player, and only after the user presses Play. Nothing in §10 logs or stores code, names or slider values. §5–§9 criteria still hold, except where §10 deliberately changes them (editing from the card, typing in the card, the lane-name card).
+38. (#219) In the reference playlist track, hovering `kick:`, `clap:` or `hats:` in a playlist page shows the lane card for that lane at the lane list, with no row marked current. It has the same drill-in, controls and closing behaviour as a step letter's card. Cmd/Ctrl+click and F12 on a lane name still go to the clip (criterion 23). A lane whose clips can't be listed keeps its §8 card, and a key inside the lanes table itself shows no lane card.
 
 ## Open product decisions
 
