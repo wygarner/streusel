@@ -521,7 +521,8 @@ test('a slider in the lane card drives the playing track and rewrites the main c
   const slider = card.locator('.cm-strudel-slider input');
   await expect(slider).toHaveCount(1);
   const sliderId = (await slider.getAttribute('data-slider-id'))!;
-  const s = (await slider.boundingBox())!;
+  // The card is a tooltip: it moves to stay in view as its content widens. Drag once it has settled.
+  const s = await settledBox(slider);
   await page.mouse.move(s.x + 2, s.y + s.height / 2);
   await page.mouse.down();
   await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });

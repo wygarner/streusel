@@ -29,6 +29,9 @@ import { playbackHighlights, setHighlights } from './playback-highlights';
 import { streuselHighlighting } from './highlight-style';
 import { markHeadings } from './mark-headings';
 import { minimap as minimapExtension } from './minimap';
+import { AddLaneDialog, PlaylistMenu } from './PlaylistMenu';
+import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } from './playlist-bars';
+import { playlistScroll } from './playlist-scroll';
 import { stickyDefinition } from './sticky-definition';
 import { definitionCard } from './definition-card';
 import {
@@ -206,6 +209,19 @@ export function CodeEditor({
   ];
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
+  // The playlist section's menu and Add lane dialog (#221): React UI the editor extension opens.
+  const [playlistMenu, setPlaylistMenu] = useState<{
+    view: EditorView;
+    request: PlaylistMenuRequest;
+  } | null>(null);
+  const [addLaneTarget, setAddLaneTarget] = useState<{
+    view: EditorView;
+    afterLane: string | null;
+  } | null>(null);
+  const playlistHandlers = useRef<PlaylistBarsHandlers>({
+    openMenu: (v, request) => setPlaylistMenu({ view: v, request }),
+    addLane: (v, afterLane) => setAddLaneTarget({ view: v, afterLane }),
+  });
   const minimapCompartment = useRef(new Compartment());
   const minimapRef = useRef(minimap);
   minimapRef.current = minimap;
@@ -294,6 +310,8 @@ export function CodeEditor({
       findWidget(),
       sliderWidgets(handlers),
       playbackHighlights(),
+      playlistScroll(),
+      playlistBars(playlistHandlers.current),
       javascript(),
       hoverDocsBase(hoverHandlers),
       hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
@@ -585,6 +603,15 @@ export function CodeEditor({
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
+      <PlaylistMenu
+        menu={playlistMenu}
+        onClose={() => setPlaylistMenu(null)}
+        onAddLane={(v, afterLane) => {
+          setPlaylistMenu(null);
+          setAddLaneTarget({ view: v, afterLane });
+        }}
+      />
+      <AddLaneDialog target={addLaneTarget} onClose={() => setAddLaneTarget(null)} />
     </>
   );
 }
