@@ -1,7 +1,7 @@
 # Create editor: one playlist object with a scrollable, bar-aware playlist section
 
 **Issue:** [#221](https://github.com/wygarner/streusel/issues/221)  
-**Status:** Product-ready. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md)  
+**Status:** Editor section (§2–§6) implemented in PR 1 of #221. The Create agent (§7) follows in PR 2. Bars line up when steps are separated by single spaces, which the agent and the editor's commands always write; extra spaces typed by hand shift only their own row. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md), task brief: [tasks/create-playlist-section/task-brief.md](../../../../tasks/create-playlist-section/task-brief.md)  
 **Builds on:** [Create editor navigation](../create-editor-navigation/README.md) §2 (`// MARK:` headings), §3 (pinned definition line), §8 (lanes tables and playlist pages, #206) and §9 (step cards, #213); [Playback highlighting](../playback-highlighting/README.md) (#97); [Create agent](../create-agent/README.md) (#54)
 
 ## User problem and outcome
