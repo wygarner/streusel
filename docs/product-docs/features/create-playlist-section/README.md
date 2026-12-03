@@ -54,7 +54,7 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - **No wrapping:** lines inside the playlist section **don't wrap**, even though Create wraps lines elsewhere.
 - **Independent horizontal scroll:** the section's rows scroll **sideways together, as one block**. The code above and below doesn't move sideways. Vertical scrolling of the editor is unchanged.
 - **Two scrollbars:** the section has a horizontal scrollbar **at its top**, under the sticky header, and **at its bottom**. Both control the same position and stay in step. Trackpad and Shift+wheel scrolling over the section also scroll it sideways.
-- **Lane names stay visible:** each row's lane name (`fills:`) stays pinned at the left edge while the bars scroll sideways. *(Assumption. Without it, scrolled rows can't be identified. See Open product decisions.)*
+- **Lane names stay visible:** each row's lane name (`fills:`) stays pinned at the left edge while the bars scroll sideways. *(Decided 2026-12-03, operator.)*
 - **Moving the cursor** into a part of a row that is scrolled out of view (arrow keys, typing, search, go to definition, step cards) scrolls the section sideways to show it.
 - **Phone width:** the section still doesn't wrap and still scrolls sideways. Hiding the top scrollbar is allowed. *(Assumption.)*
 
@@ -93,7 +93,7 @@ The **playlist section** is the playlist object in a track that has exactly one 
   - The name must be a valid lowerCamelCase name not already used as a lane. Invalid or duplicate names are rejected with a short message.
 - The editor then makes **one edit, one undo step**:
   - It adds a row `name: "- - - …"` to the playlist object with **one rest per existing bar**. The row goes after the lane that was right-clicked, or at the end when added from the header.
-  - It adds an entry `name: { color: …, clips: {} }` to the lanes table. This keeps the track's structure consistent and gives the user a place to add clips. *(Assumption. See Open product decisions.)* The colour is the next unused one from the colours already in the lanes table, or a default.
+  - It adds an entry `name: { color: …, clips: {} }` to the lanes table. This keeps the track's structure consistent and gives the user a place to add clips. *(Decided 2026-12-03, operator.)* The colour is the next unused one from the colours already in the lanes table, or a default.
 - The new lane is silent until the user gives it clips and steps. Adding a lane doesn't play anything, and it must not stop a playing track or make it fail. *(The engine is expected to tolerate empty lanes. Engineering confirms.)*
 - If there is no lanes table, Add lane is disabled.
 
@@ -149,7 +149,5 @@ The Create agent change only alters the instructions the agent follows. What rea
 
 ## Open product decisions
 
-- **Pinned lane names (§2).** This is assumed, because without them a scrolled row can't be identified. The operator should confirm.
-- **Does Add lane also add a lanes-table entry (§5)?** Assumed yes, with empty `clips`. The alternative is to add only the playlist row and leave the lanes table to the user.
 - **Lane colour.** Should the alternating tint use each lane's `color` from the lanes table instead of plain zebra stripes? Plain stripes are assumed.
 - **Code standard.** Should the playlist layout later become part of the code standard (#68), so imports write it too?
