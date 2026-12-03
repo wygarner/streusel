@@ -257,5 +257,5 @@ None. There is no database or storage change. Existing tracks are not rewritten.
 | Purpose | Branch | PR | Target | Closes |
 |---|---|---|---|---|
 | Product doc, product brief and this task brief | `enhancement/221-playlist-section-product-brief` | [#222](https://github.com/wygarner/streusel/pull/222) | `develop` | — (refs #221) |
-| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | PR_URL | `develop` | — (refs #221) |
+| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | [#225](https://github.com/wygarner/streusel/pull/225) | `develop` | — (refs #221) |
 | PR 2: Create agent prompt v9 and eval (subtask 7) | `enhancement/221-playlist-agent-v9` | — | `develop` | #221 |
