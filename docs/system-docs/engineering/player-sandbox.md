@@ -78,7 +78,7 @@ The parent holds the position while stopped or paused (`usePlayer`, in memory on
 - **Visuals:** Pause cancels animations and keeps the last frame. After a jump the `Drawer` is emptied and refilled, and each recorded `.draw()` is run again, so a piano roll shows what is ahead of the new position. Resizing the frame while paused blanks the frozen visual until Resume.
 - **Stale clocks:** after a seek the parent ignores `clock` until one is anchored at the target, or 1 s passes.
 - **Looping** (#176, `src/player/loop.ts`): the scheduler's clock counts on, and the pattern it queries (wrapped through `editPattern`) maps time past the loop's end back into the section, splitting queries at each pass. The loop point is exact, and the `Drawer` sees the loop. Each `.draw()` gets the same view, because it queries its pattern itself. `clock` therefore reports unlooped cycles: the app maps them with `songCycle` (`protocol/loop.ts`), and Keys' bar alignment is unaffected because sections are whole bars. `paused` reports the song's cycle. Ending a loop, or moving it, seeks the clock to the song's place.
-- **Song map:** one `// Song map:` comment, parsed as bounded text in the app (`features/player/songMap.ts`); nothing is evaluated.
+- **Sections:** the playlist section's `section` row, read from the editor's syntax tree in the app (`features/editor/playlist-transport.ts`); nothing is evaluated. The `// Song map:` comment is no longer read.
 
 ## Keys (#100)
 

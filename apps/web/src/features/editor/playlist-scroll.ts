@@ -33,6 +33,8 @@ import { pinnedLine } from './sticky-definition';
 
 /** Zebra tints: percent of the text colour mixed over the editor background (spec §6). */
 export const ZEBRA = { even: 0, odd: 5 } as const;
+/** Bar guides: percent of the text colour. */
+export const GUIDE = 18;
 
 /** The layout every decoration and widget agrees on. */
 export interface PlaylistLayout {
@@ -182,12 +184,22 @@ class HeaderWidget extends WidgetType {
     track.className = 'cm-playlistHeader-track';
     track.style.width = `${layout.contentWidth}ch`;
 
+    // The section row is also the seek strip (#173): filled and labelled by the transport plugin.
     const sections = track.appendChild(document.createElement('div'));
-    sections.className = 'cm-playlistHeader-sections';
+    sections.className = 'cm-playlistHeader-sections cm-playlistSeek';
+    sections.setAttribute('role', 'slider');
+    sections.setAttribute('aria-label', 'Position');
+    sections.setAttribute('aria-valuemin', '1');
+    sections.setAttribute('aria-valuemax', String(layout.columns.length));
+    sections.setAttribute('aria-valuenow', '1');
+    sections.tabIndex = 0;
+    const fill = sections.appendChild(document.createElement('div'));
+    fill.className = 'cm-playlistSeek-fill';
     const col = (i: number) => layout.columns[i] ?? layout.contentWidth;
     for (const span of sectionSpans(layout.section)) {
       const el = sections.appendChild(document.createElement('span'));
       el.className = 'cm-playlistHeader-section';
+      el.setAttribute('aria-hidden', 'true');
       el.textContent = span.name;
       el.title = span.name;
       el.style.left = `${col(span.from)}ch`;
@@ -201,16 +213,37 @@ class HeaderWidget extends WidgetType {
       const el = numbers.appendChild(document.createElement('span'));
       el.className = 'cm-playlistHeader-bar';
       el.dataset.bar = String(i);
+      if (i > 0) el.classList.add('cm-playlistBarStart');
       const label = String(i + 1);
       // The column plus the space after it, positioned at full size; the number inside may shrink.
+      // Starts half a space early, so its left edge (the bar guide) sits between bars as in the rows.
       const room = w + 1;
-      el.style.left = `${layout.columns[i]}ch`;
+      el.style.left = `${(layout.columns[i] ?? 0) - 0.5}ch`;
       el.style.width = `${room}ch`;
       const text = el.appendChild(document.createElement('span'));
       text.textContent = label;
       const size = numberSize(label.length, room);
       if (size < 1) text.style.fontSize = `${size}em`;
     });
+
+    // Above the lane names, beside the seek strip: Loop section and the position (#173).
+    const corner = dom.appendChild(document.createElement('div'));
+    corner.className = 'cm-playlistCorner';
+    corner.style.maxWidth = `calc(${layout.keyWidth}ch - 8px)`;
+    const loop = corner.appendChild(document.createElement('button'));
+    loop.type = 'button';
+    loop.className = 'cm-playlistLoop';
+    loop.textContent = '⟳';
+    loop.title = 'Loop section';
+    loop.setAttribute('aria-label', 'Loop section');
+    loop.setAttribute('aria-pressed', 'false');
+    loop.hidden = true;
+    const position = corner.appendChild(document.createElement('span'));
+    position.className = 'cm-playlistPosition';
+    position.setAttribute('aria-hidden', 'true');
+    const live = dom.appendChild(document.createElement('span'));
+    live.className = 'cm-playlistAnnounce';
+    live.setAttribute('aria-live', 'polite');
 
     // Add lane (spec §5): handled by the playlist bars extension.
     const add = dom.appendChild(document.createElement('button'));
@@ -294,13 +327,15 @@ function buildDecorations(state: EditorState, layout: PlaylistLayout | null) {
     main.push(Decoration.mark({ class: 'cm-playlistSteps' }).range(row.str.from, line.to));
     row.steps.forEach((step, i) => {
       const w = section.widths[i] ?? 1;
-      if (w > step.text.length)
-        main.push(
-          Decoration.mark({
-            class: 'cm-playlistStep',
-            attributes: { style: `min-width: ${w}ch` },
-          }).range(step.from, step.to),
-        );
+      const padded = w > step.text.length;
+      // A guide where each bar starts, after the first (it would cross the opening quote).
+      if (!padded && i === 0) return;
+      main.push(
+        Decoration.mark({
+          class: i > 0 ? 'cm-playlistStep cm-playlistBarStart' : 'cm-playlistStep',
+          ...(padded ? { attributes: { style: `min-width: ${w}ch` } } : {}),
+        }).range(step.from, step.to),
+      );
     });
   }
   main.push(
@@ -327,6 +362,30 @@ const decoField = StateField.define<{ main: DecorationSet; clip: DecorationSet }
     return before === after ? value : buildDecorations(tr.state, after);
   },
 });
+
+/** A border round the row holding the cursor. */
+const cursorRowDeco = Decoration.line({ class: 'cm-playlistCursorRow' });
+const cursorRowField = StateField.define<DecorationSet>({
+  create: (state) => cursorRow(state),
+  update(value, tr) {
+    if (
+      !tr.selection &&
+      !tr.docChanged &&
+      tr.startState.field(layoutField) === tr.state.field(layoutField)
+    )
+      return value;
+    return cursorRow(tr.state);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+function cursorRow(state: EditorState): DecorationSet {
+  const layout = state.field(layoutField);
+  if (!layout) return Decoration.none;
+  const line = state.doc.lineAt(state.selection.main.head);
+  const row = layout.section.rows.find((r) => r.prop.from >= line.from && r.prop.from <= line.to);
+  return row ? Decoration.set([cursorRowDeco.range(line.from)]) : Decoration.none;
+}
 
 // ── Behaviour: wheel, cursor reveal, sticky header ───────────────────────────────────────────────
 
@@ -462,6 +521,7 @@ export function playlistScroll(): Extension {
     playlistField,
     layoutField,
     decoField,
+    cursorRowField,
     Prec.low(EditorView.decorations.from(decoField, (v) => v.main)),
     // Higher precedence is drawn inside: the clip wraps the steps, which wrap syntax colours.
     Prec.lowest(EditorView.decorations.from(decoField, (v) => v.clip)),
@@ -495,6 +555,26 @@ export function playlistScroll(): Extension {
         transform: 'translateX(calc(-1px * var(--pl-x, 0)))',
       },
       '.cm-playlistStep': { display: 'inline-block' },
+      // Bar guides (#221 §6): a faint line half a space before each bar, through the rows and header.
+      '.cm-playlistStep.cm-playlistBarStart': { position: 'relative' },
+      '.cm-playlistStep.cm-playlistBarStart::before': {
+        content: '""',
+        position: 'absolute',
+        left: '-0.5ch',
+        top: '0',
+        bottom: '0',
+        width: '1px',
+        backgroundColor: `color-mix(in srgb, var(--foreground) ${GUIDE}%, transparent)`,
+        pointerEvents: 'none',
+      },
+      '.cm-playlistHeader-bar.cm-playlistBarStart': {
+        boxShadow: `inset 1px 0 0 color-mix(in srgb, var(--foreground) ${GUIDE}%, transparent)`,
+      },
+      // The row holding the cursor.
+      '.cm-playlistCursorRow': {
+        outline: '1px solid var(--ring)',
+        outlineOffset: '-1px',
+      },
       '.cm-playlistLane-even': {
         backgroundColor: `color-mix(in srgb, var(--foreground) ${ZEBRA.even}%, transparent)`,
       },
@@ -536,6 +616,8 @@ export function playlistScroll(): Extension {
       },
       '.cm-playlistHeader-bar': {
         position: 'absolute',
+        boxSizing: 'border-box',
+        paddingLeft: '0.5ch',
         top: '0',
         lineHeight: '1.4rem',
         cursor: 'pointer',

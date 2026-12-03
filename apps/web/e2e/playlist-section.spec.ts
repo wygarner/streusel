@@ -128,7 +128,8 @@ async function scrollRows(page: Page, x: number) {
 }
 
 async function barX(page: Page, n: number) {
-  const box = await header(page).locator(`[data-bar="${n}"]`).boundingBox();
+  // The number's text: its cell starts half a space early, where the bar guide is drawn.
+  const box = await header(page).locator(`[data-bar="${n}"] > span`).boundingBox();
   return box!.x;
 }
 
