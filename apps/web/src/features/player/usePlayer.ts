@@ -1,4 +1,5 @@
 import type { TrackClock } from '@streusel/pattern-gen';
+import type { ChangeDesc } from '@codemirror/state';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { inLoop, songCycle, type LoopRange } from '../../protocol/loop';
 import {
@@ -60,6 +61,8 @@ export interface SliderSet {
   evalId: string;
   code: string;
   sliders: SliderSpec[];
+  /** Maps positions in `code` to the document's when the code isn't the whole document (#219). */
+  toDoc?: ChangeDesc;
 }
 
 /** What is sounding now: ranges of `code` (the code of the evaluation that is playing). */

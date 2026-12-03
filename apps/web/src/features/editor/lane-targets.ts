@@ -155,6 +155,8 @@ export interface Step extends Range {
   clips: Clip[] | null;
   /** The clip this word plays, when the clips are listed. */
   clip: Clip | null;
+  /** The card is for the lane name itself (`fills:`), not one of its steps (#219, spec §10). */
+  onLane?: true;
 }
 
 /** Mini-notation operators whose argument follows directly: `x*2`, `x@3`, `x:1`, `x!2`, `x?0.3`. */
@@ -203,6 +205,23 @@ export function stepAt(state: EditorState, pos: number, side: -1 | 0 | 1 = 0): S
     // A word that isn't one of the lane's clips is plain text; unknown clips show the clips variable.
     if (clips && !clip) continue;
     return { ...word, word: text, lane, entry, clips, clip };
+  }
+  return null;
+}
+
+/**
+ * The lane name at `pos` as a lane card target (#219, spec §10): only when its clips can be listed.
+ * Otherwise the lane name keeps its definition card (§8).
+ */
+export function laneAt(state: EditorState, pos: number, side: -1 | 0 | 1 = 0): Step | null {
+  for (const s of side === 0 ? ([1, -1] as const) : [side]) {
+    const key = laneNameAt(state, pos, s);
+    if (!key) continue;
+    const lane = state.sliceDoc(key.from, key.to);
+    const entry = laneEntry(state, lane);
+    const clips = entry && laneClips(state, entry);
+    if (!entry || !clips) continue;
+    return { from: key.from, to: key.to, word: lane, lane, entry, clips, clip: null, onLane: true };
   }
   return null;
 }

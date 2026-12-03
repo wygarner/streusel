@@ -2,7 +2,14 @@ import { javascript } from '@codemirror/lang-javascript';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { laneClips, laneEntry, referencedDefinitions, stepAt, symbolAt } from './lane-targets';
+import {
+  laneAt,
+  laneClips,
+  laneEntry,
+  referencedDefinitions,
+  stepAt,
+  symbolAt,
+} from './lane-targets';
 
 const DOC = [
   'const kick = s("bd*4")', // 1
@@ -146,6 +153,24 @@ describe('stepAt', () => {
     const step = stepAt(s, at(s, 9, 'x'), 1)!;
     expect(step.clips).toBeNull();
     expect(step.clip).toBeNull();
+  });
+});
+
+describe('laneAt (#219)', () => {
+  it('is a lane card target for a lane name whose clips can be listed', () => {
+    const s = steps();
+    const fills = laneAt(s, at(s, 7, 'fills'), 1)!;
+    expect(fills).toMatchObject({ lane: 'fills', word: 'fills', clip: null, onLane: true });
+    expect(fills.clips!.map((c) => c.key)).toEqual(['s', 't']);
+    expect(s.sliceDoc(fills.from, fills.to)).toBe('fills');
+    expect(laneAt(s, at(s, 8, 'bass'), 1)?.clips?.map((c) => c.key)).toEqual(['i', 'j']);
+  });
+
+  it('is null for unlistable clips, lanes-table keys and step letters', () => {
+    const s = steps();
+    expect(laneAt(s, at(s, 9, 'weird'), 1)).toBeNull();
+    expect(laneAt(s, at(s, 13, 'fills'), 1)).toBeNull();
+    expect(laneAt(s, at(s, 7, ' s ', 0, 1), 1)).toBeNull();
   });
 });
 
