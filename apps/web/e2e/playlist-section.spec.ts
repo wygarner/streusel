@@ -526,3 +526,26 @@ test('a 500-line track with a 128-bar, 12-lane playlist stays responsive', async
   expect(Date.now() - started).toBeLessThan(5000);
   await expect(editor(page)).toContainText('.gain(0.5).gain(0.5)');
 });
+
+test('typing after selecting bars ends bar mode: arrows and copy go back to the text', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! });
+  await open(page, playlistTrack());
+  await lineWith(page, 'const tomFill').click();
+  await page.keyboard.press('End');
+  await barCell(page, 3).click();
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(1);
+  await page.keyboard.type('q');
+  await expect(header(page).locator('.cm-playlistBarSelected')).toHaveCount(0);
+  await expect(lineWith(page, 'const tomFill')).toHaveText('const tomFill = s("ht mt lt")q');
+  // ← moves the caret, and Shift+← and Cmd/Ctrl+C work on text.
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('w');
+  await expect(lineWith(page, 'const tomFill')).toHaveText('const tomFill = s("ht mt lt")wq');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('q');
+});

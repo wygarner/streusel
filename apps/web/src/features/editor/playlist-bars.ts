@@ -39,11 +39,10 @@ export const barsField = StateField.define<BarRange | null>({
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setBars)) return e.value;
     if (!value) return value;
-    const section = tr.state.field(playlistField, false);
-    if (!section) return null;
-    // Edits that change the number of bars clear it, so it never points past the end.
-    if (tr.docChanged && tr.startState.field(playlistField, false)?.bars !== section.bars)
-      return null;
+    if (!tr.state.field(playlistField, false)) return null;
+    // Any edit or caret move that isn't a bar command ends bar mode, so typing, the arrow keys and
+    // copy/paste go back to the text (#225 review). Bar commands set the selection with `setBars`.
+    if (tr.docChanged || tr.selection) return null;
     return value;
   },
 });

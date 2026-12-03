@@ -246,6 +246,7 @@ None. There is no database or storage change. Existing tracks are not rewritten.
   - selected bars are 8% of the primary colour plus a 2px underline.
 
   Comments stay at 4.6:1 or better in dark and 4.9:1 or better in light.
+- **E5, after review.** Any edit or caret move that isn't a bar command ends the bar selection, so typing, the arrow keys and copy/paste go back to the text. This is the Medium finding from the #225 review.
 - **E8.** The bar right-clicked is selected if it isn't already in the selection. **Paste bars before bar N** uses the bar right-clicked.
 - **For PR 2 (E10).** With `const` declarations, the order PLAYLIST → LANES → CLIPS → ENGINE throws when the track plays: the lanes table names clips that are declared later (temporal dead zone). The v9 engine and lanes table must avoid this, for example with clip names as strings, getters or functions, or the clips must be declared before the lanes table. If that changes the order, route it to `/product`.
 - **Follow-ups:**

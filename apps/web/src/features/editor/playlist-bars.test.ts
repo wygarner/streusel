@@ -60,17 +60,18 @@ describe('bar selection', () => {
     expect(view.state.field(barsField)).toEqual({ from: 0, to: 1, anchor: 0 });
   });
 
-  it('is cleared by edits that change the number of bars', () => {
+  it('is cleared by any edit or caret move, and kept by other transactions', () => {
     const { view } = viewOf();
-    view.dispatch({ effects: setBars.of({ from: 1, to: 1, anchor: 1 }) });
-    const kick = view.state.field(playlistField)!.rows[1]!;
-    // Same number of bars: kept.
-    view.dispatch({ changes: { from: kick.steps[0]!.from, to: kick.steps[0]!.to, insert: 'y' } });
+    const select = () => view.dispatch({ effects: setBars.of({ from: 1, to: 1, anchor: 1 }) });
+    select();
+    view.dispatch({}); // e.g. playback highlights: no edit, no caret move
     expect(view.state.field(barsField)).not.toBeNull();
-    // More bars: cleared.
-    view.dispatch({
-      changes: { from: kick.steps[7]!.to, insert: ' x x x x x x x x x' },
-    });
+    const kick = view.state.field(playlistField)!.rows[1]!;
+    // An edit that keeps the number of bars still ends bar mode.
+    view.dispatch({ changes: { from: kick.steps[0]!.from, to: kick.steps[0]!.to, insert: 'y' } });
+    expect(view.state.field(barsField)).toBeNull();
+    select();
+    view.dispatch({ selection: { anchor: 0 } });
     expect(view.state.field(barsField)).toBeNull();
   });
 });
