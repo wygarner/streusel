@@ -161,6 +161,10 @@ export function usePlayer() {
   const [audition, setAuditionState] = useState<AuditionState | null>(null);
   const auditionRef = useRef<AuditionState | null>(null);
   const auditionClock = useRef<TrackClock | null>(null);
+  // The lane card's Loop as the user last set it, and as the player last heard it: a toggle made while
+  // an audition is starting is sent once it plays.
+  const auditionLoopWanted = useRef(false);
+  const auditionLoopSent = useRef(false);
   const [auditionError, setAuditionError] = useState<{ key: string; message: string } | null>(null);
   const setAudition = useCallback((next: AuditionState | null) => {
     auditionRef.current = next;
@@ -245,6 +249,17 @@ export function usePlayer() {
             setAudition({ ...a, mode: 'playing' });
             setStatus({ kind: 'audition', name: a.name, paused: false });
             setVisual(msg.visual === true);
+            // Loop changed while it was starting: it is in its first pass, which ends at the next bar.
+            const wanted = auditionLoopWanted.current;
+            if (player && wanted !== auditionLoopSent.current) {
+              auditionLoopSent.current = wanted;
+              sendToPlayer(player, {
+                v: 1,
+                type: 'loop',
+                loop: AUDITION_LOOP,
+                until: wanted ? null : Math.floor(a.held) + AUDITION_LOOP.end,
+              });
+            }
             break;
           }
           if (evaluated.current?.id === msg.id) {
@@ -589,20 +604,25 @@ export function usePlayer() {
       const resume = current?.key === req.key && current.mode === 'paused';
       const from = resume ? current.held : 0;
       if (!resume) {
-        // As the track's Stop: the track goes back to bar 1, or its looped section's start.
+        // One sound at a time: whatever plays stops. A playing or paused track goes back to bar 1, or
+        // its looped section's start, as with its Stop; a stopped one keeps the start the user chose.
+        if (modeRef.current !== 'stopped') {
+          setMode('stopped');
+          setHeld(loopRef.current?.start ?? 0);
+          tempo.current = null;
+          anchor.current = null;
+          seeking.current = null;
+        }
         previewId.current = null;
         takeId.current = null;
         setTakeStart(null);
-        setMode('stopped');
-        setHeld(loopRef.current?.start ?? 0);
-        tempo.current = null;
-        anchor.current = null;
-        seeking.current = null;
         sendToPlayer(target, { v: 1, type: 'stop' });
       }
       const id = `e${++seq.current}`;
       const map = { toDoc: req.toDoc, doc: req.doc };
       evaluated.current = { id, code: req.code, map };
+      auditionLoopWanted.current = req.loop;
+      auditionLoopSent.current = req.loop;
       setAuditionError(null);
       setAudition({ id, key: req.key, name: req.name, mode: 'starting', held: from });
       setStatus({ kind: 'starting' });
@@ -628,9 +648,12 @@ export function usePlayer() {
 
   /** Loop on: the playing audition repeats. Off: it stops at the end of the pass it is in. */
   const setAuditionLoop = useCallback((on: boolean) => {
+    auditionLoopWanted.current = on;
     const target = frameRef.current?.contentWindow;
     const a = auditionRef.current;
+    // While it starts, the change waits for `playing`; paused or stopped, the next Play carries it.
     if (!target || a?.mode !== 'playing') return;
+    auditionLoopSent.current = on;
     const c = auditionClock.current;
     const now = c ? c.cycle + Math.max(0, (epochNow() - c.at) / 1000) * c.cps : a.held;
     sendToPlayer(target, {

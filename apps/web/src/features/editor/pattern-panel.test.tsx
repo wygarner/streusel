@@ -619,6 +619,66 @@ describe('auditioning a clip from the lane card (#219)', () => {
     expect(t.status()).toHaveTextContent('Ready');
   });
 
+  it('keeps the start the user chose for a stopped track, and resets a playing one (review of #226)', async () => {
+    const t = setupTrack();
+    t.fromPlayer({ v: 1, type: 'ready' });
+    const position = () => screen.getByRole('slider', { name: 'Position' });
+    // Stopped, moved to bar 41: an audition leaves that start alone.
+    fireEvent.change(position(), { target: { value: '40' } });
+    t.openCard();
+    await t.user.click(t.playButton('snareBuild'));
+    t.fromPlayer({ v: 1, type: 'stopped' });
+    t.fromPlayer({ v: 1, type: 'playing', id: 'e1' });
+    t.fromPlayer({ v: 1, type: 'stopped', id: 'e1' });
+    await t.user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(t.sent().at(-1)).toMatchObject({ type: 'evaluate', id: 'e2', from: 40 });
+
+    // Playing: an audition stops the track, which goes back to bar 1.
+    t.fromPlayer({ v: 1, type: 'playing', id: 'e2' });
+    t.openCard();
+    await t.user.click(t.playButton('snareBuild'));
+    t.fromPlayer({ v: 1, type: 'stopped' });
+    t.fromPlayer({ v: 1, type: 'playing', id: 'e3' });
+    t.fromPlayer({ v: 1, type: 'stopped', id: 'e3' });
+    await t.user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(t.sent().at(-1)).toEqual({ v: 1, type: 'evaluate', id: 'e4', code: TRACK });
+  });
+
+  it('a Loop toggle made while the audition starts is sent once it plays (review of #226)', async () => {
+    const t = setupTrack();
+    t.fromPlayer({ v: 1, type: 'ready' });
+    t.openCard();
+    const loop = t.card()!.querySelector<HTMLButtonElement>('.cm-laneCard-loop')!;
+    await t.user.click(t.playButton('snareBuild'));
+    expect(t.sent().at(-1)).toMatchObject({ type: 'evaluate', until: 1 });
+    // Still starting: nothing is sent yet.
+    await t.user.click(loop);
+    expect(loop).toHaveAttribute('aria-pressed', 'true');
+    expect(t.sent().at(-1)).toMatchObject({ type: 'evaluate' });
+    t.fromPlayer({ v: 1, type: 'stopped' });
+    t.fromPlayer({ v: 1, type: 'playing', id: 'e1' });
+    expect(t.sent().at(-1)).toEqual({
+      v: 1,
+      type: 'loop',
+      loop: { start: 0, end: 1 },
+      until: null,
+    });
+    // Toggled back and forth while starting: nothing extra once it plays.
+    await t.user.click(loop); // off, sent at once (playing)
+    const count = t.sent().length;
+    await t.user.click(t.playButton('tomFill'));
+    await t.user.click(loop); // on
+    await t.user.click(loop); // off again, as sent
+    t.fromPlayer({ v: 1, type: 'stopped' });
+    t.fromPlayer({ v: 1, type: 'playing', id: 'e2' });
+    expect(
+      t
+        .sent()
+        .slice(count)
+        .map((m) => m.type),
+    ).toEqual(['stop', 'evaluate']);
+  });
+
   it('shows a clip’s error in the card as text, and disables Play while the player loads', async () => {
     const t = setupTrack();
     t.openCard();
