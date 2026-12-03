@@ -12,6 +12,7 @@
     "test:e2e": "pnpm build && playwright test"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.1",
     "@codemirror/lang-javascript": "6.2.5",
     "@codemirror/language": "6.13.1",
     "@codemirror/search": "6.7.2",

@@ -165,8 +165,17 @@ export function CodeEditor({
     openReference: (name) => onOpenReferenceRef.current?.(name),
     announce: (text) => setAnnouncement(text),
   });
+  /** The editor's slider handlers, set when the view is created; the lane card's code uses them too (#219). */
+  const sliderHandlers = useRef<SliderHandlers | null>(null);
+  const laneCardSliders: SliderHandlers = {
+    drag: (...args) => sliderHandlers.current?.drag(...args),
+  };
   // Cards on hover (#178 docs, #206 definitions, #213 lane cards): one toggle for all.
-  const hoverPointer = () => [hoverDocsPointer(hoverHandlers), definitionCard(), laneCard()];
+  const hoverPointer = () => [
+    hoverDocsPointer(hoverHandlers),
+    definitionCard(),
+    laneCard({ sliders: laneCardSliders }),
+  ];
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
   const minimapCompartment = useRef(new Compartment());
@@ -245,6 +254,7 @@ export function CodeEditor({
         rewrite(v, sliderId, final, true);
       },
     };
+    sliderHandlers.current = handlers;
     extensions.current = [
       basicSetup,
       // Comment and name colours from design tokens (#197); replaces basicSetup's fallback style.
@@ -354,7 +364,11 @@ export function CodeEditor({
     const v = view.current;
     if (!v) return;
     v.dispatch({
-      effects: setSliders.of({ code: sliders?.code ?? '', sliders: sliders?.sliders ?? [] }),
+      effects: setSliders.of({
+        code: sliders?.code ?? '',
+        sliders: sliders?.sliders ?? [],
+        ...(sliders?.toDoc ? { toDoc: sliders.toDoc } : {}),
+      }),
     });
   }, [sliders]);
 
