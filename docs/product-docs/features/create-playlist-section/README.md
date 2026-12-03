@@ -1,7 +1,7 @@
 # Create editor: one playlist object with a scrollable, bar-aware playlist section
 
 **Issue:** [#221](https://github.com/wygarner/streusel/issues/221)  
-**Status:** Editor section (§2–§6) implemented in merged PR [#225](https://github.com/wygarner/streusel/pull/225) (`b960892`). The Create agent (§7) follows in PR 2 and closes #221. Bars line up when steps are separated by single spaces, which the agent and the editor's commands always write; extra spaces typed by hand shift only their own row. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md), task brief: [tasks/create-playlist-section/task-brief.md](../../../../tasks/create-playlist-section/task-brief.md)
+**Status:** Editor section (§2–§6) implemented in merged PR [#225](https://github.com/wygarner/streusel/pull/225) (`b960892`). The Create agent (§7) uses prompt v9, with eval checks 25–28, on branch `enhancement/221-playlist-agent-v9` (PR 2, closes #221). Bars line up when steps are separated by single spaces, which the agent and the editor's commands always write; extra spaces typed by hand shift only their own row. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md), task brief: [tasks/create-playlist-section/task-brief.md](../../../../tasks/create-playlist-section/task-brief.md)
 **Builds on:** [Create editor navigation](../create-editor-navigation/README.md) §2 (`// MARK:` headings), §3 (pinned definition line), §8 (lanes tables and playlist pages, #206) and §9 (step cards, #213); [Playback highlighting](../playback-highlighting/README.md) (#97); [Create agent](../create-agent/README.md) (#54)
 
 ## User problem and outcome

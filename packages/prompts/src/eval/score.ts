@@ -4,6 +4,20 @@ import type { EvalCatalog } from './catalog.js';
 import { checkOutput, passed, type CheckOptions, type CheckResult } from './checks.js';
 import { checkExplanation, explanationPassed, type ExplainResult } from './explain.js';
 import { DEFAULT_FORBID, isAgent, isConversation, type Fixture } from './fixtures.js';
+import { analyzePlaylist, playlistEditScope, withEmptyLane } from './playlist.js';
+
+export interface PlaylistScore {
+  /** Check 25: exactly one playlist object. */
+  one: boolean;
+  /** Check 26: the four MARK headings occur exactly once and in order. */
+  order: boolean;
+  /** Check 27: rows, section, function clips, normal evaluation and empty-lane evaluation. */
+  playable: boolean;
+  /** Check 28: an arrangement edit changed only playlist rows, plus added clips. */
+  targeted: boolean | null;
+  /** Check 28's failing regions (fixed names such as `ENGINE`), for the report. */
+  outside?: string[];
+}
 
 export interface Score {
   /** Checks 1–5, 8 and 10–14 on the code. null for a chat reply that rightly has no file. */
@@ -21,6 +35,8 @@ export interface Score {
   targeted: boolean | null;
   /** Checks 21–24 (v7 fixtures with `explain`, #180). null when they don't apply or nothing changed. */
   explain: ExplainResult | null;
+  /** Checks 25–28 (v9 playlist fixtures, #221). */
+  playlist: PlaylistScore | null;
 }
 
 export interface ScoreContext {
@@ -45,13 +61,16 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
 }
 
 /** The prompt versions that are asked to follow the Streusel code standard (#68). */
-export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7', 'v8'];
+export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7', 'v8', 'v9'];
 /** The prompt versions whose piano rolls are coloured and labelled (#84). */
-export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7', 'v8'];
+export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7', 'v8', 'v9'];
 /** The prompt versions that change an existing file with targeted edits (#171). */
-export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8'];
+export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9'];
 /** The prompt versions that explain each change in Strudel syntax (#180). */
-export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8'];
+export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8', 'v9'];
+
+/** The prompt versions that write the one-object playlist layout (#221), scored by checks 25–28. */
+export const PLAYLIST_VERSIONS: readonly string[] = ['v9'];
 
 /** Whether a fixture's explanation checks apply to `version`, from its `explainFrom` on (#192). */
 const explainsFor = (from: string | undefined, version: string) =>
@@ -95,6 +114,7 @@ export async function scoreOutput(
       missingTools,
       targeted: null,
       explain: null,
+      playlist: null,
     };
   const reply = parseChatReply(output);
   let code = reply.file?.complete ? reply.file.code : null;
@@ -118,17 +138,43 @@ export async function scoreOutput(
           ...(f.explained ? { explained: f.explained } : {}),
         })
       : null;
-  if (code === null) return { check: null, file, tools, missingTools, targeted, explain };
+  if (code === null)
+    return { check: null, file, tools, missingTools, targeted, explain, playlist: null };
   const check = await checkOutput(code, f.constraints, {
     ...agentOptions(f, ctx),
     ...standardOption(f, ctx),
   });
-  return { check, file, tools, missingTools, targeted, explain };
+  let playlist: PlaylistScore | null = null;
+  if (f.playlist && PLAYLIST_VERSIONS.includes(ctx.version ?? '')) {
+    const analysis = analyzePlaylist(code);
+    const emptyCode = withEmptyLane(code);
+    const empty = emptyCode ? await checkOutput(emptyCode) : null;
+    const outside = f.playlist === 'edit' ? playlistEditScope(f.currentCode, code) : null;
+    playlist = {
+      one: analysis.playlistCount === 1,
+      order: analysis.marksInOrder,
+      playable:
+        analysis.rowsEqual &&
+        analysis.sectionFirst &&
+        analysis.functionClips &&
+        check.parses &&
+        check.evaluates &&
+        check.hasEvents &&
+        !!empty?.parses &&
+        !!empty.evaluates &&
+        !!empty.hasEvents,
+      targeted: outside ? outside.length === 0 : null,
+      ...(outside?.length ? { outside } : {}),
+    };
+  }
+  return { check, file, tools, missingTools, targeted, explain, playlist };
 }
 
 export const scorePassed = (s: Score): boolean =>
   s.file !== false &&
   s.tools !== false &&
   s.targeted !== false &&
+  (s.playlist === null ||
+    (s.playlist.one && s.playlist.order && s.playlist.playable && s.playlist.targeted !== false)) &&
   (s.explain === null || explanationPassed(s.explain)) &&
   (s.check ? passed(s.check) : s.file === true);

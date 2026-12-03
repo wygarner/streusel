@@ -258,6 +258,14 @@ None. There is no database or storage change. Existing tracks are not rewritten.
   - keep a section name visible at the left edge while its first bar is scrolled out of view;
   - mark the playing bar in the header.
 
+## Implementation notes (PR 2)
+
+- **Parity with the editor.** The eval's `playlist.ts` accepts the same row values as `playlistSection`: string and template-string rows. Unit tests cover the shapes the editor accepts and rejects: a `chords` object, a non-lane key, a section-only object, no lanes table and a template row.
+- **Check 27 and `const` clips.** A `const` clip fails check 27 from the static rule: every clip a lane references must be a `function` declaration between CLIPS and ENGINE. The same track with `function` clips evaluates and produces events, both as written and with the harness's empty lane added.
+- **Double-quoted rows (#229 review).** Only double-quoted strings are mini-notation in Strudel. A single-quoted row leaves the engine unable to count bars, so the track fails to evaluate. v9's layout rules require double-quoted rows, and a test checks that single-quoted rows fail check 27. Checks 25–28 apply to the versions in `PLAYLIST_VERSIONS`.
+- **Check 28 follows the brief (#229 review, finding 3).** Rows may change, new `function` clips may be added in CLIPS, and new entries may be added to a lane's clip map. The header, the rest of PLAYLIST, existing lanes and clips, and the engine must stay as they were. On a failure, the report's notes name the regions that changed, never the code. In the first two live runs, v9 failed the earlier byte-identical rule on `agent-playlist-edit`.
+- **Declaration kind.** The eval counts `const` declarations only, as E1 states. The editor's `playlistSection` also accepts `let` and `var`. The agent writes `const`, so this has no effect on scores.
+
 ## Branches and PRs
 
 | Purpose | Branch | PR | Target | Status / closes |
@@ -265,5 +273,5 @@ None. There is no database or storage change. Existing tracks are not rewritten.
 | Product doc, product brief and original task brief | `enhancement/221-playlist-section-product-brief` | [#222](https://github.com/wygarner/streusel/pull/222) | `develop` | merged (`f537028`); refs #221 |
 | PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | [#225](https://github.com/wygarner/streusel/pull/225) | `develop` | merged (`b960892`); refs #221 |
 | Product decision: declaration order | `enhancement/221-playlist-agent-product-decision` | [#227](https://github.com/wygarner/streusel/pull/227) | `develop` | merged (`0049dc8`); refs #221 |
-| Engineering handoff for PR 2 | `enhancement/221-playlist-agent-planning` | [#228](https://github.com/wygarner/streusel/pull/228) | `develop` | awaiting approval; refs #221 |
-| PR 2: Create agent prompt v9 and eval (subtasks 7–8) | `enhancement/221-playlist-agent-v9` | — | `develop` | planned; closes #221 |
+| Engineering handoff for PR 2 | `enhancement/221-playlist-agent-planning` | [#228](https://github.com/wygarner/streusel/pull/228) | `develop` | merged (`cdaedf8`); refs #221 |
+| PR 2: Create agent prompt v9 and eval (subtasks 7–8) | `enhancement/221-playlist-agent-v9` | [#229](https://github.com/wygarner/streusel/pull/229) | `develop` | in review; closes #221 |

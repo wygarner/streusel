@@ -229,6 +229,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.10.0
         version: 1.10.0(zod@4.6.7)
+      '@lezer/javascript':
+        specifier: 1.5.6
+        version: 1.5.6
       '@streusel/pattern-gen':
         specifier: workspace:*
         version: link:../pattern-gen

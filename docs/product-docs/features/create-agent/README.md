@@ -1,6 +1,6 @@
 # Create Agent: tools, Markdown prompts and deeper expertise
 
-> **Status:** Implemented ([#54](https://github.com/wygarner/streusel/issues/54)): Markdown prompts (#55), the Strudel docs pack (#56), the agent loop and eval (#65), and the web client (`enhancement/54-create-agent-web`). The app uses prompt v4, which adds the [Streusel code standard](../code-standard/README.md) (#68). Task brief: [tasks/create-agent-tools/task-brief.md](../../../../tasks/create-agent-tools/task-brief.md)
+> **Status:** Implemented ([#54](https://github.com/wygarner/streusel/issues/54)): Markdown prompts (#55), the Strudel docs pack (#56), the agent loop and eval (#65), and the web client (`enhancement/54-create-agent-web`). The app uses prompt v9: it includes the [Streusel code standard](../code-standard/README.md) (#68), labelled and stricter change explanations (#180, #192), and the playlist layout contract (#221). Task brief: [tasks/create-agent-tools/task-brief.md](../../../../tasks/create-agent-tools/task-brief.md)
 > **Brief:** [tasks/create-agent-tools/product-brief.md](../../../../tasks/create-agent-tools/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46, the Chat tab), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41), [Saved tracks](../saved-tracks/README.md) (#40)
 
