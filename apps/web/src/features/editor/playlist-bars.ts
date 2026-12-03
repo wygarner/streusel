@@ -16,6 +16,7 @@ import {
 } from '@codemirror/view';
 import { addLane, copyBars, insertBars, type CopiedBars } from './playlist-edit';
 import { playlistField, type PlaylistSection } from './playlist-section';
+import { layoutField } from './playlist-scroll';
 
 /**
  * Selecting bars across every row, copying them and paste-inserting them, the right-click menu and
@@ -262,10 +263,11 @@ class PlaylistBarsPlugin {
   }
 
   update(u: ViewUpdate) {
+    // Only when the selection or the header itself changes: not on every keystroke.
     if (
       u.startState.field(barsField) !== u.state.field(barsField) ||
-      u.docChanged ||
-      u.viewportChanged
+      (u.state.field(barsField) &&
+        u.startState.field(layoutField, false) !== u.state.field(layoutField, false))
     )
       this.shadeHeader();
   }
