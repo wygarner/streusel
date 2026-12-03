@@ -456,17 +456,6 @@ test('hovering a step letter lists its lane clips; drilling reaches instruments 
   const rows = laneCard.locator('.cm-laneCard-row');
   await expect(rows).toHaveText([/^s\s*snareBuild\s*line 3$/, /^t\s*tomFill\s*line 4$/]);
   await expect(rows.first()).toHaveAttribute('aria-current', 'true');
-  // The card uses the app's card colours, like the definition card, not CodeMirror's light tooltip.
-  const colours = await laneCard.evaluate((c) => {
-    const box = getComputedStyle(c.parentElement!).backgroundColor;
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = 'var(--card)';
-    document.body.append(probe);
-    const card = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return { box, card };
-  });
-  expect(colours.box).toBe(colours.card);
 
   // The pointer can travel into the card; it stays open.
   const box = (await rows.first().boundingBox())!;
@@ -555,4 +544,27 @@ test('the lane card closes on typing and scrolling, and the Hover docs toggle tu
   await hover();
   await page.waitForTimeout(800);
   await expect(laneCard).toHaveCount(0);
+});
+
+test.describe('in dark mode', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('the lane card uses the app card colours, like the definition card', async ({ page }) => {
+    await open(page, playlistTrack());
+    await toPlaylist(page);
+    const { x, y } = await rowLetter(page, 'fills', 's');
+    await page.mouse.move(x, y);
+    const laneCard = page.getByTestId('lane-card');
+    await expect(laneCard).toBeVisible();
+    const colours = await laneCard.evaluate((c) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--card)';
+      c.closest('.cm-editor')!.append(probe);
+      const card = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { box: getComputedStyle(c).backgroundColor, card };
+    });
+    expect(colours.box).toBe(colours.card);
+    expect(colours.box).not.toBe('rgb(245, 245, 245)');
+  });
 });
