@@ -27,7 +27,7 @@ import { hoverDocsBase, hoverDocsPointer, type HoverDocsHandlers } from './hover
 import { findWidget } from './find-widget';
 import { playbackHighlights, setHighlights } from './playback-highlights';
 import { streuselHighlighting } from './highlight-style';
-import { markHeadings } from './mark-headings';
+import { markHeadings, markSectionFolding } from './mark-headings';
 import { minimap as minimapExtension } from './minimap';
 import { AddLaneDialog, PlaylistMenu } from './PlaylistMenu';
 import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } from './playlist-bars';
@@ -304,6 +304,8 @@ export function CodeEditor({
       // Comment and name colours from design tokens (#197); replaces basicSetup's fallback style.
       streuselHighlighting(),
       markHeadings(),
+      // MARK headings' sections fold from the gutter or Ctrl+Shift+[ / Cmd+Alt+[ (basicSetup's fold gutter and keymap).
+      markSectionFolding(),
       stickyDefinition(),
       codeNavigation(),
       minimapCompartment.current.of(minimapRef.current ? minimapExtension() : []),
