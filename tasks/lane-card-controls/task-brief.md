@@ -235,5 +235,5 @@ None needed. Nothing is persisted. The Loop setting lives in component state onl
 |---|---|---|---|
 | `enhancement/219-lane-card-controls` | #220 | Spec §10, product brief | merged |
 | `docs/219-lane-card-controls-task-brief` | #223 | This task brief | merged |
-| `enhancement/219-lane-card-editing` | (PR A) | PR A (A1–A6); Part of #219. Adds `@codemirror/commands` as a direct dependency (already bundled through `codemirror`) for `undo`/`redo` | in review |
+| `enhancement/219-lane-card-editing` | #224 | PR A (A1–A6); Part of #219. Adds `@codemirror/commands` as a direct dependency (already bundled through `codemirror`) for `undo`/`redo` | in review |
 | `enhancement/219-lane-card-audition` | — | PR B (B1–B7); closes #219. Branches from `develop` after PR A merges | planned |
