@@ -1,7 +1,7 @@
 # Create editor: one playlist object with a scrollable, bar-aware playlist section
 
 **Issue:** [#221](https://github.com/wygarner/streusel/issues/221)  
-**Status:** Editor section (§2–§6) implemented in PR 1 of #221. The Create agent (§7) follows in PR 2. Bars line up when steps are separated by single spaces, which the agent and the editor's commands always write; extra spaces typed by hand shift only their own row. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md), task brief: [tasks/create-playlist-section/task-brief.md](../../../../tasks/create-playlist-section/task-brief.md)  
+**Status:** Editor section (§2–§6) implemented in merged PR [#225](https://github.com/wygarner/streusel/pull/225) (`b960892`). The Create agent (§7) follows in PR 2 and closes #221. Bars line up when steps are separated by single spaces, which the agent and the editor's commands always write; extra spaces typed by hand shift only their own row. Product brief: [tasks/create-playlist-section/product-brief.md](../../../../tasks/create-playlist-section/product-brief.md), task brief: [tasks/create-playlist-section/task-brief.md](../../../../tasks/create-playlist-section/task-brief.md)
 **Builds on:** [Create editor navigation](../create-editor-navigation/README.md) §2 (`// MARK:` headings), §3 (pinned definition line), §8 (lanes tables and playlist pages, #206) and §9 (step cards, #213); [Playback highlighting](../playback-highlighting/README.md) (#97); [Create agent](../create-agent/README.md) (#54)
 
 ## User problem and outcome
@@ -37,7 +37,7 @@ A **playlist track** has these four `// MARK:` sections (editor navigation §2),
 
 1. **`// MARK: PLAYLIST`**: exactly **one** playlist object (a playlist page as defined in editor navigation §8).
 2. **`// MARK: LANES`**: the lanes table, with one entry per lane: `name: { color, clips }`.
-3. **`// MARK: CLIPS`**: the named clips and instruments that lanes play.
+3. **`// MARK: CLIPS`**: the named clips that lanes play, written as hoisted `function` declarations rather than `const` declarations. This lets the earlier lanes table refer to them without making the track fail when it plays.
 4. **`// MARK: ENGINE`**: the code that plays the playlist through the lanes. It ends with the one expression that plays the track.
 
 - Strudel metadata comment tags and the tempo line (`setcpm(…)`) may come before `// MARK: PLAYLIST`. *(Assumption: this keeps the code standard's header and tempo at the top.)*
@@ -108,6 +108,7 @@ The **playlist section** is the playlist object in a track that has exactly one 
 *Decided 2026-12-03 (operator): the agent writes this layout.*
 
 - When the Create agent writes a **new arranged track** in the playlist layout, it writes **one** playlist object, a `section` row when the song has sections, and the four `// MARK:` sections in the order **PLAYLIST → LANES → CLIPS → ENGINE**, with the steps of each bar lined up in columns.
+- It writes named clips in `// MARK: CLIPS` as `function` declarations. It does not move CLIPS above LANES: the declared section order is part of the layout.
 - When it **edits** a track that already follows this layout, it keeps the layout: one playlist object, the same section order, and every lane's row the same length when it changes the arrangement.
 - It does **not** restructure a track in another layout (several playlist objects, for example) unless the user asks. When asked, it merges the pages into one playlist object, adding a `section` row from the old page names.
 - Short loops without an arrangement don't need the playlist layout. The rest of the code standard (#68) still applies.
@@ -144,7 +145,7 @@ The Create agent change only alters the instructions the agent follows. What rea
 12. Lane rows alternate in tint in both themes, with text at ≥ 4.5:1 contrast. Playback highlights of playlist cells, change marks, the active line, the selection and bar selection stay visible.
 13. Playback highlighting of the current bar's cells in every playing lane (#97) still works inside the scrolled, non-wrapping section.
 14. Typing, sliders, hover docs, §8 lane jumps, §9 step cards, find, the minimap and the pinned line keep working, inside the section and outside it. A 500-line track with a 128-bar, 12-lane playlist scrolls and types without visible lag.
-15. A new arranged track written by the Create agent has exactly one playlist object, a `section` row when it has sections, aligned columns, and `// MARK:` sections in the order PLAYLIST, LANES, CLIPS, ENGINE. Agent edits to such a track keep that layout, with all rows the same length. The agent restructures a multi-page track only when asked.
+15. A new arranged track written by the Create agent has exactly one playlist object, a `section` row when it has sections, aligned columns, and `// MARK:` sections in the order PLAYLIST, LANES, CLIPS, ENGINE. Named clips are hoisted `function` declarations, so lanes can refer to them before the CLIPS section and the resulting track plays without a temporal-dead-zone error. Agent edits to such a track keep that layout, with all rows the same length. The agent restructures a multi-page track only when asked.
 16. Nothing in this feature evaluates code, or logs, stores or sends lane names, section names, copied bars or code.
 
 ## Open product decisions
