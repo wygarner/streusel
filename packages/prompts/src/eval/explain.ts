@@ -15,7 +15,7 @@ export const MAX_MENTION_WORDS = 15;
 /** Check 21 diagnostics (Q8): the most failing quotes the eval report shows. */
 export const MAX_FAILING_QUOTES = 3;
 /** The versions scored with the v8 rules (Q3–Q6′ and Q9 of the #192 task brief). */
-const STRICT_VERSIONS: readonly string[] = ['v8'];
+const STRICT_VERSIONS: readonly string[] = ['v8', 'v9'];
 
 export interface ExplainOptions {
   /** The reply's message text (outside the blocks). */

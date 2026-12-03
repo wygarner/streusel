@@ -49,12 +49,14 @@ export interface ChatFixture extends FixtureBase {
    * v7's rules forbid, such as a labelled quote of replaced code; earlier versions still get the code checks.
    */
   explainFrom?: 'v8';
-  /** Known-good v7 and v8 reply for fixtures with `explain`: the change with its explanation. */
+  /** Known-good v7+ reply for fixtures with `explain`: the change with its explanation. */
   explainReference?: string;
   /** Check 23 doesn't apply: the user asked for a detailed explanation. */
   detail?: boolean;
   /** No-repeat check: functions or ideas explained earlier in `turns`, not to be explained again. */
   explained?: string[];
+  /** Checks 25–28 (#221), from v9: the one-object playlist layout. */
+  playlist?: 'new' | 'edit' | 'merge';
 }
 
 /** v3 only: a Create agent turn, with fixture data behind its tools (task brief A19). */
@@ -90,9 +92,9 @@ export const referenceOf = (f: Fixture, version: string): string => {
 };
 
 /** Versions whose known-good reply to a targeted fixture is `editReference` (v7 falls back to it). */
-const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7', 'v8'];
+const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9'];
 /** Versions whose known-good reply to an `explain` fixture is `explainReference` (one reply for both). */
-const EXPLAIN_REFERENCE_VERSIONS: readonly string[] = ['v7', 'v8'];
+const EXPLAIN_REFERENCE_VERSIONS: readonly string[] = ['v7', 'v8', 'v9'];
 
 export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 

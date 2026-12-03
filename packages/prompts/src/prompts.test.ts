@@ -62,6 +62,7 @@ import {
   SYSTEM_V6,
   SYSTEM_V7,
   SYSTEM_V8,
+  SYSTEM_V9,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -356,12 +357,12 @@ describe('eval fixtures and checks', () => {
     },
   );
 
-  it('scores agent and chat fixtures against v7 and v8 separately (#180, #192)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v7', 'v8']);
+  it('scores agent and chat fixtures against v8 and v9 separately (#192, #221)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v8', 'v9']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v7', 'v8']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v7', 'v8']);
+    expect(versionsOf(agent)).toEqual(['v8', 'v9']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v8', 'v9']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -645,6 +646,65 @@ describe('SYSTEM_V8 (v7 with stricter explanation rules, #192)', () => {
   });
 });
 
+describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V9)).toBe(
+      'ba3fbad738f0c9bd412c6d98617f68e9db5cd6f1b20a347b0ce8412cacf3d872',
+    );
+  });
+
+  it('keeps v8 and adds the arranged-track playlist contract', () => {
+    expect(SYSTEM_V9.replace(/\n\n# Playlist layout[\s\S]*?\n\n# Tools/, '\n\n# Tools')).toBe(
+      SYSTEM_V8,
+    );
+    for (const rule of [
+      'PLAYLIST`: exactly one playlist object',
+      'PLAYLIST → LANES → CLIPS → ENGINE',
+      'hoisted `function` declaration',
+      '`clips[cell]()`',
+      'Do not merge a multi-page playlist',
+    ])
+      expect(SYSTEM_V9).toContain(rule);
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V9.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('checks 25–28 reject the wrong shape, const clips and an over-broad edit', async () => {
+    const fixtures = loadFixtures();
+    const newTrack = fixtures.find((f) => f.id === 'agent-playlist-new')!;
+    const edit = fixtures.find((f) => f.id === 'agent-playlist-edit')!;
+    const score = (fixture: typeof newTrack, reply: string) =>
+      scoreOutput(fixture, reply, { catalog: loadCatalog(), version: 'v9' });
+
+    const good = await score(newTrack, referenceOf(newTrack, 'v9'));
+    expect(good.playlist).toEqual({ one: true, order: true, playable: true, targeted: null });
+
+    const constClip = referenceOf(newTrack, 'v9').replace(
+      'function bassLine() { return note("a1*4").s("sawtooth") }',
+      'const bassLine = () => note("a1*4").s("sawtooth")',
+    );
+    expect((await score(newTrack, constClip)).playlist?.playable).toBe(false);
+
+    const wrongOrder = referenceOf(newTrack, 'v9')
+      .replace('// MARK: LANES', '// MARK: TEMP')
+      .replace('// MARK: CLIPS', '// MARK: LANES')
+      .replace('// MARK: TEMP', '// MARK: CLIPS');
+    expect((await score(newTrack, wrongOrder)).playlist?.order).toBe(false);
+
+    const uneven = referenceOf(newTrack, 'v9').replace(
+      'bass:    "- - - - b b b b"',
+      'bass:    "- - - - b b b"',
+    );
+    expect((await score(newTrack, uneven)).playlist?.playable).toBe(false);
+
+    const broad = `${referenceOf(edit, 'v9')}\n<edit label="clip gain">\n<old>\nfunction drumGroove() { return s("bd*4") }\n</old>\n<new>\nfunction drumGroove() { return s("bd*4").gain(0.8) }\n</new>\n</edit>`;
+    expect((await score(edit, broad)).playlist?.targeted).toBe(false);
+  });
+});
+
 describe('parseChatReply', () => {
   it('a reply with no block changes nothing', () => {
     expect(parseChatReply('It runs at 110 BPM.')).toEqual({
@@ -832,20 +892,20 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v8 by default, v7 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v9 by default, v8 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v8');
+    expect(AGENT_PROMPT_VERSION).toBe('v9');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v7').request).toEqual({
-      promptVersion: 'v7',
+    expect(buildAgentRequest(input, 'v8').request).toEqual({
+      promptVersion: 'v8',
       messages: chat.messages,
     });
   });
 
-  it('v4 to v7 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v9 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
@@ -854,6 +914,7 @@ describe('agent request (v3, #54)', () => {
       ['v6', SYSTEM_V6],
       ['v7', SYSTEM_V7],
       ['v8', SYSTEM_V8],
+      ['v9', SYSTEM_V9],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -875,7 +936,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V8, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V9, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([
@@ -916,6 +977,9 @@ describe('agent eval fixtures and checks (#54, A19)', () => {
       'agent-harmony-251',
       'agent-keep-sounds',
       'agent-melody-over-chords',
+      'agent-playlist-edit',
+      'agent-playlist-merge',
+      'agent-playlist-new',
       'agent-reuse-track',
       'agent-song-adapt',
       'agent-standard-add-pianoroll',

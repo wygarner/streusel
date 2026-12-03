@@ -99,6 +99,8 @@ function versionTable(version: string, rows: Row[]): string[] {
   if (editCol) head.push('Targeted');
   const explainCol = rows.some((r) => r.score?.explain);
   if (explainCol) head.push('Explained');
+  const playlistCol = rows.some((r) => r.score?.playlist);
+  if (playlistCol) head.push('One playlist', 'MARK order', 'Playable layout', 'Edit kept');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -166,6 +168,15 @@ function versionTable(version: string, rows: Row[]): string[] {
               e.failingQuotes.length ? `: ${e.failingQuotes.map(cellQuote).join(' · ')}` : ''
             }`
           : '–',
+      );
+    }
+    if (playlistCol) {
+      const p = r.score?.playlist;
+      cells.push(
+        p ? mark(p.one) : '–',
+        p ? mark(p.order) : '–',
+        p ? mark(p.playable) : '–',
+        p ? mark(p.targeted) : '–',
       );
     }
     cells.push(notes);
