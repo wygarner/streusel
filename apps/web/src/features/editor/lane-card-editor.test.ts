@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { SliderSpec } from '../../protocol/player';
 import { definitionCard } from './definition-card';
 import { diff, laneCardEdit } from './lane-card-editor';
+import { playbackHighlights, setHighlights } from './playback-highlights';
 import { closeLaneCard, laneCard, laneCardField, openLaneCard } from './lane-card';
 import {
   setSliders,
@@ -47,6 +48,7 @@ function make(doc = DOC) {
       javascript(),
       history(),
       sliderWidgets(handlers),
+      playbackHighlights(),
       definitionCard(),
       laneCard({ sliders: handlers }),
     ],
@@ -269,6 +271,38 @@ describe('sliders in the lane card (#219, criterion 32)', () => {
     expect(v.state.field(sliderField)[0]).toMatchObject({ from: offset, to: offset + 3 });
     expect(c.state.field(sliderField)[0]).toMatchObject({ from: offset, to: offset + 3 });
     expect(v.state.field(laneCardField)).not.toBeNull();
+  });
+});
+
+describe('audition controls in the card (#219)', () => {
+  it('has Play on each clip row and on the clip’s own level, but not on an instrument', () => {
+    const v = make();
+    openLaneCard(v, at(v, 5, ' s ') + 1);
+    const plays = () => [...card()!.querySelectorAll<HTMLElement>('.cm-laneCard-play')];
+    expect(plays().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Play snareBuild',
+      'Play tomFill',
+    ]);
+    expect(card()!.querySelector('.cm-laneCard-loop')!.getAttribute('aria-pressed')).toBe('false');
+    rows()[0]!.click();
+    expect(plays().map((b) => b.getAttribute('aria-label'))).toEqual(['Play snareBuild']);
+    rows()[0]!.click(); // drums
+    expect(plays()).toEqual([]);
+  });
+
+  it('shows the playing clip’s highlights inside the card’s code', () => {
+    const v = make();
+    const c = openSnareBuild(v);
+    const from = DOC.indexOf('x*4');
+    v.dispatch({
+      effects: setHighlights.of({ evalId: 'e1', code: DOC, ranges: [[from, from + 1]] }),
+    });
+    const marks: string[] = [];
+    c.state.facet(EditorView.decorations).forEach((d) => {
+      if (typeof d === 'function') return;
+      d.between(0, c.state.doc.length, (a, b) => void marks.push(c.state.sliceDoc(a, b)));
+    });
+    expect(marks).toContain('x');
   });
 });
 

@@ -521,7 +521,8 @@ test('a slider in the lane card drives the playing track and rewrites the main c
   const slider = card.locator('.cm-strudel-slider input');
   await expect(slider).toHaveCount(1);
   const sliderId = (await slider.getAttribute('data-slider-id'))!;
-  const s = (await slider.boundingBox())!;
+  // The card is a tooltip: it moves to stay in view as its content widens. Drag once it has settled.
+  const s = await settledBox(slider);
   await page.mouse.move(s.x + 2, s.y + s.height / 2);
   await page.mouse.down();
   await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });
@@ -693,4 +694,171 @@ test('with many sliders, a drag follows the pointer and the thumb ends on the nu
   const final = await literal();
   expect(final).toBe(seen.at(-1));
   expect(Number(await slider.inputValue())).toBe(final);
+});
+
+// ── Auditioning a clip from the lane card (#219, spec §10) ────────────────────────────────────────
+
+/** Hovers step `step` in the playlist row on the line starting with `prefix`, and returns the card. */
+async function hoverStep(page: Page, prefix: string, step: string) {
+  const main = page.locator('.cm-content').first();
+  const at = await main.evaluate(
+    (root, [p, s]) => {
+      const line = [...root.querySelectorAll('.cm-line')].find((l) =>
+        l.textContent!.startsWith(p),
+      )!;
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      const text = line.textContent!;
+      const quote = text.indexOf('"');
+      const word = new RegExp(`\\b${s}\\b`).exec(text.slice(quote + 1))!;
+      let offset = quote + 1 + word.index;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const len = node.textContent!.length;
+        if (offset < len) {
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(node, offset + 1);
+          const r = range.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        offset -= len;
+      }
+      throw new Error('no step');
+    },
+    [prefix, step] as const,
+  );
+  await page.mouse.move(at.x, at.y);
+  const card = page.getByTestId('lane-card');
+  await expect(card).toBeVisible();
+  return card;
+}
+
+/** The element's box once it has stopped moving (two reads 100 ms apart agree). */
+async function settledBox(locator: Locator): Promise<Box> {
+  let last = '';
+  let box: Box | null = null;
+  await expect
+    .poll(
+      async () => {
+        box = await locator.boundingBox();
+        const now = JSON.stringify(box);
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+  return box!;
+}
+
+const AUDITION_TRACK = [
+  'setcpm(240/4)', // one bar is one second
+  'const lead = note("c3 e3").s("sawtooth").lpf(slider(800, 100, 4000, 10))',
+  'const pad = note("g2").s("triangle")',
+  'const page = { tune: "x y" }',
+  'const lanes = { tune: { clips: { x: lead, y: pad } } }',
+  'stack(lead, pad)',
+].join('\n');
+
+/** Starts audio with the track's Play (the browser may want a click in the player), then stops. */
+async function unlockAudio(page: Page) {
+  await play(page);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
+}
+
+test('a clip auditions alone from the lane card: once, looped, paused, and stopped by Escape (#219)', async ({
+  page,
+}) => {
+  await setEditor(page, AUDITION_TRACK);
+  await unlockAudio(page);
+  const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
+
+  let card = await hoverStep(page, 'const page', 'x');
+  await card.getByRole('button', { name: 'Play lead' }).click();
+  await expect(status).toHaveText('Playing clip lead');
+  // The seek bar shows the track stopped, and the toolbar offers Play, not Update.
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  // Loop is off: one bar, then it stops by itself.
+  await expect(status).toHaveText('Ready', { timeout: 5_000 });
+  await expect(card.getByRole('button', { name: 'Play lead' })).toBeVisible();
+
+  // Loop on: it keeps going.
+  await card.getByRole('button', { name: 'Loop' }).click();
+  await expect(card.getByRole('button', { name: 'Loop' })).toHaveAttribute('aria-pressed', 'true');
+  await card.getByRole('button', { name: 'Play lead' }).click();
+  await expect(status).toHaveText('Playing clip lead');
+  await page.waitForTimeout(2_500);
+  await expect(status).toHaveText('Playing clip lead');
+
+  await card.getByRole('button', { name: 'Pause lead' }).click();
+  await expect(status).toHaveText('Paused clip lead');
+  await card.getByRole('button', { name: 'Play lead' }).click();
+  await expect(status).toHaveText('Playing clip lead');
+
+  // Closing the card stops it.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(status).toHaveText('Ready');
+
+  // Loop is remembered while Create is open; the track's Play ends an audition.
+  card = await hoverStep(page, 'const page', 'y');
+  await expect(card.getByRole('button', { name: 'Loop' })).toHaveAttribute('aria-pressed', 'true');
+  await card.getByRole('button', { name: 'Play pad' }).click();
+  await expect(status).toHaveText('Playing clip pad');
+  await play(page);
+  await expect(status).toHaveText('Playing');
+});
+
+test('during an audition, sliders show in the editor and the card and drive it without a restart (#219)', async ({
+  page,
+}) => {
+  await setEditor(page, AUDITION_TRACK);
+  await unlockAudio(page);
+  const main = page.locator('.cm-content').first();
+  const card = await hoverStep(page, 'const page', 'x');
+  await card.getByRole('button', { name: 'Loop' }).click();
+  await card.locator('.cm-laneCard-row').first().click();
+  await card.getByRole('button', { name: 'Play lead' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Track' }).getByRole('status')).toHaveText(
+    'Playing clip lead',
+  );
+  // The audition's slider positions map back to the document, in the editor and in the card.
+  await expect(main.locator('.cm-strudel-slider input').first()).toBeVisible();
+  const slider = card.locator('.cm-strudel-slider input');
+  await expect(slider).toHaveCount(1);
+  const sliderId = (await slider.getAttribute('data-slider-id'))!;
+  const before = await page.evaluate(() =>
+    (window as unknown as { __playerMessages: string[] }).__playerMessages.join(','),
+  );
+  // The card is a tooltip: it moves to stay in view as its content widens. Drag once it has settled.
+  const s = await settledBox(slider);
+  await page.mouse.move(s.x + 2, s.y + s.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const literal = Number(/slider\((\d+(?:\.\d+)?)/.exec(await main.innerText())![1]);
+  expect(literal).toBeGreaterThan(800);
+  await expect
+    .poll(() =>
+      page
+        .frameLocator(PLAYER)
+        .locator('body')
+        .evaluate(
+          (_body, id) =>
+            (
+              globalThis as unknown as {
+                sliderWithID: (id: string, v: number) => { firstCycle(): { value: unknown }[] };
+              }
+            )
+              .sliderWithID(id, -1)
+              .firstCycle()[0]!.value,
+          sliderId,
+        ),
+    )
+    .toBe(literal);
+  const after = await page.evaluate(() =>
+    (window as unknown as { __playerMessages: string[] }).__playerMessages.join(','),
+  );
+  expect(after).toBe(before);
 });

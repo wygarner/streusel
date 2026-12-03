@@ -3,7 +3,7 @@ import * as miniModule from '@strudel/mini';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { songCycle } from '../protocol/loop';
 import { trackClock } from './clock';
-import { looped, setLoop } from './loop';
+import { bounded, looped, setLoop, setUntil } from './loop';
 import { hasTicked, heldCycle, isStarted, seekTo, startFrom } from './transport';
 
 // Strudel's own scheduler on a clock moved by hand: these fields are internals an upgrade could change.
@@ -144,6 +144,37 @@ describe('transport (#173)', () => {
       expect(heldCycle(bad)).toBeNull();
       expect(isStarted(bad)).toBe(false);
     }
+  });
+});
+
+describe('an audition played once (#219)', () => {
+  it('starts nothing at or after until, whatever the loop', () => {
+    setLoop({ start: 0, end: 1 });
+    const p = bounded(looped(mini('a b') as core.Pattern)) as unknown as {
+      queryArc(b: number, e: number): Hap[];
+    };
+    const list = (b: number, e: number) =>
+      p.queryArc(b, e).map((h) => `${h.whole.begin.valueOf()}${String(h.value)}`);
+    setUntil(1);
+    expect(list(0, 3)).toEqual(['0a', '0.5b']);
+    // Looping again from the middle of the second pass: that pass ends at 2.
+    setUntil(2);
+    expect(list(1.5, 3)).toEqual(['1.5b']);
+    setUntil(null);
+    expect(list(0, 2)).toEqual(['0a', '0.5b', '1a', '1.5b']);
+    setLoop(null);
+  });
+
+  it('on the real scheduler, one pass of a one-bar loop is heard and no more', async () => {
+    setLoop({ start: 0, end: 1 });
+    setUntil(1);
+    await scheduler.setPattern(bounded(looped(mini('a b c d') as core.Pattern)));
+    startFrom(scheduler, 0);
+    await scheduler.start();
+    run(10);
+    expect(events.map((e) => String(e.value))).toEqual(['a', 'b', 'c', 'd']);
+    setUntil(null);
+    setLoop(null);
   });
 });
 

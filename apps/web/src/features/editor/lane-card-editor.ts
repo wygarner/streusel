@@ -5,14 +5,18 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  StateEffect,
+  StateField,
   Transaction,
   type ChangeSpec,
   type Extension,
   type StateCommand,
 } from '@codemirror/state';
 import {
+  Decoration,
   drawSelection,
   EditorView,
+  type DecorationSet,
   keymap,
   lineNumbers,
   type Command,
@@ -20,6 +24,7 @@ import {
 } from '@codemirror/view';
 import { streuselHighlighting } from './highlight-style';
 import type { Range } from './lane-targets';
+import { highlightField } from './playback-highlights';
 import {
   replaceSliders,
   sliderEdit,
@@ -69,6 +74,30 @@ export const cardScrollHold: Extension = EditorView.scrollHandler.of((view) => {
   return true;
 });
 
+/** The main editor's playback highlights inside the card's range, in the card's positions (#219). */
+const setMirror = StateEffect.define<DecorationSet>();
+const mirrorField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    let next = marks.map(tr.changes);
+    for (const e of tr.effects) if (e.is(setMirror)) next = e.value;
+    return next;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+const playing = Decoration.mark({ class: 'cm-strudel-playing' });
+
+/** The main view's highlight marks between `range`, shifted into the card. */
+function marksIn(main: EditorState, range: Range): DecorationSet {
+  const marks = main.field(highlightField, false)?.decorations;
+  if (!marks) return Decoration.none;
+  const out = [];
+  for (let it = marks.iter(range.from); it.value && it.from < range.to; it.next())
+    if (it.to <= range.to && it.from >= range.from)
+      out.push(playing.range(it.from - range.from, it.to - range.from));
+  return Decoration.set(out, true);
+}
+
 /** A history command run on the main view from the card (one undo history, spec §10). */
 function onMain(main: EditorView, command: StateCommand): Command {
   return () =>
@@ -99,6 +128,7 @@ export class BoundEditor {
   private numbers = new Compartment();
   private firstLine: number;
   private lastSliders: readonly PlacedSlider[] | undefined;
+  private lastMarks: DecorationSet | undefined;
   private gone = false;
 
   constructor(
@@ -117,8 +147,11 @@ export class BoundEditor {
       dispatchTransactions: (trs, view) => this.dispatch(trs, view),
     });
     this.view.dom.dataset.testid = 'lane-card-code';
+    this.lastMarks = main.state.field(highlightField, false)?.decorations;
     const sliders = slidersIn(main.state, range);
-    if (sliders.length) this.view.dispatch({ effects: replaceSliders.of(sliders) });
+    this.view.dispatch({
+      effects: [replaceSliders.of(sliders), setMirror.of(marksIn(main.state, range))],
+    });
   }
 
   /** Where the definition is in the main document now. */
@@ -150,6 +183,7 @@ export class BoundEditor {
       javascript(),
       streuselHighlighting(),
       sliderWidgets(this.options.sliders),
+      mirrorField,
       EditorView.lineWrapping,
       this.readOnly.of(EditorState.readOnly.of(main.state.readOnly)),
       EditorView.contentAttributes.of({ 'aria-label': 'Definition code' }),
@@ -228,6 +262,11 @@ export class BoundEditor {
     if (catchUp || sliders !== this.lastSliders) {
       this.lastSliders = sliders;
       effects.push(replaceSliders.of(slidersIn(u.state, this.range)));
+    }
+    const marks = u.state.field(highlightField, false)?.decorations;
+    if (catchUp || marks !== this.lastMarks) {
+      this.lastMarks = marks;
+      effects.push(setMirror.of(marksIn(u.state, this.range)));
     }
     // Undo/redo leave the cursor at the end of what they changed, as in any editor.
     const history = u.transactions.some((t) => t.isUserEvent('undo') || t.isUserEvent('redo'));

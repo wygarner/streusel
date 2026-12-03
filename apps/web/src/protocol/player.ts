@@ -172,13 +172,26 @@ export const ParentToPlayer = z.discriminatedUnion('type', [
     from: cycle.optional(),
     /** The section to loop. Like `from`, ignored when a track is already playing. */
     loop: loop.optional(),
+    /**
+     * Stop when the clock reaches this cycle, answering `stopped` with this id (#219: a clip audition
+     * played once). Nothing at or after it starts.
+     */
+    until: cycle.optional(),
   }),
   /** Holds Create's playing track (#173), answered by `paused`. A player with none ignores it. */
   z.object({ v, type: z.literal('pause') }),
   /** Moves Create's playing track to a cycle, without re-evaluating (#173). */
   z.object({ v, type: z.literal('seek'), cycle, loop: loop.nullable() }),
-  /** Loops a section of Create's playing track from where it is, or stops looping. */
-  z.object({ v, type: z.literal('loop'), loop: loop.nullable() }),
+  /**
+   * Loops a section of Create's playing track from where it is, or stops looping. `until` (#219) sets
+   * (a cycle) or clears (null) where it stops; left out, it is unchanged.
+   */
+  z.object({
+    v,
+    type: z.literal('loop'),
+    loop: loop.nullable(),
+    until: cycle.nullable().optional(),
+  }),
   z.object({ v, type: z.literal('preview'), id, group: GroupId, name: SoundName }),
   z.object({ v, type: z.literal('stop') }),
   /** A dragged slider's new value. Create's player only; the preview players ignore it. */

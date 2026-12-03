@@ -129,7 +129,15 @@ export function PatternPanel({
     setSlider,
     subscribeHighlights,
     trackClock,
+    audition,
+    auditionError,
+    playAudition,
+    pauseAudition,
+    setAuditionLoop,
+    stopAudition,
   } = usePlayer();
+  // The lane card's Loop (#219): off at first, kept while Create is open, never stored.
+  const [auditionLoop, setAuditionLoopState] = useState(false);
   const showingVisual = visual && status.kind !== 'audio_blocked';
   useLayoutEffect(() => onVisualChange?.(showingVisual), [showingVisual, onVisualChange]);
   const dock = useDockRect(visualSlot);
@@ -238,7 +246,7 @@ export function PatternPanel({
     }
   };
 
-  const statusText: Record<typeof status.kind, string> = {
+  const statusText: Record<Exclude<typeof status.kind, 'audition'>, string> = {
     loading: 'Loading the player…',
     ready: 'Ready',
     starting: 'Starting…',
@@ -247,6 +255,13 @@ export function PatternPanel({
     audio_blocked: 'Your browser needs a click inside the player to start audio.',
     error: 'The pattern has an error.',
   };
+  const statusLine =
+    status.kind === 'audition'
+      ? `${status.paused ? 'Paused' : 'Playing'} clip ${status.name}`
+      : statusText[status.kind];
+  // Where Create's Play is disabled, so is the lane card's (#219), with the same reason.
+  const auditionDisabled =
+    status.kind === 'loading' ? 'The player is loading.' : (playDisabledReason ?? null);
 
   const desktop = useIsDesktop();
   const editor = (
@@ -268,6 +283,22 @@ export function PatternPanel({
       onOpenReference={onOpenReference}
       onMarksChange={onMarksChange}
       minimap={desktop}
+      audition={{
+        state: audition,
+        error: auditionError,
+        loop: auditionLoop,
+        disabled: auditionDisabled,
+        play: (req) => {
+          onPlay?.();
+          playAudition({ ...req, loop: auditionLoop });
+        },
+        pause: pauseAudition,
+        stop: stopAudition,
+        setLoop: (on) => {
+          setAuditionLoopState(on);
+          setAuditionLoop(on);
+        },
+      }}
     />
   );
 
@@ -314,7 +345,7 @@ export function PatternPanel({
         </Button>
         {trailing}
         <span className="ml-auto text-sm text-muted-foreground" role="status">
-          {notice ?? statusText[status.kind]}
+          {notice ?? statusLine}
         </span>
       </div>
 

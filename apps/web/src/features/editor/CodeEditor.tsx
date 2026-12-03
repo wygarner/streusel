@@ -34,7 +34,14 @@ import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } fro
 import { playlistScroll } from './playlist-scroll';
 import { stickyDefinition } from './sticky-definition';
 import { definitionCard } from './definition-card';
-import { laneCard } from './lane-card';
+import {
+  auditionViewField,
+  laneCard,
+  setAuditionView,
+  type AuditionHandlers,
+  type AuditionView,
+} from './lane-card';
+import type { AuditionState } from '../player/usePlayer';
 import { codeNavigation } from './go-to-definition';
 import {
   formatSliderValue,
@@ -81,6 +88,15 @@ export interface EditorHandle {
   goToMark(id: number): boolean;
   /** Removes every AI change mark. */
   clearMarks(): void;
+}
+
+/** The lane card's audition controls (#219): Create's player state and its requests. */
+export interface AuditionControls extends Omit<AuditionView, 'state'> {
+  state: AuditionState | null;
+  play(request: Parameters<AuditionHandlers['play']>[0]): void;
+  pause(): void;
+  stop(): void;
+  setLoop(on: boolean): void;
 }
 
 /** Where an AI change was marked (#180): one per targeted change, in the order given. */
@@ -131,6 +147,7 @@ export function CodeEditor({
   onOpenReference,
   onMarksChange,
   minimap = true,
+  audition,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -155,6 +172,8 @@ export function CodeEditor({
   onMarksChange?: (ids: readonly number[]) => void;
   /** The minimap on the right (#197). Off at phone width. */
   minimap?: boolean;
+  /** Auditioning clips from the lane card (#219): the player's state, and what the card may ask. */
+  audition?: AuditionControls;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -173,11 +192,20 @@ export function CodeEditor({
   const laneCardSliders: SliderHandlers = {
     drag: (...args) => sliderHandlers.current?.drag(...args),
   };
+  // The lane card's audition requests go to whatever the latest props say (#219).
+  const auditionRef = useRef(audition);
+  auditionRef.current = audition;
+  const laneCardAudition: AuditionHandlers = {
+    play: (request) => auditionRef.current?.play(request),
+    pause: () => auditionRef.current?.pause(),
+    stop: () => auditionRef.current?.stop(),
+    setLoop: (on) => auditionRef.current?.setLoop(on),
+  };
   // Cards on hover (#178 docs, #206 definitions, #213 lane cards): one toggle for all.
   const hoverPointer = () => [
     hoverDocsPointer(hoverHandlers),
     definitionCard(),
-    laneCard({ sliders: laneCardSliders }),
+    laneCard({ sliders: laneCardSliders, audition: laneCardAudition }),
   ];
   const hoverDocsRef = useRef(hoverDocs);
   hoverDocsRef.current = hoverDocs;
@@ -289,6 +317,8 @@ export function CodeEditor({
       hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
       EditorView.lineWrapping,
       readOnly.current.of(EditorState.readOnly.of(false)),
+      // Outside the hover compartment, so it keeps its value while hover cards are toggled.
+      auditionViewField,
       EditorView.contentAttributes.of({ 'aria-label': label }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) {
@@ -389,6 +419,26 @@ export function CodeEditor({
       }),
     });
   }, [sliders]);
+
+  // The player's audition state, for the lane card's buttons (#219). Effect-only, like highlights.
+  const auditionState = audition?.state ?? null;
+  const auditionError = audition?.error ?? null;
+  const auditionLoop = audition?.loop ?? false;
+  const auditionDisabled = audition?.disabled ?? null;
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: setAuditionView.of({
+        state: auditionState && {
+          key: auditionState.key,
+          name: auditionState.name,
+          mode: auditionState.mode,
+        },
+        error: auditionError,
+        loop: auditionLoop,
+        disabled: auditionDisabled,
+      }),
+    });
+  }, [auditionState, auditionError, auditionLoop, auditionDisabled, resetKey]);
 
   // Playback highlights: effect-only transactions, so no history, no onChange and no selection change.
   useEffect(() => {

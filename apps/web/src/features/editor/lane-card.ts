@@ -16,6 +16,7 @@ import {
   type TooltipView,
   type ViewUpdate,
 } from '@codemirror/view';
+import { auditionCode, type Audition } from './audition';
 import { variableAt } from './code-scopes';
 import { goToFooter } from './definition-card';
 import { HOVER_DOCS_DELAY_MS } from './hover-docs';
@@ -120,11 +121,46 @@ type Level =
       target: Range;
       /** The definition was deleted while the card showed it (§10). */
       gone?: true;
+      /** Set on a clip's own level (opened from the lane list): its key, for Play (§10). */
+      clipKey?: string;
     };
 
 /** The slider handlers lane card editors use: the main editor's, set by `laneCard()`. */
 const sliderHandlers = new WeakMap<EditorView, SliderHandlers>();
 const noSliders: SliderHandlers = { drag: () => {} };
+
+// ── Auditions (#219, spec §10) ──────────────────────────────────────────────────────────────────────
+
+/** What the card shows of auditions: set by the editor from Create's player state. */
+export interface AuditionView {
+  /** The clip auditioning now, by the card's key for it (`lane:key`). */
+  state: { key: string; name: string; mode: 'starting' | 'playing' | 'paused' } | null;
+  /** The last audition's error, shown as text in the card. */
+  error: { key: string; message: string } | null;
+  loop: boolean;
+  /** Why Play is disabled (as Create's Play), or null. */
+  disabled: string | null;
+}
+/** What the card can ask of Create's player. */
+export interface AuditionHandlers {
+  play(request: { key: string; name: string; doc: string } & Audition): void;
+  pause(): void;
+  stop(): void;
+  setLoop(on: boolean): void;
+}
+const IDLE: AuditionView = { state: null, error: null, loop: false, disabled: null };
+export const setAuditionView = StateEffect.define<AuditionView>();
+export const auditionViewField = StateField.define<AuditionView>({
+  create: () => IDLE,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setAuditionView)) value = e.value;
+    return value;
+  },
+});
+const auditionHandlers = new WeakMap<EditorView, AuditionHandlers>();
+/** The card's key for a lane's clip: auditions are told apart by it. */
+const auditionKey = (lane: string, clipKey: string) => `${lane}:${clipKey}`;
+const UNPLAYABLE = 'Can’t play this clip on its own';
 
 /** The card's DOM and its drill-down path. Lives as long as the tooltip. */
 class LaneCard implements TooltipView {
@@ -174,6 +210,8 @@ class LaneCard implements TooltipView {
 
   /** Every main-view update: follow edits, and keep the card's editor in line with the document. */
   update(u: ViewUpdate) {
+    if (u.startState.field(auditionViewField, false) !== u.state.field(auditionViewField, false))
+      this.syncControls();
     if (!u.docChanged) {
       this.editor?.mainUpdate(u);
       return;
@@ -206,6 +244,75 @@ class LaneCard implements TooltipView {
     const notice = this.notice();
     if (notice) this.dom.querySelector('.cm-laneCard-body')?.prepend(notice);
     this.dom.querySelector('.cm-laneCard-uses')?.replaceWith(this.nameList(this.view.state, level));
+    this.syncControls();
+  }
+
+  private get audition(): AuditionView {
+    return this.view.state.field(auditionViewField, false) ?? IDLE;
+  }
+
+  /** The lane's clips as the document has them now. */
+  private currentClips(): Clip[] | null {
+    return this.gone ? this.listAgain(this.view.state) : this.step.clips;
+  }
+
+  /** Play or Pause for clip `clipKey` (§10). Its code is built at the moment of pressing. */
+  private togglePlay(clipKey: string) {
+    const handlers = auditionHandlers.get(this.view);
+    const { state: playing, disabled } = this.audition;
+    if (!handlers || disabled) return;
+    const key = auditionKey(this.step.lane, clipKey);
+    if (playing?.key === key && playing.mode !== 'paused') {
+      if (playing.mode === 'playing') handlers.pause();
+      return;
+    }
+    const clip = this.currentClips()?.find((c) => c.key === clipKey);
+    const built = clip && auditionCode(this.view.state, clip);
+    if (!clip || !built) return;
+    handlers.play({
+      key,
+      name: clip.name ?? clip.key,
+      doc: this.view.state.doc.toString(),
+      ...built,
+    });
+  }
+
+  /** A Play/Pause button for a clip, kept in step with the player by `syncControls`. */
+  private playButton(clip: Clip): HTMLButtonElement {
+    const b = this.button('', () => this.togglePlay(clip.key));
+    b.className = 'cm-laneCard-play';
+    b.dataset.auditionKey = auditionKey(this.step.lane, clip.key);
+    b.dataset.clipName = clip.name ?? clip.key;
+    if (!auditionCode(this.view.state, clip)) b.dataset.unplayable = '';
+    return b;
+  }
+
+  /** The buttons and error as the player has them now, updated in place so focus stays put. */
+  private syncControls() {
+    const { state: playing, error, loop, disabled } = this.audition;
+    for (const b of this.dom.querySelectorAll<HTMLButtonElement>('.cm-laneCard-play')) {
+      const mine = playing?.key === b.dataset.auditionKey;
+      const pause = mine && playing!.mode !== 'paused';
+      const label = `${pause ? 'Pause' : 'Play'} ${b.dataset.clipName}`;
+      b.textContent = pause ? '❚❚' : '▶';
+      b.setAttribute('aria-label', label);
+      const unplayable = b.dataset.unplayable !== undefined;
+      // Not disabled while it starts: disabling the focused button would drop focus (togglePlay
+      // ignores the click instead).
+      b.disabled = !!disabled || unplayable;
+      b.setAttribute('aria-busy', String(mine && playing!.mode === 'starting'));
+      b.title = disabled ?? (unplayable ? UNPLAYABLE : label);
+    }
+    const toggle = this.dom.querySelector<HTMLButtonElement>('.cm-laneCard-loop');
+    toggle?.setAttribute('aria-pressed', String(loop));
+    this.dom.querySelector('.cm-laneCard-error')?.remove();
+    if (error?.key.startsWith(`${this.step.lane}:`)) {
+      const box = document.createElement('div');
+      box.className = 'cm-laneCard-error';
+      box.setAttribute('role', 'alert');
+      box.textContent = error.message;
+      this.dom.querySelector('.cm-laneCard-body')?.prepend(box);
+    }
   }
 
   /** "This clip is no longer in the lane" while an edit has removed it (§10). */
@@ -224,6 +331,8 @@ class LaneCard implements TooltipView {
     if (this.refresh !== null) cancelAnimationFrame(this.refresh);
     this.editor?.destroy();
     this.editor = null;
+    // Closing the card stops its audition (spec §10).
+    if (this.audition.state) auditionHandlers.get(this.view)?.stop();
   }
 
   private onKey(e: KeyboardEvent) {
@@ -282,6 +391,7 @@ class LaneCard implements TooltipView {
         goToFooter(this.view, level.target, this.step.from, () => closeLaneCard(this.view)),
       );
     }
+    this.syncControls();
     if (focus) {
       const first = this.dom.querySelector<HTMLElement>(
         '[data-row]:not([aria-disabled]), .cm-definitionCard-go',
@@ -310,6 +420,21 @@ class LaneCard implements TooltipView {
         here.textContent = label;
       } else crumbs.append(this.button(label, () => this.toDepth(i)));
     });
+    // On a clip's own level, Play for that clip (§10).
+    const level = this.level;
+    if (level.kind === 'def' && level.clipKey !== undefined && this.path.length === 2) {
+      const clip = this.currentClips()?.find((c) => c.key === level.clipKey);
+      if (clip) header.append(this.playButton(clip));
+    }
+    const loop = header.appendChild(
+      this.button('Loop', () => {
+        const handlers = auditionHandlers.get(this.view);
+        handlers?.setLoop(!this.audition.loop);
+      }),
+    );
+    loop.className = 'cm-laneCard-loop';
+    loop.title = 'Loop the clip when it plays';
+    loop.setAttribute('aria-pressed', String(this.audition.loop));
     return header;
   }
 
@@ -355,7 +480,13 @@ class LaneCard implements TooltipView {
     for (const clip of clips) {
       const label = clip.name ?? firstLine(state, clip.value);
       const row = this.row(
-        () => this.open({ kind: 'def', name: clip.name ?? clip.key, target: clip.target }),
+        () =>
+          this.open({
+            kind: 'def',
+            name: clip.name ?? clip.key,
+            target: clip.target,
+            clipKey: clip.key,
+          }),
         clip.target,
       );
       if (!this.step.onLane && clip.key === this.step.word) {
@@ -369,7 +500,12 @@ class LaneCard implements TooltipView {
       name.className = clip.name ? 'cm-laneCard-name' : 'cm-laneCard-inline';
       name.textContent = label;
       row.append(lineNo(state, clip.target));
-      list.append(row);
+      // The row and its Play button are one list item (a button can't hold another).
+      row.removeAttribute('role');
+      const item = list.appendChild(document.createElement('div'));
+      item.className = 'cm-laneCard-item';
+      item.setAttribute('role', 'listitem');
+      item.append(row, this.playButton(clip));
     }
     return list;
   }
@@ -555,14 +691,18 @@ class LaneHover implements PluginValue {
 
 /**
  * The lane card. Lives in the hover-docs compartment, so the Hover docs toggle covers it. `sliders` are
- * the main editor's slider handlers, used by the card's code editor (§10).
+ * the main editor's slider handlers, used by the card's code editor; `audition` plays clips alone (§10).
  */
-export function laneCard(options: { sliders?: SliderHandlers } = {}): Extension {
+export function laneCard(
+  options: { sliders?: SliderHandlers; audition?: AuditionHandlers } = {},
+): Extension {
   return [
     laneCardField,
+    auditionViewField,
     cardScrollHold,
     ViewPlugin.define((view) => {
       if (options.sliders) sliderHandlers.set(view, options.sliders);
+      if (options.audition) auditionHandlers.set(view, options.audition);
       return new LaneHover(view);
     }),
     keymap.of([{ key: 'Escape', run: closeLaneCard }]),
@@ -645,6 +785,26 @@ export function laneCard(options: { sliders?: SliderHandlers } = {}): Extension 
       },
       '.cm-laneCard-line': { marginLeft: 'auto', color: 'var(--muted-foreground)' },
       '.cm-laneCard-code': { padding: '2px 4px 4px 0' },
+      '.cm-laneCard-item': { display: 'flex', alignItems: 'center' },
+      '.cm-laneCard-item .cm-laneCard-row': { flex: '1', minWidth: '0' },
+      '.cm-laneCard-play, .cm-laneCard-loop': {
+        padding: '1px 8px !important',
+        borderRadius: '4px',
+        color: 'var(--muted-foreground) !important',
+      },
+      '.cm-laneCard-play:hover, .cm-laneCard-loop:hover': { color: 'var(--foreground) !important' },
+      '.cm-laneCard-play:disabled': { opacity: '0.4', cursor: 'default !important' },
+      '.cm-laneCard-loop': { marginLeft: 'auto' },
+      '.cm-laneCard-loop[aria-pressed="true"]': {
+        color: 'var(--foreground) !important',
+        backgroundColor: 'var(--muted) !important',
+      },
+      '.cm-laneCard-error': {
+        padding: '4px 10px',
+        color: 'var(--destructive)',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        whiteSpace: 'pre-wrap',
+      },
       '.cm-laneCard-code .cm-editor': { maxHeight: 'none' },
       '.cm-laneCard-notice': {
         padding: '4px 10px',
