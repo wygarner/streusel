@@ -57,13 +57,13 @@ The outcome is one playlist object in a fixed file order. Its section of the edi
 3. **Section names come from a `section` row** in the playlist object. A name marks the bar where its section starts, and `-` continues the current section.
 4. **The playlist stays editable code text**, with enhanced display and commands. It does not become a grid widget.
 5. **Paste inserts.** Copied bars go before the target bar, and later bars move right.
+6. **Lane names stay pinned** on the left while the bars scroll sideways.
+7. **Add lane also adds** `name: { color, clips: {} }` to the lanes table.
 
 ## Assumptions (to confirm or correct)
 
 - The metadata tags and the tempo line may come before `// MARK: PLAYLIST`.
 - The playlist section, header and bar commands appear only when the file has exactly one playlist object. Other tracks behave as today.
-- Lane names stay pinned on the left while scrolling sideways.
-- Add lane also adds `name: { color, clips: {} }` to the lanes table.
 - Copied bars only need to paste back into the same open track and session.
 - At phone width the section still scrolls sideways, and the top scrollbar may be hidden.
 - Section names are single words: letters, digits, `-` and `_`.
@@ -71,11 +71,9 @@ The outcome is one playlist object in a fixed file order. Its section of the edi
 
 ## Open questions
 
-1. Should lane names be pinned on the left? Assumed yes.
-2. Should Add lane create the lanes-table entry too? Assumed yes.
-3. Should the zebra tint use each lane's `color` instead of plain stripes?
-4. **For engineering:** how to line up bar columns in a code editor when steps differ in width. The options are display-side alignment or keeping the text itself padded.
-5. **For engineering:** how to scroll one region of a wrapping CodeMirror editor sideways without breaking the minimap, the pinned line, playback highlighting or performance. This also covers whether the agent change needs a new prompt version and eval cases.
+1. Should the zebra tint use each lane's `color` instead of plain stripes?
+2. **For engineering:** how to line up bar columns in a code editor when steps differ in width. The options are display-side alignment or keeping the text itself padded.
+3. **For engineering:** how to scroll one region of a wrapping CodeMirror editor sideways without breaking the minimap, the pinned line, playback highlighting or performance. This also covers whether the agent change needs a new prompt version and eval cases.
 
 ## Risks
 
