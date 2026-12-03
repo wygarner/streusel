@@ -10,7 +10,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
 });
 
-const editor = (page: Page) => page.locator('.cm-content');
+// The main editor's content; the lane card's code editor (#219) has its own `.cm-content` after it.
+const editor = (page: Page) => page.locator('.cm-content').first();
 const scroller = (page: Page) => page.locator('.cm-scroller');
 const sticky = (page: Page) => page.locator('.cm-stickyDefinition');
 const minimap = (page: Page) => page.locator('.cm-minimap');
@@ -332,20 +333,35 @@ test('Cmd/Ctrl+click on a lane name goes straight to its clip, and Go Back retur
   }
 });
 
-test('the card on a lane name has a Go to definition button', async ({ page }) => {
+test('hovering a lane name shows its lane card, with Go to definition from a clip (#219)', async ({
+  page,
+}) => {
   await open(page, playlistTrack());
   await page.keyboard.press('ControlOrMeta+End'); // the cursor starts away from `const kick`
   await toPlaylist(page);
   const { x, y } = await wordAt(page, 'kick');
   await page.mouse.move(x, y);
-  const card = page.getByTestId('definition-card');
-  await expect(card).toContainText('const kick = s("bd*4")');
+  const card = page.getByTestId('lane-card');
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('definition-card')).toHaveCount(0);
+  await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('kick');
+  const rows = card.locator('.cm-laneCard-row');
+  await expect(rows).toHaveText([/^x\s*kick\s*line 1$/]);
+  await expect(card.locator('[aria-current="true"]')).toHaveCount(0);
   await expect(activeLine(page)).toHaveText('stack(kick, bassClips.x)');
+  await rows.first().click();
   await card.getByRole('button', { name: 'Go to definition' }).click();
   await expect(card).toHaveCount(0);
   await expect(activeLine(page)).toHaveText('const kick = s("bd*4")');
   await page.keyboard.press(goBackKey);
   await expect(activeLine(page)).toHaveText(/^\s+kick:/);
+
+  // A lane whose clips are a variable: the card lists that object's entries.
+  await toPlaylist(page);
+  const bass = await wordAt(page, 'bass');
+  await page.mouse.move(bass.x, bass.y);
+  await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('bass');
+  await expect(card.locator('.cm-laneCard-row')).toHaveText([/^x\s*s\("jvbass"\)\s*line 6$/]);
 });
 
 test('F12 goes to a definition and occurrences are highlighted', async ({ page }) => {
@@ -567,4 +583,65 @@ test.describe('in dark mode', () => {
     expect(colours.box).toBe(colours.card);
     expect(colours.box).not.toBe('rgb(245, 245, 245)');
   });
+});
+
+// ── Lane card controls: editing (#219, spec §10) ────────────────────────────────────────────────────
+
+test('editing a clip in the lane card changes the code, keeps the card open and undoes from either place', async ({
+  page,
+}) => {
+  await open(page, playlistTrack());
+  await toPlaylist(page);
+  const { x, y } = await rowLetter(page, 'fills', 's');
+  await page.mouse.move(x, y);
+  const card = page.getByTestId('lane-card');
+  await card.locator('.cm-laneCard-row').first().click();
+  await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
+  const code = card.locator('.cm-content');
+  await expect(code).toHaveText('const snareBuild = s("sd")');
+
+  // Type at the end of the clip's pattern.
+  await code.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type(' sd');
+  await expect(code).toHaveText('const snareBuild = s("sd sd")');
+  await expect(card).toBeVisible();
+  // The pointer may leave: the card has focus, so it stays.
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(600);
+  await expect(card).toBeVisible();
+
+  // Undo from the card puts the main document back, and the card follows.
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(code).toHaveText('const snareBuild = s("sd")');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+Z' : 'Control+Y');
+  await expect(code).toHaveText('const snareBuild = s("sd sd")');
+
+  // Backspace edits the code rather than going Back; Escape closes and returns focus to the editor.
+  await page.keyboard.press('Backspace');
+  await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Home');
+  await expect(editor(page)).toContainText('const snareBuild = s("sd s")');
+  // The edits are in the editor's own history.
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(editor(page)).toContainText('const snareBuild = s("sd sd")');
+});
+
+test('typing in the editor still closes a lane card that is being edited', async ({ page }) => {
+  await open(page, playlistTrack());
+  await toPlaylist(page);
+  await editor(page).getByText('const bars1to28 = {').click();
+  const { x, y } = await rowLetter(page, 'fills', 't');
+  await page.mouse.move(x, y);
+  const card = page.getByTestId('lane-card');
+  await card.locator('.cm-laneCard-row').nth(1).click();
+  await expect(card.locator('.cm-content')).toHaveText('const tomFill = s("ht")');
+  await editor(page).getByText('const bars1to28 = {').click();
+  await expect(card).toHaveCount(0);
+  await page.keyboard.type('x');
+  await expect(card).toHaveCount(0);
 });

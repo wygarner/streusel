@@ -478,6 +478,87 @@ test('dragging a slider rewrites the code and changes the playing value without 
   await expect(page.locator('.cm-content')).toContainText('slider(800, 100, 4000, 10)');
 });
 
+test('a slider in the lane card drives the playing track and rewrites the main code (#219)', async ({
+  page,
+}) => {
+  const code = [
+    'const lead = note("c3 e3").s("sawtooth").lpf(slider(800, 100, 4000, 10))',
+    'const page = { tune: "x" }',
+    'const lanes = { tune: { clips: { x: lead } } }',
+    'lead',
+  ].join('\n');
+  await setEditor(page, code);
+  await play(page);
+  const main = page.locator('.cm-content').first();
+  await expect(main.locator('.cm-strudel-slider input')).toHaveCount(1);
+  const before = await page.evaluate(() =>
+    (window as unknown as { __playerMessages: string[] }).__playerMessages.join(','),
+  );
+
+  // Hover the step `x` in the playlist row, open the clip, and drag the card's slider.
+  const box = await main.evaluate((root) => {
+    const line = [...root.querySelectorAll('.cm-line')].find((l) =>
+      l.textContent!.startsWith('const page'),
+    )!;
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let offset = line.textContent!.indexOf('"x"') + 1;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const len = node.textContent!.length;
+      if (offset < len) {
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const r = range.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      offset -= len;
+    }
+    throw new Error('no step');
+  });
+  await page.mouse.move(box.x, box.y);
+  const card = page.getByTestId('lane-card');
+  await card.locator('.cm-laneCard-row').first().click();
+  const slider = card.locator('.cm-strudel-slider input');
+  await expect(slider).toHaveCount(1);
+  const sliderId = (await slider.getAttribute('data-slider-id'))!;
+  const s = (await slider.boundingBox())!;
+  await page.mouse.move(s.x + 2, s.y + s.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(s.x + s.width - 2, s.y + s.height / 2, { steps: 8 });
+  await page.mouse.up();
+
+  const literal = Number(/slider\((\d+(?:\.\d+)?)/.exec(await main.innerText())![1]);
+  expect(literal).toBeGreaterThan(800);
+  await expect(card.locator('.cm-content')).toContainText(`slider(${literal}, 100, 4000, 10)`);
+  await expect
+    .poll(() =>
+      page
+        .frameLocator(PLAYER)
+        .locator('body')
+        .evaluate(
+          (_body, id) =>
+            (
+              globalThis as unknown as {
+                sliderWithID: (id: string, v: number) => { firstCycle(): { value: unknown }[] };
+              }
+            )
+              .sliderWithID(id, -1)
+              .firstCycle()[0]!.value,
+          sliderId,
+        ),
+    )
+    .toBe(literal);
+  // No new evaluate: the track played on.
+  const after = await page.evaluate(() =>
+    (window as unknown as { __playerMessages: string[] }).__playerMessages.join(','),
+  );
+  expect(after).toBe(before);
+  // One undo step, from the card's code, puts the value back.
+  await card.locator('.cm-content').click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(main).toContainText('slider(800, 100, 4000, 10)');
+});
+
 test('a generated import plays with its piano roll and one volume slider per instrument', async ({
   page,
 }) => {

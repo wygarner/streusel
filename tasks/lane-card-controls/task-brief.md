@@ -11,6 +11,7 @@ status: planned
 - **Durable spec:** [Create editor navigation §10](../../docs/product-docs/features/create-editor-navigation/README.md#10-edit-slide-audition-and-loop-from-the-lane-card-219), acceptance criteria 31–38. §8 and §9 are amended by §10.
 - **Issue:** [#219](https://github.com/wygarner/streusel/issues/219)
 - **Builds on:** [create-playlist-step-cards](../create-playlist-step-cards/task-brief.md) (#213: `lane-card.ts`, `lane-targets.ts`), the slider widgets (#68), playback highlighting (#97) and the seek bar (#173, #176).
+- **Plan approved (Wyatt, 2026-12-03),** by merging #223.
 - **Product defaults taken as decided:** the brief was merged with these assumptions, so this plan builds on them. Changing either one changes subtask B3 only.
   - An audition **stops** the track.
   - **Closing the card stops** the audition.
@@ -233,6 +234,6 @@ None needed. Nothing is persisted. The Loop setting lives in component state onl
 | Branch | PR | Contents | Status |
 |---|---|---|---|
 | `enhancement/219-lane-card-controls` | #220 | Spec §10, product brief | merged |
-| `docs/219-lane-card-controls-task-brief` | (this PR) | This task brief | in review |
-| `enhancement/219-lane-card-editing` | — | PR A (A1–A6); Part of #219 | planned |
+| `docs/219-lane-card-controls-task-brief` | #223 | This task brief | merged |
+| `enhancement/219-lane-card-editing` | (PR A) | PR A (A1–A6); Part of #219. Adds `@codemirror/commands` as a direct dependency (already bundled through `codemirror`) for `undo`/`redo` | in review |
 | `enhancement/219-lane-card-audition` | — | PR B (B1–B7); closes #219. Branches from `develop` after PR A merges | planned |
