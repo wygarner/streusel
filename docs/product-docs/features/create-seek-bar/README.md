@@ -4,6 +4,12 @@
 **Status:** Implemented (#173, #176). Product brief: [tasks/create-seek-bar/product-brief.md](../../../../tasks/create-seek-bar/product-brief.md)  
 **Builds on:** [Create workspace](../create-workspace/README.md) (#46), [Playback highlighting](../playback-highlighting/README.md) (#97), [Player sandbox](../../../system-docs/engineering/player-sandbox.md)
 
+> **Changed 2026-12-03 (operator, ad-hoc):** the seek bar above the editor is **removed in every track**. Seeking, the position and Loop section now live in the [playlist section](../create-playlist-section/README.md)'s sticky header (§3 there): the **section row is the seek strip**, and the header's top-left corner holds **Loop section** and the position (`11/24 0:12`, with the full "Bar 11 of 24 · verse · 0:12" as its tooltip and the strip's accessible value). Sections and bar counts come from the playlist's `section` row, not from a `// Song map:` comment, which is no longer read. A track without a playlist section has Play, Pause, Resume and Stop but **no seeking or section looping**. Everything below about Pause, Resume, Stop, seeking semantics and looping still applies; where it mentions the bar, the song map or section buttons, read the header strip and the `section` row.
+>
+> - **Seeking:** click a bar on the section row, or drag along it (the sound changes when the drag ends). The strip is a keyboard slider: ←/→ one bar, Page Up/Down eight, Home/End.
+> - **Progress:** the section row fills up to the playing position, with a playhead line at its edge, and scrolls sideways with the rows.
+> - **Which sections are shown:** always the editor's playlist, also while playing.
+
 ## User problem and outcome
 
 Create can play a track only from the beginning, and Stop always goes back there. In a five-minute arrangement, hearing the second drop means waiting minutes for it or editing the code to shift the song. There is no pause.

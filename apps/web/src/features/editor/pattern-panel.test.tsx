@@ -212,9 +212,28 @@ describe('export', () => {
   });
 });
 
-describe('transport and seek bar (#173)', () => {
-  const MAP = '// Song map: intro 30 | build 30 | <b>drop</b> 20';
-  const code = (text: string) => `${MAP}\n${text}`;
+describe('transport in the playlist header (#173)', () => {
+  /** A playlist track: `sections` as [name, bars], one kick lane, single-character steps. */
+  const playlist = (sections: [string, number][], engine = 's("bd")') => {
+    const steps = sections.flatMap(([name, bars]) => [name, ...Array<string>(bars - 1).fill('-')]);
+    return [
+      'const playlist = {',
+      `  section: "${steps.join(' ')}",`,
+      `  kick:    "${steps.map(() => 'x').join(' ')}",`,
+      '}',
+      'const lanes = {',
+      "  kick: { color: 'orange', clips: { x: kick } },",
+      '}',
+      'const kick = s("bd")',
+      engine,
+    ].join('\n');
+  };
+  const MAP: [string, number][] = [
+    ['intro', 30],
+    ['build', 30],
+    ['drop', 20],
+  ];
+  const code = (engine: string) => playlist(MAP, engine);
   function transport(initial = code('s("bd")')) {
     const user = userEvent.setup();
     const ui = (text: string, resetKey = 0) => (
@@ -251,6 +270,18 @@ describe('transport and seek bar (#173)', () => {
   const slider = () => screen.getByRole('slider', { name: 'Position' });
   const text = () => slider().getAttribute('aria-valuetext');
   const now = () => performance.timeOrigin + performance.now();
+  /** The strip measured at one pixel per character, and the pointer at bar `n`'s column. */
+  const at = (bar: number) => {
+    const strip = slider();
+    const width = parseFloat(strip.closest<HTMLElement>('.cm-playlistHeader-track')!.style.width);
+    strip.getBoundingClientRect = () => ({ left: 0, width }) as DOMRect;
+    const cell = document.querySelector<HTMLElement>(`.cm-playlistHeader-bar[data-bar="${bar}"]`)!;
+    return { clientX: parseFloat(cell.style.left) + 0.5, button: 0 };
+  };
+  const pointTo = (bar: number) => {
+    fireEvent.pointerDown(slider(), at(bar));
+    fireEvent.pointerUp(window);
+  };
 
   it('pauses, resumes the edited code from the held cycle, and Stop returns to bar 1', async () => {
     const t = transport();
@@ -284,13 +315,19 @@ describe('transport and seek bar (#173)', () => {
     expect(t.last()).not.toHaveProperty('from');
   });
 
-  it('seeks while stopped, by section, as text', async () => {
+  it('there is no bar above the editor, and no strip without a playlist section', () => {
+    transport('s("bd")');
+    expect(screen.queryByRole('group', { name: 'Track position' })).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Position' })).toBeNull();
+  });
+
+  it('seeks while stopped by clicking a bar of the section row', async () => {
     const t = transport();
     const sent = t.sent();
-    await t.user.click(screen.getByRole('button', { name: '<b>drop</b>, bar 61' }));
-    expect(text()).toBe('Bar 61 of 80 · <b>drop</b>');
+    pointTo(60);
+    expect(text()).toBe('Bar 61 of 80 · drop');
     expect(t.sent()).toBe(sent);
-    expect(screen.getByText('Moved to Bar 61 of 80 · <b>drop</b>')).toBeInTheDocument();
+    expect(screen.getByText('Moved to Bar 61 of 80 · drop')).toBeInTheDocument();
     await t.click('Play');
     expect(t.last()).toMatchObject({ type: 'evaluate', from: 60 });
   });
@@ -299,29 +336,31 @@ describe('transport and seek bar (#173)', () => {
     const t = transport();
     await t.start();
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
-    fireEvent.change(slider(), { target: { value: '60' } });
+    pointTo(60);
     expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 60, loop: null });
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 2, cps: 0.001 });
-    expect(text()).toBe('Bar 61 of 80 · <b>drop</b>');
+    expect(text()).toBe('Bar 61 of 80 · drop');
     t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 60, cps: 0.001 });
     fireEvent.keyDown(slider(), { key: 'PageDown' });
     expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 52, loop: null });
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 53, loop: null });
+    fireEvent.keyDown(slider(), { key: 'End' });
+    expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 79, loop: null });
   });
 
   it('seeks once, when a drag ends, and not when it is cancelled', async () => {
     const t = transport();
     await t.start();
     const sent = t.sent();
-    fireEvent.pointerDown(slider());
-    fireEvent.change(slider(), { target: { value: '40' } });
+    fireEvent.pointerDown(slider(), at(40));
     expect(text()).toBe('Bar 41 of 80 · build');
     expect(t.sent()).toBe(sent);
-    fireEvent.change(slider(), { target: { value: '45' } });
+    fireEvent.pointerMove(window, at(45));
     fireEvent.pointerUp(window);
     expect(t.sent()).toBe(sent + 1);
     expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 45, loop: null });
-    fireEvent.pointerDown(slider());
-    fireEvent.change(slider(), { target: { value: '10' } });
+    fireEvent.pointerDown(slider(), at(10));
     fireEvent.pointerCancel(window);
     expect(t.sent()).toBe(sent + 1);
   });
@@ -329,22 +368,17 @@ describe('transport and seek bar (#173)', () => {
   it('a seek made while the track is starting applies once it plays', async () => {
     const t = transport();
     await t.click('Play');
-    fireEvent.change(slider(), { target: { value: '7' } });
+    pointTo(7);
     t.fromPlayer({ type: 'playing', id: 'e1' });
     expect(t.last()).toEqual({ v: 1, type: 'seek', cycle: 7, loop: null });
   });
 
-  it('shows the playing code’s sections while playing and the editor’s otherwise', async () => {
+  it('a playlist that shrinks past a held position moves it to bar 1', async () => {
     const t = transport();
     await t.start();
-    t.edit('// Song map: solo 8\ns("bd")');
-    expect(screen.queryByRole('button', { name: 'solo, bar 1' })).toBeNull();
-    // Still playing after an error in an Update.
-    t.fromPlayer({ type: 'error', id: 'e1', code: 'eval', message: 'bad' });
     await t.click('Pause');
     t.fromPlayer({ type: 'paused', id: 'e1', cycle: 20 });
-    expect(screen.getByRole('button', { name: 'solo, bar 1' })).toBeInTheDocument();
-    // The map shrank past the held position.
+    t.edit(playlist([['solo', 8]]));
     expect(text()).toBe('Bar 1 of 8 · solo');
   });
 
@@ -357,19 +391,6 @@ describe('transport and seek bar (#173)', () => {
     expect(t.last()).toEqual({ v: 1, type: 'stop' });
     expect(text()).toBe('Bar 1 of 80 · intro');
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
-  });
-
-  it('without a song map spans 64 bars and doubles; with no code there is no bar', async () => {
-    const t = transport('s("bd")');
-    expect(slider()).toHaveAttribute('max', '63');
-    await t.start();
-    t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 70, cps: 0.001 });
-    await t.click('Pause');
-    t.fromPlayer({ type: 'paused', id: 'e1', cycle: 70 });
-    expect(slider()).toHaveAttribute('max', '127');
-    expect(text()).toBe('Bar 71');
-    t.edit('');
-    expect(screen.queryByRole('slider')).toBeNull();
   });
 
   it('wraps past the last bar', async () => {
@@ -385,7 +406,7 @@ describe('transport and seek bar (#173)', () => {
 
     it('plays the section the position is in, goes round, and Stop returns to its start', async () => {
       const t = transport();
-      fireEvent.change(slider(), { target: { value: '40' } });
+      pointTo(40);
       await t.user.click(loopButton());
       expect(loopButton()).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('Looping build')).toBeInTheDocument();
@@ -413,8 +434,8 @@ describe('transport and seek bar (#173)', () => {
       // A clock from before the change doesn't move the position; the one after it does.
       t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 75, cps: 0.001 });
       await t.click('Update');
-      expect(text()).toBe('Bar 46 of 80 · build');
-      t.fromPlayer({ type: 'clock', id: 'e1', at: now(), cycle: 45.2, cps: 0.001 });
+      await t.click('Pause');
+      t.fromPlayer({ type: 'paused', id: 'e1', cycle: 45.2 });
       expect(text()).toBe('Bar 46 of 80 · build');
     });
 
@@ -422,7 +443,7 @@ describe('transport and seek bar (#173)', () => {
       const t = transport();
       await t.user.click(loopButton());
       await t.start();
-      await t.user.click(screen.getByRole('button', { name: 'build, bar 31' }));
+      pointTo(30);
       expect(t.last()).toEqual({
         v: 1,
         type: 'seek',
@@ -431,10 +452,15 @@ describe('transport and seek bar (#173)', () => {
       });
     });
 
-    it('follows the song map, and is not offered without one', async () => {
+    it('follows the playlist’s sections, and is not offered without them', async () => {
       const t = transport();
       await t.user.click(loopButton());
-      t.edit('// Song map: a 8 | b 8\ns("bd")');
+      t.edit(
+        playlist([
+          ['a', 8],
+          ['b', 8],
+        ]),
+      );
       await t.click('Play');
       expect(t.last()).toMatchObject({ loop: { start: 0, end: 8 } });
       t.fromPlayer({ type: 'playing', id: 'e1' });
@@ -464,7 +490,7 @@ describe('transport and seek bar (#173)', () => {
 
     it('Open and New end it', async () => {
       const t = transport();
-      fireEvent.change(slider(), { target: { value: '40' } });
+      pointTo(40);
       await t.user.click(loopButton());
       t.edit(code('s("hh")'), 1);
       expect(loopButton()).toHaveAttribute('aria-pressed', 'false');
@@ -480,7 +506,9 @@ describe('auditioning a clip from the lane card (#219)', () => {
     'setcpm(120/4)',
     'const snareBuild = s("sd*4").gain(0.8)',
     'const tomFill = s("ht")',
-    'const page = { fills: "- s t" }',
+    'const page = {',
+    '  fills: "- s t",',
+    '}',
     'const lanes = { fills: { clips: { s: snareBuild, t: tomFill } } }',
     'stack(snareBuild, tomFill)',
   ].join('\n');
@@ -623,15 +651,15 @@ describe('auditioning a clip from the lane card (#219)', () => {
     const t = setupTrack();
     t.fromPlayer({ v: 1, type: 'ready' });
     const position = () => screen.getByRole('slider', { name: 'Position' });
-    // Stopped, moved to bar 41: an audition leaves that start alone.
-    fireEvent.change(position(), { target: { value: '40' } });
+    // Stopped, moved to the last bar: an audition leaves that start alone.
+    fireEvent.keyDown(position(), { key: 'End' });
     t.openCard();
     await t.user.click(t.playButton('snareBuild'));
     t.fromPlayer({ v: 1, type: 'stopped' });
     t.fromPlayer({ v: 1, type: 'playing', id: 'e1' });
     t.fromPlayer({ v: 1, type: 'stopped', id: 'e1' });
     await t.user.click(screen.getByRole('button', { name: 'Play' }));
-    expect(t.sent().at(-1)).toMatchObject({ type: 'evaluate', id: 'e2', from: 40 });
+    expect(t.sent().at(-1)).toMatchObject({ type: 'evaluate', id: 'e2', from: 2 });
 
     // Playing: an audition stops the track, which goes back to bar 1.
     t.fromPlayer({ v: 1, type: 'playing', id: 'e2' });

@@ -70,6 +70,8 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - **The `section` row still appears as code** in the section, so it can be edited like any row. It is styled so it doesn't look like a lane. Editing it updates the header at once.
 - **Playback:** playback highlighting of the current bar's cells (#97) keeps working in every row. *(Optional, and engineering's call: also marking the current bar's number in the header.)*
 
+- **Seeking and looping** *(added 2026-12-03, operator, ad-hoc)*: the section row of the header is Create's seek strip, filled up to the playing position. The top-left corner, above the lane names, holds Loop section and the position. This replaces the seek bar above the editor; see [Create seek bar](../create-seek-bar/README.md).
+
 ### 4. Selecting, copying and pasting bars
 
 *Decided 2026-12-03 (operator): a paste **inserts** the bars and moves later bars to the right.*
@@ -101,7 +103,8 @@ The **playlist section** is the playlist object in a track that has exactly one 
 
 - Lane rows in the playlist section get **alternating background tints** (zebra stripes) that run across the full scroll width. The `section` row and the header have their own distinct style.
 - The tints are subtle. Text in both themes keeps at least **4.5:1** contrast. Playback highlights (#97), change marks (#180), the active line (#181), the selection, bar selection (§4) and occurrence highlights (§6 of editor navigation) all stay visible over them.
-- *(Optional, engineering's call: faint vertical guides every bar, and stronger ones every 4 bars.)*
+- **Bar guides** *(decided 2026-12-03, operator)*: a faint vertical line marks the start of each bar (from bar 2), through every row and the header's bar numbers.
+- **Cursor row** *(decided 2026-12-03, operator)*: the playlist row holding the cursor has a highlighted border.
 
 ### 7. Create agent
 

@@ -3,7 +3,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type MutableRefObject,
@@ -20,8 +19,7 @@ import {
 } from '../../components/ui/resizable';
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
-import { SeekBar } from '../player/SeekBar';
-import { barOf, parseSongMap, sectionAt, type SongMap } from '../player/songMap';
+import { barOf, sectionAt, type SongMap } from '../player/songMap';
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
@@ -122,7 +120,6 @@ export function PatternPanel({
     position,
     mode,
     held,
-    playedCode,
     stop,
     visual,
     sliders,
@@ -180,9 +177,8 @@ export function PatternPanel({
     wasActive.current = active;
   }, [active, stop]);
 
-  // The playing code's sections, or the editor's while stopped or paused (#173).
-  const mapCode = mode === 'playing' && playedCode !== null ? playedCode : code;
-  const songMap = useMemo(() => parseSongMap(mapCode), [mapCode]);
+  // The playlist section's sections and bars (#173, #221): seeking and looping happen in its header.
+  const [songMap, setSongMap] = useState<SongMap | null>(null);
   // A song map that shrinks past a held position moves it to bar 1.
   const mapBars = songMap?.bars ?? null;
   const lastMapBars = useRef(mapBars);
@@ -283,6 +279,15 @@ export function PatternPanel({
       onOpenReference={onOpenReference}
       onMarksChange={onMarksChange}
       minimap={desktop}
+      onPlaylistMap={setSongMap}
+      transport={{
+        position,
+        moving: mode === 'playing',
+        looping,
+        seek: seekBar,
+        toggleLoop,
+        revision: `${resetKey ?? 0}:${mode}:${held}`,
+      }}
       audition={{
         state: audition,
         error: auditionError,
@@ -349,17 +354,6 @@ export function PatternPanel({
         </span>
       </div>
 
-      {!empty && (
-        <SeekBar
-          map={songMap}
-          moving={mode === 'playing'}
-          resetKey={`${resetKey ?? 0}:${mode === 'stopped'}`}
-          position={position}
-          onSeek={seekBar}
-          looping={looping}
-          onToggleLoop={toggleLoop}
-        />
-      )}
       {status.kind === 'error' && (
         <Alert className="m-3 mb-0 shrink-0 font-mono text-xs whitespace-pre-wrap">
           {status.message}

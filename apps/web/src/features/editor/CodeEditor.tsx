@@ -32,6 +32,15 @@ import { minimap as minimapExtension } from './minimap';
 import { AddLaneDialog, PlaylistMenu } from './PlaylistMenu';
 import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } from './playlist-bars';
 import { playlistScroll } from './playlist-scroll';
+import { playlistField } from './playlist-section';
+import {
+  mapKey,
+  playlistMap,
+  playlistTransport,
+  refreshTransport,
+  type PlaylistTransport,
+} from './playlist-transport';
+import type { SongMap } from '../player/songMap';
 import { stickyDefinition } from './sticky-definition';
 import { definitionCard } from './definition-card';
 import {
@@ -148,6 +157,8 @@ export function CodeEditor({
   onMarksChange,
   minimap = true,
   audition,
+  transport,
+  onPlaylistMap,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -174,6 +185,10 @@ export function CodeEditor({
   minimap?: boolean;
   /** Auditioning clips from the lane card (#219): the player's state, and what the card may ask. */
   audition?: AuditionControls;
+  /** Create's transport, shown in the playlist section's header (#173): seek strip and Loop section. */
+  transport?: PlaylistTransport;
+  /** The playlist section's sections and bars whenever they change; null without a playlist section. */
+  onPlaylistMap?: (map: SongMap | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -222,6 +237,18 @@ export function CodeEditor({
     openMenu: (v, request) => setPlaylistMenu({ view: v, request }),
     addLane: (v, afterLane) => setAddLaneTarget({ view: v, afterLane }),
   });
+  const transportRef = useRef(transport);
+  transportRef.current = transport;
+  const onPlaylistMapRef = useRef(onPlaylistMap);
+  onPlaylistMapRef.current = onPlaylistMap;
+  const lastMapKey = useRef<string | null>(null);
+  const reportPlaylistMap = (state: EditorState) => {
+    const map = playlistMap(state.field(playlistField, false) ?? null);
+    const key = mapKey(map);
+    if (key === lastMapKey.current) return;
+    lastMapKey.current = key;
+    onPlaylistMapRef.current?.(map);
+  };
   const minimapCompartment = useRef(new Compartment());
   const minimapRef = useRef(minimap);
   minimapRef.current = minimap;
@@ -314,6 +341,7 @@ export function CodeEditor({
       playbackHighlights(),
       playlistScroll(),
       playlistBars(playlistHandlers.current),
+      playlistTransport({ get: () => transportRef.current }),
       javascript(),
       hoverDocsBase(hoverHandlers),
       hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
@@ -332,6 +360,8 @@ export function CodeEditor({
         }
         if (u.startState.field(marksField).marks !== u.state.field(marksField).marks)
           reportMarks(u.state);
+        if (u.startState.field(playlistField, false) !== u.state.field(playlistField, false))
+          reportPlaylistMap(u.state);
       }),
       changeMarks(),
       EditorView.theme({
@@ -365,6 +395,7 @@ export function CodeEditor({
       state: EditorState.create({ doc: value, extensions: extensions.current }),
     });
     view.current = v;
+    reportPlaylistMap(v.state);
     return () => {
       v.destroy();
       view.current = null;
@@ -388,7 +419,16 @@ export function CodeEditor({
     v.dispatch({ effects: setSearchQuery.of(query) });
     onSelectionRef.current?.(false);
     reportMarks(v.state);
+    reportPlaylistMap(v.state);
   }, [resetKey, value]);
+
+  // The transport moved, started or stopped outside the editor: redraw the playlist header (#173).
+  const transportRevision = transport
+    ? `${transport.revision}:${transport.moving}:${transport.looping}`
+    : '';
+  useEffect(() => {
+    if (view.current) refreshTransport(view.current);
+  }, [transportRevision]);
 
   // The hover docs toggle (#178 E7): removing the pointer extension also removes its open card.
   // Also re-applied after `setState`, which brings back the compartment's value from creation.

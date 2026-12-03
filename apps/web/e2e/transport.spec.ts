@@ -1,11 +1,32 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Create's seek bar, pause and resume (#173), in the real player and sandbox.
+// Create's transport (#173) in the playlist header: the section row seeks, the corner loops. Pause
+// and resume, in the real player and sandbox.
 
 const PLAYER = 'iframe[title="Pattern player"]';
-const MAP = '// Song map: intro 30 | build 30 | drop 20';
+/** A playlist track with these sections ([name, bars]), playing `engine`. */
+const playlist = (sections: [string, number][], engine: string) => {
+  const steps = sections.flatMap(([name, bars]) => [name, ...Array<string>(bars - 1).fill('-')]);
+  return [
+    'const playlist = {',
+    `  section: "${steps.join(' ')}",`,
+    `  tone:    "${steps.map(() => 'x').join(' ')}",`,
+    '}',
+    'const lanes = {',
+    "  tone: { color: 'orange', clips: { x: silence } },",
+    '}',
+    engine,
+  ].join('\n');
+};
 // One bar a second. Each section plays its own pitch, so a heard note says where the track is.
-const SONG = `${MAP}\nsetcps(1)\nstack(note("45*4").mask("<1!30 0!50>"), note("57*4").mask("<0!30 1!30 0!20>"), note("69*4").mask("<0!60 1!20>")).s("sawtooth").decay(.1).sustain(0)`;
+const SONG = playlist(
+  [
+    ['intro', 30],
+    ['build', 30],
+    ['drop', 20],
+  ],
+  'setcps(1)\nstack(note("45*4").mask("<1!30 0!50>"), note("57*4").mask("<0!30 1!30 0!20>"), note("69*4").mask("<0!60 1!20>")).s("sawtooth").decay(.1).sustain(0)',
+);
 const [INTRO, BUILD, DROP] = [110, 220, 440];
 
 interface Start {
@@ -38,6 +59,18 @@ const starts = (page: Page) =>
     .evaluate(() => (window as unknown as { __starts: Start[] }).__starts);
 const epoch = (page: Page) => page.evaluate(() => performance.timeOrigin + performance.now());
 const slider = (page: Page) => page.getByRole('slider', { name: 'Position' });
+/** Clicks bar `n` (from 1) on the section row, scrolling the playlist sideways to it first. */
+async function seekTo(page: Page, n: number) {
+  const cell = page.locator(`.cm-playlistHeader-bar[data-bar="${n - 1}"]`);
+  await cell.evaluate((el) => {
+    const bar = document.querySelector<HTMLElement>('.cm-playlistScrollbar-top')!;
+    bar.scrollLeft = Math.max(0, el.offsetLeft - 40);
+  });
+  await page.waitForTimeout(50);
+  const at = (await cell.boundingBox())!;
+  const strip = (await slider(page).boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, strip.y + strip.height / 2);
+}
 const bar = async (page: Page) =>
   Number(/^Bar (\d+)/.exec((await slider(page).getAttribute('aria-valuetext'))!)![1]);
 /** The pitches starting after `since`. */
@@ -95,7 +128,7 @@ test('pause holds the place, resume continues from it with the edits, and Stop g
 
   // Seeking while paused is silent. Edits made while paused are heard on Resume.
   const quiet = (await starts(page)).length;
-  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await seekTo(page, 61);
   await page.waitForTimeout(500);
   expect((await starts(page)).length).toBe(quiet);
   await setEditor(page, SONG.replace('69*4', '81*4'));
@@ -129,12 +162,12 @@ test('a seek while playing jumps within half a second, without evaluating again'
 }) => {
   await play(page);
   await expect.poll(async () => (await starts(page)).length).toBeGreaterThan(4);
-  for (const [name, hz, first] of [
-    ['drop, bar 61', DROP, 61],
-    ['build, bar 31', BUILD, 31],
+  for (const [hz, first] of [
+    [DROP, 61],
+    [BUILD, 31],
   ] as const) {
     const asked = await epoch(page);
-    await page.getByRole('button', { name }).click();
+    await seekTo(page, first);
     await expect
       .poll(async () => (await starts(page)).some((s) => s.at > asked && s.hz === hz))
       .toBe(true);
@@ -152,13 +185,15 @@ test('a seek while playing jumps within half a second, without evaluating again'
 });
 
 test('play from a bar chosen while stopped, by mouse drag and by keyboard', async ({ page }) => {
-  const box = (await slider(page).boundingBox())!;
-  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  // The visible part of the strip: the header's clipped rows.
+  const box = (await page.locator('.cm-playlistHeader-rows').boundingBox())!;
+  const y = (await slider(page).boundingBox())!.y + 6;
+  await page.mouse.move(box.x + 4, y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 5 });
-  await page.mouse.move(box.x + box.width * 0.9, box.y - 60);
+  await page.mouse.move(box.x + box.width * 0.9, y, { steps: 5 });
+  await page.mouse.move(box.x + box.width * 0.9, y - 60);
   await page.mouse.up();
-  expect(await bar(page)).toBeGreaterThan(61);
+  expect(await bar(page)).toBeGreaterThan(10);
   await slider(page).press('Home');
   expect(await bar(page)).toBe(1);
   await slider(page).press('PageUp');
@@ -166,7 +201,7 @@ test('play from a bar chosen while stopped, by mouse drag and by keyboard', asyn
   expect(await bar(page)).toBe(10);
   await slider(page).press('End');
   expect(await bar(page)).toBe(80);
-  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  await seekTo(page, 31);
   const asked = await epoch(page);
   await play(page, /^Play$/);
   await expect.poll(() => pitches(page, asked)).toEqual([BUILD]);
@@ -202,11 +237,11 @@ test('the piano roll freezes on pause and follows a seek and a resume', async ({
   await page.waitForTimeout(600);
   expect(await shot()).toBe(frozen);
 
-  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await seekTo(page, 61);
   await play(page, /^Resume$/);
   await page.waitForTimeout(400);
   expect(await ahead()).toBe(true);
-  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  await seekTo(page, 31);
   await page.waitForTimeout(500);
   expect(await ahead()).toBe(true);
   // Highlights follow: the code sounding is the build's.
@@ -229,7 +264,9 @@ test('leaving Create ends a pause and returns to bar 1', async ({ page }) => {
   expect(await bar(page)).toBe(1);
 });
 
-test('at phone width nothing scrolls sideways', async ({ page }) => {
+test('at phone width nothing scrolls sideways, and there is no bar above the editor', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(slider(page)).toBeVisible();
   expect(
@@ -237,17 +274,25 @@ test('at phone width nothing scrolls sideways', async ({ page }) => {
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     ),
   ).toBe(true);
-  const group = (await page.getByRole('group', { name: 'Track position' }).boundingBox())!;
-  expect(group.x + group.width).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('group', { name: 'Track position' })).toHaveCount(0);
+  const corner = (await page.getByRole('button', { name: 'Loop section' }).boundingBox())!;
+  expect(corner.x + corner.width).toBeLessThanOrEqual(390);
 });
 
 test('a section loops in time, and turning it off plays on', async ({ page }) => {
   // Four bars at two a second: a b (looped) c d, each its own pitch.
   await setEditor(
     page,
-    '// Song map: a 1 | b 2 | c 1\nsetcps(2)\nnote("<45 57 59 69>").s("sawtooth").decay(.1).sustain(0).color("orange").pianoroll()',
+    playlist(
+      [
+        ['a', 1],
+        ['b', 2],
+        ['c', 1],
+      ],
+      'setcps(2)\nnote("<45 57 59 69>").s("sawtooth").decay(.1).sustain(0).color("orange").pianoroll()',
+    ),
   );
-  await page.getByRole('button', { name: 'b, bar 2' }).click();
+  await seekTo(page, 2);
   const loop = page.getByRole('button', { name: 'Loop section' });
   await loop.click();
   await play(page, /^Play$/);
@@ -279,10 +324,10 @@ test('a section loops in time, and turning it off plays on', async ({ page }) =>
 test('the loop starts again after Stop, and follows a section chosen while it plays', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'build, bar 31' }).click();
+  await seekTo(page, 31);
   await page.getByRole('button', { name: 'Loop section' }).click();
   await play(page, /^Play$/);
-  await page.getByRole('button', { name: 'drop, bar 61' }).click();
+  await seekTo(page, 61);
   await expect.poll(async () => (await starts(page)).some((s) => s.hz === DROP)).toBe(true);
   // Near the section's end, it goes back to its start.
   await slider(page).press('End');
@@ -296,9 +341,16 @@ test('a looped section’s piano roll shows it coming round', async ({ page }) =
   // Only the looped bar has notes: anything drawn ahead of the playhead is a later pass.
   await setEditor(
     page,
-    '// Song map: a 1 | b 1 | c 6\nsetcps(2)\nnote("<~ 57 ~!6>").s("sawtooth").color("orange").pianoroll()',
+    playlist(
+      [
+        ['a', 1],
+        ['b', 1],
+        ['c', 6],
+      ],
+      'setcps(2)\nnote("<~ 57 ~!6>").s("sawtooth").color("orange").pianoroll()',
+    ),
   );
-  await page.getByRole('button', { name: 'b, bar 2' }).click();
+  await seekTo(page, 2);
   await page.getByRole('button', { name: 'Loop section' }).click();
   await play(page, /^Play$/);
   await page.waitForTimeout(1_000);
