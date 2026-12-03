@@ -16,6 +16,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { playlistField, sectionSpans, type PlaylistSection } from './playlist-section';
+import { pinnedLine } from './sticky-definition';
 
 /**
  * How the playlist section looks (#221, spec §2, §3, §6). Display only: nothing here changes the
@@ -29,6 +30,9 @@ import { playlistField, sectionSpans, type PlaylistSection } from './playlist-se
  * - A sticky header (section names, bar numbers, the top scrollbar) and a bottom scrollbar are block
  *   widgets inside the object. Both scrollbars are native and kept in step.
  */
+
+/** Zebra tints: percent of the text colour mixed over the editor background (spec §6). */
+export const ZEBRA = { even: 0, odd: 5 } as const;
 
 /** The layout every decoration and widget agrees on. */
 export interface PlaylistLayout {
@@ -208,6 +212,14 @@ class HeaderWidget extends WidgetType {
       if (size < 1) text.style.fontSize = `${size}em`;
     });
 
+    // Add lane (spec §5): handled by the playlist bars extension.
+    const add = dom.appendChild(document.createElement('button'));
+    add.type = 'button';
+    add.className = 'cm-playlistAddLane';
+    add.dataset.action = 'add-lane';
+    add.textContent = '+ Lane';
+    add.title = 'Add lane';
+
     dom.appendChild(scrollbar(view, layout, 'top'));
     return dom;
   }
@@ -330,6 +342,7 @@ class PlaylistScrollPlugin {
     scroll.set(scroll.x + dx);
   };
   onScroll = () => this.placeHeader();
+  pinHeight: number | null = null;
 
   constructor(readonly view: EditorView) {
     view.contentDOM.addEventListener('wheel', this.onWheel, { passive: false });
@@ -394,9 +407,14 @@ class PlaylistScrollPlugin {
         const layout = view.state.field(layoutField);
         const header = view.contentDOM.querySelector<HTMLElement>('.cm-playlistHeader');
         if (!layout || !header) return null;
-        const pinned = view.dom.querySelector<HTMLElement>('.cm-stickyDefinition:not([hidden])');
-        const pin = pinned?.offsetHeight ?? 0;
+        // Whether the definition line is pinned, decided as the pinned line decides it (its own DOM
+        // may not be updated yet in this frame). Its height once shown, else a line plus its border.
         const scroller = view.scrollDOM.getBoundingClientRect();
+        const top = view.lineBlockAtHeight(scroller.top - view.documentTop);
+        const pinned = view.scrollDOM.scrollTop > 0 && pinnedLine(view.state, top.from);
+        const shown = view.dom.querySelector<HTMLElement>('.cm-stickyDefinition');
+        if (shown && !shown.hidden) this.pinHeight = shown.offsetHeight;
+        const pin = pinned ? (this.pinHeight ?? Math.ceil(view.defaultLineHeight) + 1) : 0;
         const closeLine = view.lineBlockAt(layout.section.object.to);
         const closeTop = closeLine.top + view.documentTop - scroller.top;
         return { top: Math.min(pin, closeTop - header.offsetHeight), header };
@@ -478,10 +496,10 @@ export function playlistScroll(): Extension {
       },
       '.cm-playlistStep': { display: 'inline-block' },
       '.cm-playlistLane-even': {
-        backgroundColor: 'color-mix(in srgb, var(--foreground) 3%, transparent)',
+        backgroundColor: `color-mix(in srgb, var(--foreground) ${ZEBRA.even}%, transparent)`,
       },
       '.cm-playlistLane-odd': {
-        backgroundColor: 'color-mix(in srgb, var(--foreground) 7%, transparent)',
+        backgroundColor: `color-mix(in srgb, var(--foreground) ${ZEBRA.odd}%, transparent)`,
       },
       '.cm-playlistSectionRow': { fontStyle: 'italic', opacity: '0.8' },
       '.cm-playlistHeader': {
@@ -523,6 +541,22 @@ export function playlistScroll(): Extension {
         cursor: 'pointer',
         overflow: 'hidden',
       },
+      '.cm-playlistAddLane': {
+        position: 'absolute',
+        left: '6px',
+        bottom: '14px',
+        padding: '0 4px',
+        border: '1px solid var(--border)',
+        borderRadius: '4px',
+        backgroundColor: 'var(--card)',
+        color: 'var(--foreground)',
+        font: 'inherit',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        cursor: 'pointer',
+      },
+      '.cm-playlistAddLane:hover': { backgroundColor: 'var(--muted)' },
+      '.cm-playlistAddLane:focus-visible': { outline: '2px solid var(--ring)' },
       '.cm-playlistFooter': { padding: '0 2px 0 6px' },
       '.cm-playlistScrollbar': {
         contain: 'inline-size',
