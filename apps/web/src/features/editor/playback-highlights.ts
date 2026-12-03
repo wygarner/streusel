@@ -12,11 +12,15 @@ import {
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import type { HighlightRange } from '../../protocol/player';
 
-/** New highlights for evaluation `evalId` of `code` (the ranges refer to it), or null to clear them. */
+/**
+ * New highlights for evaluation `evalId` of `code` (the ranges refer to it), or null to clear them.
+ * `map` (#219): the code is part of document `doc`, and `toDoc` maps its positions there.
+ */
 export const setHighlights = StateEffect.define<{
   evalId: string;
   code: string;
   ranges: readonly HighlightRange[];
+  map?: { toDoc: ChangeDesc; doc: string };
 } | null>();
 
 interface HighlightState {
@@ -76,11 +80,17 @@ export const highlightField = StateField.define<HighlightState>({
       // A new evaluation: line it up with the document. If the user has already edited it, show nothing until
       // the next Play (we can't know how their edits relate to the evaluated code).
       if (incoming.evalId !== next.evalId) {
-        const aligned = tr.state.doc.toString() === incoming.code;
+        const doc = tr.state.doc.toString();
+        const { map } = incoming;
+        // An audition's code is part of the document it was built from (#219).
+        const aligned = map
+          ? doc === map.doc && map.toDoc.length === incoming.code.length
+          : doc === incoming.code;
+        const identity = ChangeSet.empty(incoming.code.length).desc;
         next = {
           evalId: incoming.evalId,
           code: incoming.code,
-          changes: aligned ? ChangeSet.empty(incoming.code.length).desc : null,
+          changes: aligned ? (map?.toDoc ?? identity) : null,
           ranges: [],
           decorations: Decoration.none,
         };

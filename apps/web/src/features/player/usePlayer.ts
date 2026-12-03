@@ -22,6 +22,8 @@ export type PlayerStatus =
   | { kind: 'starting' }
   | { kind: 'playing' }
   | { kind: 'paused' }
+  /** A clip auditioned alone from the lane card (#219). */
+  | { kind: 'audition'; name: string; paused: boolean }
   | { kind: 'audio_blocked' }
   | { kind: 'error'; message: string; code?: (typeof PLAYER_ERROR_CODES)[number] };
 
@@ -65,13 +67,47 @@ export interface SliderSet {
   toDoc?: ChangeDesc;
 }
 
+/**
+ * How the code of an evaluation that isn't the whole document (an audition, #219) relates to it: `doc`
+ * is the document it was built from, and `toDoc` maps positions in the code to that document.
+ */
+export interface CodeMap {
+  toDoc: ChangeDesc;
+  doc: string;
+}
+
 /** What is sounding now: ranges of `code` (the code of the evaluation that is playing). */
 export interface Highlights {
   /** The evaluation the ranges belong to. */
   evalId: string;
   code: string;
   ranges: HighlightRange[];
+  /** Set for an audition (#219): the code is part of the document. */
+  map?: CodeMap;
 }
+
+/** A clip auditioned alone from the lane card (#219). `held` is where a paused one resumes. */
+export interface AuditionState {
+  id: string;
+  /** Which clip: the lane card's own key for it. */
+  key: string;
+  /** Its name, for the status and the card's buttons. */
+  name: string;
+  mode: 'starting' | 'playing' | 'paused';
+  held: number;
+}
+
+/** What the lane card asks to play: code built from the editor's text, and how it maps back. */
+export interface AuditionRequest extends CodeMap {
+  key: string;
+  name: string;
+  code: string;
+  /** Repeat until paused or stopped; otherwise one pass (one bar), then stop. */
+  loop: boolean;
+}
+
+/** An audition is one bar of the playlist (one cycle), repeated (#219, spec §10). */
+const AUDITION_LOOP: LoopRange = { start: 0, end: 1 };
 /** Called with each new set of highlights, or null when playback stops. */
 export type HighlightListener = (highlights: Highlights | null) => void;
 /** Subscribes to highlights; returns the unsubscribe function. */
@@ -89,13 +125,13 @@ export function usePlayer() {
   // Whether the playing code draws a Strudel visual (Create shows the player below the editor).
   const [visual, setVisual] = useState(false);
   const [sliders, setSliders] = useState<SliderSet | null>(null);
-  const evaluated = useRef<{ id: string; code: string } | null>(null);
+  const evaluated = useRef<{ id: string; code: string; map?: CodeMap } | null>(null);
   // Slider drags are sent at most once per animation frame, latest value per slider.
   const pendingSliders = useRef(new Map<SliderId, number>());
   const sliderFrame = useRef<number | null>(null);
   // The evaluation the player reported playing, and its code: highlights refer to it (#97). Delivered
   // to listeners directly, not through React state, as they can arrive every animation frame.
-  const playingCode = useRef<{ id: string; code: string } | null>(null);
+  const playingCode = useRef<{ id: string; code: string; map?: CodeMap } | null>(null);
   const highlightListeners = useRef(new Set<HighlightListener>());
   // Keys (#100): the latest sound load and take; replies about earlier ones are stale.
   const [keysSound, setKeysSound] = useState<KeysSound | null>(null);
@@ -120,6 +156,17 @@ export function usePlayer() {
   const loopRef = useRef<LoopRange | null>(null);
   const sentLoop = useRef<LoopRange | null>(null);
   const [playedCode, setPlayedCode] = useState<string | null>(null);
+  // A clip auditioned from the lane card (#219), kept apart from the track's `mode`: the seek bar
+  // shows the track stopped meanwhile. Its clock is the audition's own.
+  const [audition, setAuditionState] = useState<AuditionState | null>(null);
+  const auditionRef = useRef<AuditionState | null>(null);
+  const auditionClock = useRef<TrackClock | null>(null);
+  const [auditionError, setAuditionError] = useState<{ key: string; message: string } | null>(null);
+  const setAudition = useCallback((next: AuditionState | null) => {
+    auditionRef.current = next;
+    if (!next) auditionClock.current = null;
+    setAuditionState(next);
+  }, []);
   const setMode = useCallback((next: TransportMode) => {
     modeRef.current = next;
     setModeState(next);
@@ -192,6 +239,14 @@ export function usePlayer() {
           setStatus({ kind: 'ready' });
           break;
         case 'playing':
+          if (auditionRef.current?.id === msg.id) {
+            const a = auditionRef.current;
+            playingCode.current = evaluated.current;
+            setAudition({ ...a, mode: 'playing' });
+            setStatus({ kind: 'audition', name: a.name, paused: false });
+            setVisual(msg.visual === true);
+            break;
+          }
           if (evaluated.current?.id === msg.id) {
             playingCode.current = evaluated.current;
             setPlayedCode(evaluated.current.code);
@@ -211,16 +266,30 @@ export function usePlayer() {
         case 'sliders': {
           const sent = evaluated.current;
           if (sent && sent.id === msg.id)
-            setSliders({ evalId: msg.id, code: sent.code, sliders: msg.sliders });
+            setSliders({
+              evalId: msg.id,
+              code: sent.code,
+              sliders: msg.sliders,
+              ...(sent.map ? { toDoc: sent.map.toDoc } : {}),
+            });
           break;
         }
         case 'highlight': {
           const playing = playingCode.current;
           if (playing && playing.id === msg.id)
-            emitHighlights({ evalId: playing.id, code: playing.code, ranges: msg.ranges });
+            emitHighlights({
+              evalId: playing.id,
+              code: playing.code,
+              ranges: msg.ranges,
+              ...(playing.map ? { map: playing.map } : {}),
+            });
           break;
         }
         case 'clock':
+          if (auditionRef.current?.id === msg.id && auditionRef.current.mode === 'playing') {
+            auditionClock.current = { at: msg.at, cycle: msg.cycle, cps: msg.cps };
+            break;
+          }
           // Only about the evaluation that is playing; anything else is stale.
           if (playingCode.current?.id === msg.id && modeRef.current === 'playing') {
             const waiting = seeking.current;
@@ -237,6 +306,12 @@ export function usePlayer() {
           }
           break;
         case 'paused':
+          if (auditionRef.current?.id === msg.id) {
+            const a = auditionRef.current;
+            setAudition({ ...a, mode: 'paused', held: msg.cycle });
+            setStatus({ kind: 'audition', name: a.name, paused: true });
+            break;
+          }
           if (playingCode.current?.id === msg.id && modeRef.current === 'playing') {
             clock.current = null;
             anchor.current = null;
@@ -247,6 +322,13 @@ export function usePlayer() {
           }
           break;
         case 'stopped':
+          // An audition ends when it stops itself (`until`), or with anything else that stops sound,
+          // except the `stop` sent just before it started.
+          if (
+            auditionRef.current &&
+            (msg.id === auditionRef.current.id || auditionRef.current.mode !== 'starting')
+          )
+            setAudition(null);
           playingCode.current = null;
           clock.current = null;
           anchor.current = null;
@@ -258,6 +340,13 @@ export function usePlayer() {
           setVisual(false);
           break;
         case 'error':
+          if (msg.id !== undefined && auditionRef.current?.id === msg.id) {
+            // Nothing plays: the stop sent before it ended everything else.
+            if (msg.code !== 'audio_blocked') {
+              setAuditionError({ key: auditionRef.current.key, message: msg.message });
+              setAudition(null);
+            }
+          }
           if (msg.code !== 'audio_blocked') {
             clock.current = null;
             setTakeStart(null);
@@ -272,27 +361,35 @@ export function usePlayer() {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [setMode, setHeld, sendSeek]);
+  }, [setMode, setHeld, sendSeek, setAudition]);
 
-  const play = useCallback((code: string) => {
-    const target = frameRef.current?.contentWindow;
-    if (!target) return;
-    setStatus({ kind: 'starting' });
-    const id = `e${++seq.current}`;
-    evaluated.current = { id, code };
-    const from = modeRef.current === 'playing' ? 0 : heldRef.current;
-    const loop = modeRef.current === 'playing' ? null : loopRef.current;
-    sentFrom.current = from;
-    sentLoop.current = loop;
-    sendToPlayer(target, {
-      v: 1,
-      type: 'evaluate',
-      id,
-      code,
-      ...(from > 0 ? { from } : {}),
-      ...(loop ? { loop } : {}),
-    });
-  }, []);
+  const play = useCallback(
+    (code: string) => {
+      const target = frameRef.current?.contentWindow;
+      if (!target) return;
+      // The track's Play ends an audition (#219): the clip's clock and one-bar loop aren't the track's.
+      if (auditionRef.current) {
+        setAudition(null);
+        sendToPlayer(target, { v: 1, type: 'stop' });
+      }
+      setStatus({ kind: 'starting' });
+      const id = `e${++seq.current}`;
+      evaluated.current = { id, code };
+      const from = modeRef.current === 'playing' ? 0 : heldRef.current;
+      const loop = modeRef.current === 'playing' ? null : loopRef.current;
+      sentFrom.current = from;
+      sentLoop.current = loop;
+      sendToPlayer(target, {
+        v: 1,
+        type: 'evaluate',
+        id,
+        code,
+        ...(from > 0 ? { from } : {}),
+        ...(loop ? { loop } : {}),
+      });
+    },
+    [setAudition],
+  );
 
   /** Create: holds the playing track where it is (#173). `play` resumes it. */
   const pause = useCallback(() => {
@@ -373,15 +470,20 @@ export function usePlayer() {
   );
 
   /** Asks the player to preview one catalog entry. The player builds the phrase; no code is sent. */
-  const preview = useCallback((group: GroupId, name: string) => {
-    const target = frameRef.current?.contentWindow;
-    if (!target) return;
-    const id = `p${++seq.current}`;
-    previewId.current = id;
-    setPreviewing({ id, group, name });
-    setStatus({ kind: 'starting' });
-    sendToPlayer(target, { v: 1, type: 'preview', id, group, name });
-  }, []);
+  const preview = useCallback(
+    (group: GroupId, name: string) => {
+      const target = frameRef.current?.contentWindow;
+      if (!target) return;
+      const id = `p${++seq.current}`;
+      // A preview replaces whatever plays, an audition included (#219).
+      setAudition(null);
+      previewId.current = id;
+      setPreviewing({ id, group, name });
+      setStatus({ kind: 'starting' });
+      sendToPlayer(target, { v: 1, type: 'preview', id, group, name });
+    },
+    [setAudition],
+  );
 
   const subscribeHighlights = useCallback<SubscribeHighlights>((listener) => {
     highlightListeners.current.add(listener);
@@ -441,24 +543,29 @@ export function usePlayer() {
    * Keys: plays a take or clip, from step `from`, looping with `loop` (#119). Its `playing`/`stopped`/
    * `error` replies update `status` like a preview.
    */
-  const playTake = useCallback((take: TakeToPlay) => {
-    const target = frameRef.current?.contentWindow;
-    if (!target) return null;
-    const id = `k${++seq.current}`;
-    takeId.current = id;
-    previewId.current = null;
-    setPreviewing(null);
-    setTakeStart(null);
-    setStatus({ kind: 'starting' });
-    sendToPlayer(target, { v: 1, type: 'take', id, ...take });
-    return id;
-  }, []);
+  const playTake = useCallback(
+    (take: TakeToPlay) => {
+      const target = frameRef.current?.contentWindow;
+      if (!target) return null;
+      const id = `k${++seq.current}`;
+      takeId.current = id;
+      setAudition(null);
+      previewId.current = null;
+      setPreviewing(null);
+      setTakeStart(null);
+      setStatus({ kind: 'starting' });
+      sendToPlayer(target, { v: 1, type: 'take', id, ...take });
+      return id;
+    },
+    [setAudition],
+  );
 
   const stop = useCallback(() => {
     // Late replies about a preview the user stopped (e.g. one still loading) are stale from now on.
     previewId.current = null;
     takeId.current = null;
     setTakeStart(null);
+    setAudition(null);
     setMode('stopped');
     // Stop while looping goes back to the loop's start, to hear it again.
     setHeld(loopRef.current?.start ?? 0);
@@ -468,7 +575,80 @@ export function usePlayer() {
     seeking.current = null;
     const target = frameRef.current?.contentWindow;
     if (target) sendToPlayer(target, { v: 1, type: 'stop' });
-  }, [setMode, setHeld]);
+  }, [setMode, setHeld, setAudition]);
+
+  /**
+   * Auditions a clip alone (#219, spec §10). Anything playing stops first, the track included, as a
+   * preview does; the same clip paused resumes where it was, with the code as it is now.
+   */
+  const playAudition = useCallback(
+    (req: AuditionRequest) => {
+      const target = frameRef.current?.contentWindow;
+      if (!target) return;
+      const current = auditionRef.current;
+      const resume = current?.key === req.key && current.mode === 'paused';
+      const from = resume ? current.held : 0;
+      if (!resume) {
+        // As the track's Stop: the track goes back to bar 1, or its looped section's start.
+        previewId.current = null;
+        takeId.current = null;
+        setTakeStart(null);
+        setMode('stopped');
+        setHeld(loopRef.current?.start ?? 0);
+        tempo.current = null;
+        anchor.current = null;
+        seeking.current = null;
+        sendToPlayer(target, { v: 1, type: 'stop' });
+      }
+      const id = `e${++seq.current}`;
+      const map = { toDoc: req.toDoc, doc: req.doc };
+      evaluated.current = { id, code: req.code, map };
+      setAuditionError(null);
+      setAudition({ id, key: req.key, name: req.name, mode: 'starting', held: from });
+      setStatus({ kind: 'starting' });
+      sendToPlayer(target, {
+        v: 1,
+        type: 'evaluate',
+        id,
+        code: req.code,
+        ...(from > 0 ? { from } : {}),
+        loop: AUDITION_LOOP,
+        ...(req.loop ? {} : { until: Math.floor(from) + AUDITION_LOOP.end }),
+      });
+    },
+    [setAudition, setMode, setHeld],
+  );
+
+  /** Holds the audition where it is; `playAudition` with the same clip resumes it. */
+  const pauseAudition = useCallback(() => {
+    const target = frameRef.current?.contentWindow;
+    if (target && auditionRef.current?.mode === 'playing')
+      sendToPlayer(target, { v: 1, type: 'pause' });
+  }, []);
+
+  /** Loop on: the playing audition repeats. Off: it stops at the end of the pass it is in. */
+  const setAuditionLoop = useCallback((on: boolean) => {
+    const target = frameRef.current?.contentWindow;
+    const a = auditionRef.current;
+    if (!target || a?.mode !== 'playing') return;
+    const c = auditionClock.current;
+    const now = c ? c.cycle + Math.max(0, (epochNow() - c.at) / 1000) * c.cps : a.held;
+    sendToPlayer(target, {
+      v: 1,
+      type: 'loop',
+      loop: AUDITION_LOOP,
+      until: on ? null : Math.floor(now) + 1,
+    });
+  }, []);
+
+  /** Ends the audition, if there is one (the lane card closed, #219). */
+  const stopAudition = useCallback(() => {
+    if (!auditionRef.current) return;
+    setAudition(null);
+    setStatus({ kind: 'ready' });
+    const target = frameRef.current?.contentWindow;
+    if (target) sendToPlayer(target, { v: 1, type: 'stop' });
+  }, [setAudition]);
 
   return {
     frameRef,
@@ -499,5 +679,11 @@ export function usePlayer() {
     playTake,
     takeStart,
     trackClock,
+    audition,
+    auditionError,
+    playAudition,
+    pauseAudition,
+    setAuditionLoop,
+    stopAudition,
   };
 }

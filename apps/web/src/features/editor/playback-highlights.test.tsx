@@ -1,4 +1,4 @@
-import { EditorState } from '@codemirror/state';
+import { ChangeSet, EditorState, Text } from '@codemirror/state';
 import { render } from '@testing-library/react';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -66,6 +66,43 @@ describe('highlightField', () => {
       [3, 3],
     ]);
     expect(marked(state)).toEqual(['c']);
+  });
+});
+
+describe('highlightField with a code map (#219)', () => {
+  // The audition's code leaves out the document's first line and adds the clip's name at the end.
+  const DOC = `const page = {}\n${CODE}`;
+  const AUDITION = `${CODE}\nx`;
+  const changes = ChangeSet.of(
+    [
+      { from: 0, to: 'const page = {}\n'.length },
+      { from: DOC.length, insert: '\nx' },
+    ],
+    DOC.length,
+  );
+  const toDoc = changes.invert(Text.of(DOC.split('\n'))).desc;
+  const map = { toDoc, doc: DOC };
+
+  it('marks the document where the code’s ranges came from, and nothing in the added name', () => {
+    const state = start(DOC).update({
+      effects: setHighlights.of({
+        evalId: 'a1',
+        code: AUDITION,
+        ranges: [
+          [6, 7],
+          [AUDITION.length - 1, AUDITION.length],
+        ],
+        map,
+      }),
+    }).state;
+    expect(marked(state)).toEqual(['c']);
+  });
+
+  it('shows nothing when the document is no longer the one the code was built from', () => {
+    const state = start(`${DOC} `).update({
+      effects: setHighlights.of({ evalId: 'a1', code: AUDITION, ranges: [[6, 7]], map }),
+    }).state;
+    expect(marked(state)).toEqual([]);
   });
 });
 
