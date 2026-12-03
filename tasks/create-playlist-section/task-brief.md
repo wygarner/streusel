@@ -2,7 +2,7 @@
 title: "Create editor: one playlist object with a scrollable, bar-aware playlist section"
 type: enhancement
 issue: 221
-status: planned
+status: approved
 ---
 
 # Task brief: playlist section
@@ -11,7 +11,7 @@ status: planned
 - **Durable spec:** [Create editor: playlist section](../../docs/product-docs/features/create-playlist-section/README.md) (acceptance criteria 1–16)
 - **Issue:** [#221](https://github.com/wygarner/streusel/issues/221)
 - **Builds on:** [create-playlist-step-cards](../create-playlist-step-cards/task-brief.md) (#213), [create-editor-code-navigation](../create-editor-code-navigation/task-brief.md) (#206), [create-editor-navigation](../create-editor-navigation/task-brief.md) (#197)
-- **Plan status:** awaiting approval.
+- **Plan approved (Wyatt, 2026-12-03).**
 
 ## Scope at a glance
 
