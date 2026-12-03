@@ -43,6 +43,11 @@ The person arranging or studying a long track in Create, whether they wrote it, 
 - **In the editor**, the whole heading line is drawn **bold** in a **distinct heading colour**, different from comments, code tokens, playback highlights and change marks. It must reach at least 4.5:1 contrast in both themes.
 - The heading is still an ordinary comment. Typing, copying, undo and playback treat it like any other comment, and it means nothing to Strudel.
 - If a heading is edited so it no longer matches (for example `MARK` without the colon), its styling and minimap label go away at once.
+- **Collapsing a section (ad-hoc, 2026-12-03, Wyatt).** Each heading's section can be collapsed and expanded, like a block of code. The user uses the fold arrow in the gutter beside the heading, or Ctrl+Shift+[ and Ctrl+Shift+] (Cmd+Alt+[ and Cmd+Alt+] on Mac) with the caret on the heading line.
+  - A section runs from the line after its heading to the last code line before the next heading, or to the end of the file. Blank and comment-only lines just before the next heading stay visible, so a ruler comment above a heading doesn't collapse with the section before it. A heading with nothing under it has no fold arrow.
+  - A collapsed section shows the heading and a `…` marker; clicking the marker expands it. Collapsing the PLAYLIST section also hides the playlist section's bar header and scrollbars.
+  - Moving the caret into a collapsed section, for example by find, go to definition or a lane jump, expands it.
+  - Collapsing is view state only. It never changes the code, the undo history or the unsaved state, and it isn't remembered after the track is reopened.
 
 ### 3. Pinned definition line ("sticky scroll")
 
@@ -193,7 +198,8 @@ Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of th
 - Showing playback highlights, change marks, search results or errors on the minimap.
 - Settings to turn the minimap or sticky line off, or to change colours.
 - A full theme redesign or new colours for other token types.
-- Folding, outline panels or a heading list in the side panel.
+- Outline panels or a heading list in the side panel. Folding by bracket is CodeMirror's own, and MARK sections fold as described in §2.
+- Remembering which sections are collapsed after a track is closed or reloaded.
 - Making the FL-style playlist layout part of the code standard. That is a separate decision. The single-playlist layout and its editor section are specified in [Create editor: playlist section](../create-playlist-section/README.md) (#221).
 
 ## Privacy and security

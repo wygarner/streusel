@@ -1,5 +1,5 @@
-import { syntaxTree } from '@codemirror/language';
-import { RangeSetBuilder, type EditorState, type Extension } from '@codemirror/state';
+import { foldService, syntaxTree } from '@codemirror/language';
+import { RangeSetBuilder, StateField, type EditorState, type Extension } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -74,6 +74,53 @@ export function markHeadings(): Extension {
         fontWeight: 'bold',
         fontStyle: 'normal',
       },
+    }),
+  ];
+}
+
+/** Whether a line is blank or only a `//` comment: kept outside a section's fold when it ends one. */
+const isTrailer = (text: string) => /^\s*(\/\/.*)?$/.test(text);
+
+/**
+ * The foldable body of the section under heading `i`: from the end of the heading's line to the end of
+ * the last line before the next heading (or the end of the file). Blank and comment-only lines just
+ * before the next heading stay visible, so a ruler comment above it doesn't fold away. Null when the
+ * section has nothing to fold.
+ */
+export function markSectionRange(
+  state: EditorState,
+  headings: readonly MarkHeading[],
+  i: number,
+): { from: number; to: number } | null {
+  const heading = headings[i];
+  if (!heading) return null;
+  const doc = state.doc;
+  let last = (headings[i + 1]?.line ?? doc.lines + 1) - 1;
+  while (last > heading.line && isTrailer(doc.line(last).text)) last--;
+  if (last <= heading.line) return null;
+  return { from: doc.line(heading.line).to, to: doc.line(last).to };
+}
+
+/** The headings, recomputed when the document or its syntax tree changes (the fold gutter asks per line). */
+const headingsField = StateField.define<MarkHeading[]>({
+  create: (state) => findMarkHeadings(state),
+  update: (value, tr) =>
+    tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state)
+      ? findMarkHeadings(tr.state)
+      : value,
+});
+
+/**
+ * `// MARK:` sections fold like blocks: the fold gutter arrow, or Ctrl+Shift+[ (Cmd+Alt+[ on Mac) on a heading line, collapses
+ * its section. Folds are view state only: never in the document, history, unsaved state or storage.
+ */
+export function markSectionFolding(): Extension {
+  return [
+    headingsField,
+    foldService.of((state, lineStart) => {
+      const headings = state.field(headingsField);
+      const i = headings.findIndex((h) => h.from === lineStart);
+      return i < 0 ? null : markSectionRange(state, headings, i);
     }),
   ];
 }
