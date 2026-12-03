@@ -362,6 +362,17 @@ describe('transport messages (#173)', () => {
       true,
     );
   });
+  it('bounds until (#219), on evaluate and on loop, where null clears it', () => {
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', from: 0.5, until: 1 })).toBe(true);
+    expect(ok({ type: 'loop', loop: { start: 0, end: 1 }, until: 3 })).toBe(true);
+    expect(ok({ type: 'loop', loop: { start: 0, end: 1 }, until: null })).toBe(true);
+    expect(ok({ type: 'loop', loop: null })).toBe(true);
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', until: null })).toBe(false);
+    for (const until of [-1, NaN, Infinity, MAX_CLOCK_CYCLE + 1, '1']) {
+      expect(ok({ type: 'evaluate', id: 'e1', code: '', until })).toBe(false);
+      expect(ok({ type: 'loop', loop: null, until })).toBe(false);
+    }
+  });
   it('bounds loops', () => {
     for (const type of ['loop', 'seek'] as const) {
       const send = (loop: unknown) => ok({ type, loop, cycle: 0 });

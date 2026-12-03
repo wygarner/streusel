@@ -19,6 +19,8 @@ interface State {
   setControls(controls: Record<string, unknown>): State;
 }
 interface Hap {
+  whole?: Span;
+  part: Span;
   withSpan(f: (span: Span) => Span): Hap;
 }
 interface Queryable {
@@ -34,6 +36,24 @@ let loop: LoopRange | null = null;
 export const getLoop = (): LoopRange | null => loop;
 export function setLoop(next: LoopRange | null): void {
   loop = next;
+}
+
+/** The clock cycle at which the playing evaluation stops, or null (#219: a clip audition played once). */
+let until: number | null = null;
+export const getUntil = (): number | null => until;
+export function setUntil(next: number | null): void {
+  until = next;
+}
+
+/** The pattern with nothing starting at or after `until`, so a last pass can't run on into the next. */
+export function bounded(pattern: core.Pattern): core.Pattern {
+  const source = pattern as unknown as Queryable;
+  return new Pattern((state) => {
+    const haps = source.query(state);
+    if (until === null) return haps;
+    const end = until;
+    return haps.filter((hap) => (hap.whole ?? hap.part).begin.valueOf() < end);
+  });
 }
 
 /** The pattern as it sounds with whatever loop is set when it is queried. */

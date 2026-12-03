@@ -41,7 +41,7 @@ import { trackClock } from './clock';
 import { activeRanges, rangesKey } from './highlights';
 import { KeysVoices, Metronome } from './keys';
 import { inLoop, songCycle, type LoopRange } from '../protocol/loop';
-import { getLoop, looped, setLoop } from './loop';
+import { bounded, getLoop, getUntil, looped, setLoop, setUntil } from './loop';
 import { hasTicked, heldCycle, isStarted, seekTo, startFrom } from './transport';
 
 type SoundData = {
@@ -202,7 +202,7 @@ function clearHighlights(): void {
 const drawer = createDrawer(postHighlights);
 const repl = webaudio.webaudioRepl({
   transpiler,
-  editPattern: looped,
+  editPattern: (pattern) => bounded(looped(pattern)),
   onEvalError: (error: unknown) => {
     lastEvalError = error;
   },
@@ -307,6 +307,8 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
     startFrom(repl.scheduler, from);
     setLoop(msg.loop ?? null);
   }
+  clearUntilWatch();
+  setUntil(msg.until ?? null);
   await repl.evaluate(msg.code);
   if (lastEvalError) {
     // A failed Resume leaves the track paused: no visual may run on with the scheduler stopped.
@@ -325,6 +327,48 @@ async function evaluate(msg: Extract<ParentToPlayer, { type: 'evaluate' }>): Pro
   if (starting && from > 0) void afterJump();
   // The scheduler re-anchors on its next tick after a start or tempo change (#119).
   setTimeout(postClock, CLOCK_FIRST_MS);
+  armUntil(msg.id);
+}
+
+/** How often a pending `until` stop is checked, and how far ahead its exact timer is set (#219). */
+const UNTIL_CHECK_MS = 50;
+let untilWatch: ReturnType<typeof setInterval> | null = null;
+let untilTimer: ReturnType<typeof setTimeout> | null = null;
+function clearUntilWatch(): void {
+  if (untilWatch !== null) clearInterval(untilWatch);
+  if (untilTimer !== null) clearTimeout(untilTimer);
+  untilWatch = null;
+  untilTimer = null;
+}
+/**
+ * Stops evaluation `id` when the clock is heard reaching `until` (#219), answering `stopped` with its
+ * id. Nothing at or after `until` was scheduled (`bounded`), so earlier notes may ring out.
+ */
+function armUntil(id: string): void {
+  clearUntilWatch();
+  if (getUntil() === null) return;
+  const check = () => {
+    const end = getUntil();
+    if (end === null || highlightId !== id || paused || !isStarted(repl.scheduler)) {
+      clearUntilWatch();
+      return;
+    }
+    const clock = trackClock(repl.scheduler, ctx);
+    if (!clock) return;
+    const endsAt = clock.at + ((end - clock.cycle) / clock.cps) * 1000;
+    const delay = endsAt - (performance.timeOrigin + performance.now());
+    if (delay > UNTIL_CHECK_MS * 2) return;
+    clearUntilWatch();
+    untilTimer = setTimeout(
+      () => {
+        untilTimer = null;
+        if (highlightId === id && getUntil() === end) stopAll(id);
+      },
+      Math.max(0, delay),
+    );
+  };
+  untilWatch = setInterval(check, UNTIL_CHECK_MS);
+  check();
 }
 
 /** Create's track is paused (#173): the scheduler is stopped, and the last frame and marks stay. */
@@ -352,9 +396,19 @@ function seek(cycle: number, range: LoopRange | null): void {
   setLoop(range);
   void afterJump();
 }
-/** Changes the loop without losing the place: the clock moves only if the song's place needs it to. */
-function changeLoop(range: LoopRange | null): void {
+/**
+ * Changes the loop without losing the place: the clock moves only if the song's place needs it to.
+ * With `until` (#219), also sets or clears where playback stops; the same loop then stays as it is, so
+ * the clock (which `until` counts in) doesn't move.
+ */
+function changeLoop(range: LoopRange | null, until?: number | null): void {
   if (highlightId === null || !isStarted(repl.scheduler)) return;
+  if (until !== undefined) {
+    setUntil(until);
+    armUntil(highlightId);
+    const current = getLoop();
+    if (current?.start === range?.start && current?.end === range?.end) return;
+  }
   const clock = heldCycle(repl.scheduler);
   if (clock === null) {
     console.warn('Seek unavailable');
@@ -376,15 +430,19 @@ function pause(): void {
   }
   jump++;
   paused = true;
+  clearUntilWatch();
   repl.stop();
   freezeVisuals();
   post({ v: 1, type: 'paused', id: highlightId, cycle: songCycle(cycle, getLoop()) });
 }
-function stopAll(): void {
+/** Stops everything. `id`: the evaluation that ended itself at `until` (#219), named in `stopped`. */
+function stopAll(id?: string): void {
   fixedGeneration++;
   jump++;
   paused = false;
   setLoop(null);
+  setUntil(null);
+  clearUntilWatch();
   pending = null;
   waitingMetronome = null;
   endNotes();
@@ -394,7 +452,7 @@ function stopAll(): void {
   repl.stop();
   clearVisuals();
   clearHighlights();
-  post({ v: 1, type: 'stopped' });
+  post({ v: 1, type: 'stopped', ...(id ? { id } : {}) });
 }
 
 /** Where the playing track is, for Create's position (#173) and Keys' clip alignment (#119). Only Create's player evaluates. */
@@ -457,6 +515,9 @@ async function playFixed(
   // One sound at a time: a preview or a take also ends notes held on Keys (#100).
   endNotes();
   repl.stop();
+  // An audition's stop point (#219) is not this sound's.
+  setUntil(null);
+  clearUntilWatch();
   clearVisuals();
   clearHighlights();
   if (!entry) {
@@ -673,7 +734,7 @@ window.addEventListener('message', (event) => {
     return;
   }
   if (msg.type === 'loop') {
-    changeLoop(msg.loop);
+    changeLoop(msg.loop, msg.until);
     return;
   }
   if (msg.type === 'pause') {
