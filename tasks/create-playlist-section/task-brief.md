@@ -12,6 +12,7 @@ status: in-progress
 - **Issue:** [#221](https://github.com/wygarner/streusel/issues/221)
 - **Builds on:** [create-playlist-step-cards](../create-playlist-step-cards/task-brief.md) (#213), [create-editor-code-navigation](../create-editor-code-navigation/task-brief.md) (#206), [create-editor-navigation](../create-editor-navigation/task-brief.md) (#197)
 - **Plan approved (Wyatt, 2026-12-03).**
+- **PR 2 product amendment approved:** merged PR [#227](https://github.com/wygarner/streusel/pull/227) keeps PLAYLIST → LANES → CLIPS → ENGINE and requires named clips to be hoisted `function` declarations.
 
 ## Scope at a glance
 
@@ -19,7 +20,7 @@ The change has two parts.
 
 **A. Web editor (`apps/web/src/features/editor/`).** This part changes no API, worker, queue, database, CSP, storage or server logging. The player sandbox and the `ParentToPlayer` protocol are untouched: edits reach the player only when the user presses Play, as today (`usePlayer.play`). There is one new UI dependency (E9).
 
-**B. Create agent prompt v9 (`packages/prompts`, plus one shared enum value).** This part adds `'v9'` to `AI_PROMPT_VERSIONS` in `@streusel/shared`. That is the documented way to add a prompt version (packages/prompts/README § Versioning). Otherwise the shape of `AiMessagesRequest` is unchanged. What reaches the provider through the local API is unchanged too: the conversation, the current file and lookup results.
+**B. Create agent prompt v9 (`packages/prompts`, plus one shared enum value).** This part adds `'v9'` to `AI_PROMPT_VERSIONS` in `@streusel/shared`. That is the documented way to add a prompt version (packages/prompts/README § Versioning). Otherwise the shape of `AiMessagesRequest` is unchanged. What reaches the provider through the local API is unchanged too: the conversation, the current file and lookup results. The eval gets its own source-text parser under `packages/prompts/src/eval/`; it does not import the CodeMirror-dependent parser from `apps/web` or change the working editor.
 
 No migration is needed: nothing touches Postgres or the track files' storage format.
 
@@ -102,6 +103,7 @@ No migration is needed: nothing touches Postgres or the track files' storage for
   - the four MARK sections in order;
   - one playlist object, with `section` first, one step per bar and single spaces;
   - every row the same length after every change;
+  - named clips in the CLIPS section are hoisted `function` declarations, never `const` declarations. Lanes reference those functions before CLIPS, and the engine calls a selected clip function to obtain its pattern. This preserves PLAYLIST → LANES → CLIPS → ENGINE without a temporal-dead-zone failure;
   - a **reference engine** that iterates the lanes table, not the playlist keys, so `section` and lanes with empty `clips` are ignored. It plays each row as a one-step-per-bar pattern through its lane's clips and keeps the silent per-row marker that playback highlighting relies on (#97). The implementer writes the engine and verifies it headlessly;
   - use the layout for arranged tracks only;
   - restructure a track in another layout only when the user asks.
@@ -112,15 +114,15 @@ No migration is needed: nothing touches Postgres or the track files' storage for
   - `buildProviderRequest` settings copy v8;
   - `AI_PROMPT_VERSIONS` adds `'v9'`;
   - the API keeps serving v3–v8.
-- **E11. Eval (non-blocking `prompt-eval` job).** New fixtures in `fixtures.ts`:
+- **E11. Eval (non-blocking `prompt-eval` job).** Add an eval-only `playlist.ts` parser using a pinned direct `@lezer/javascript@1.5.6` dependency. It parses source text, never evaluates it, and implements the same playlist recognition and bar-token rules as the editor without importing `apps/web`. Unit fixtures cross-check the editor's accepted and rejected shapes. Add three repository JSON fixtures under `packages/prompts/fixtures/`:
   - (a) a new arranged track request;
   - (b) a targeted edit to a playlist-layout track: "add a bridge of 4 bars after the chorus";
   - (c) "merge these pages into one playlist", from a multi-page track.
 
   New checks, applied from v9:
-  - **25:** exactly one playlist object (the E1 rules, reusing `playlistSection` from a shared pure module. See subtask 1);
+  - **25:** exactly one playlist object, using the same recognition rules as E1;
   - **26:** MARK headings in the order PLAYLIST, LANES, CLIPS, ENGINE;
-  - **27:** all rows have equal step counts, `section` is first when present, and the code evaluates headlessly with events over N cycles, including after an empty lane is added to the output by the harness;
+  - **27:** all rows have equal step counts; `section` is first when present; every named clip referenced by a lane resolves to a `function` declaration in CLIPS; and the code evaluates headlessly with events over N cycles, including after an empty lane is added to the output by the harness. A `const` clip after LANES fails this check even if an unrelated part still produces events;
   - **28:** for fixture (b), only playlist rows, plus the clips the request needs, change.
 
   v8 is scored unchanged for comparison.
@@ -138,9 +140,10 @@ There are two implementation PRs; each subtask is a reviewable commit.
 | 4 | Sticky header: in-flow and sticky overlay, bar numbers, section spans, column widths, playing-bar mark | 1 | `playlist-header.ts` (new) + test, `sticky-definition.ts` (expose height) |
 | 5 | Bar selection, copy and paste keymap, context menu, Add lane dialog | 1 | `playlist-bars.ts` (new) + test, `AddLaneDialog.tsx` (new), `components/ui/dropdown-menu.tsx` (new), `CodeEditor.tsx`, `apps/web/package.json`, `pnpm-lock.yaml` |
 | 6 | E2E and editor docs | 1 | `apps/web/e2e/playlist-section.spec.ts` (new); spec status line; `architecture.md` "Running untrusted code" sentence gains "the playlist section (#221)"; this brief's branch table |
-| 7 | Prompt v9, version wiring, eval fixtures and checks 25–28 | 2 | `packages/prompts/prompts/v9/*.md`, `src/v9/system.ts`, `src/index.ts`, `src/eval/{fixtures,checks,score}.ts`, `packages/prompts/README.md`, `packages/shared/src/ai.ts`, `apps/api` prompt-version tests if they enumerate versions, `docs/product-docs/features/create-agent/README.md` (prompt version line) |
+| 7 | Shared prompt-version contract and provider wiring: add v9 without changing the request shape or v2–v8 behavior | 2 | `packages/shared/src/ai.ts`, `src/shared.test.ts`; `packages/prompts/src/index.ts`, `src/v9/system.ts`, `prompts/v9/*.md`, `src/generated/prompts.ts`, `src/prompts.test.ts`; `apps/api/src/ai/routes.test.ts` |
+| 8 | Eval-only playlist parser, fixtures and checks 25–28; prompt/package and Create-agent docs | 2 | `packages/prompts/src/eval/playlist.ts` (new) + test, `src/eval/{fixtures,checks,score,report}.ts`, three `fixtures/agent-playlist-*.json` files, `packages/prompts/package.json`, `pnpm-lock.yaml`, `packages/prompts/README.md`, `docs/product-docs/features/create-agent/README.md` |
 
-PR 2 depends on PR 1 only through subtask 1's pure module. It branches from `develop` after PR 1 merges. There are no nested branches.
+PR 2 branches from `develop` after PR 1 and product-decision PR #227. It follows the playlist format that PR 1 recognises but does not import from `apps/web`: that module requires CodeMirror `EditorState` and is outside the prompts package boundary. There are no nested branches.
 
 ## Must be preserved
 
@@ -166,7 +169,7 @@ All 16 acceptance criteria in the spec are met, verified by the tests below:
 - criteria 1–14 and 16 by PR 1;
 - criterion 15 by PR 2.
 
-`ci-ok` is green on both PRs. On the v9 eval report, checks 25–27 pass on every playlist fixture, and checks 1–24 show no regression against v8.
+`ci-ok` is green on both implementation PRs. On the v9 eval report, checks 25–27 pass on every playlist fixture, check 28 passes on the targeted-edit fixture, and checks 1–24 show no regression against v8. A reference track with PLAYLIST → LANES → CLIPS and `const` clips fails check 27; the same track with `function` clips passes and produces events.
 
 ## Logging and alerting
 
@@ -224,10 +227,12 @@ No lane names, section names, steps, code or positions are logged. There is no a
   - a multi-page track shows no header;
   - a 500-line track with a 128-bar, 12-lane playlist types `.gain(0.5)` × 20 in under 5 s.
 - **Prompts (PR 2):**
-  - `pnpm --filter @streusel/prompts test` (version wiring, checks 25–28 against hand-written good and bad fixtures);
-  - `pnpm --filter @streusel/shared test`;
-  - `pnpm --filter @streusel/api test` (version enum);
-  - the eval: `pnpm --filter @streusel/prompts eval`, compared with v8, run in CI's non-blocking `prompt-eval` job.
+  - `pnpm --filter @streusel/shared test` (v9 enum and request validation; v2–v8 unchanged);
+  - `pnpm --filter @streusel/prompts test` (version wiring, prompt hash/drift, parser parity fixtures, and checks 25–28 against good and bad outputs, including `const` versus `function` clips);
+  - `pnpm --filter @streusel/api test` (v9 is accepted with the same bounded block types as v8; unknown versions remain rejected);
+  - `pnpm --filter @streusel/prompts... build` and `git diff --exit-code packages/prompts/src/generated/prompts.ts` after committing the generated prompt;
+  - `pnpm --filter @streusel/prompts eval -- --dry-run` (all reference outputs pass for v8 and v9);
+  - `ANTHROPIC_API_KEY=… pnpm --filter @streusel/prompts eval` in CI's non-blocking `prompt-eval` job, comparing v9 with v8. Never print or commit the key.
 - **Repo gates, both PRs:** `pnpm lint`, `pnpm typecheck` and `pnpm test`.
 - **Python:** none. The worker is untouched, so no `uv` checks apply.
 
@@ -248,15 +253,17 @@ None. There is no database or storage change. Existing tracks are not rewritten.
   Comments stay at 4.6:1 or better in dark and 4.9:1 or better in light.
 - **E5, after review.** Any edit or caret move that isn't a bar command ends the bar selection, so typing, the arrow keys and copy/paste go back to the text. This is the Medium finding from the #225 review.
 - **E8.** The bar right-clicked is selected if it isn't already in the selection. **Paste bars before bar N** uses the bar right-clicked.
-- **For PR 2 (E10).** With `const` declarations, the order PLAYLIST → LANES → CLIPS → ENGINE throws when the track plays: the lanes table names clips that are declared later (temporal dead zone). The v9 engine and lanes table must avoid this, for example with clip names as strings, getters or functions, or the clips must be declared before the lanes table. If that changes the order, route it to `/product`.
+- **For PR 2 (E10), decided in #227.** Keep PLAYLIST → LANES → CLIPS → ENGINE. Named clips in CLIPS are hoisted `function` declarations; lane entries reference those functions, and the engine calls the selected function. Do not move CLIPS above LANES or use `const` clip declarations.
 - **Follow-ups:**
   - keep a section name visible at the left edge while its first bar is scrolled out of view;
   - mark the playing bar in the header.
 
 ## Branches and PRs
 
-| Purpose | Branch | PR | Target | Closes |
+| Purpose | Branch | PR | Target | Status / closes |
 |---|---|---|---|---|
-| Product doc, product brief and this task brief | `enhancement/221-playlist-section-product-brief` | [#222](https://github.com/wygarner/streusel/pull/222) | `develop` | — (refs #221) |
-| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | [#225](https://github.com/wygarner/streusel/pull/225) | `develop` | — (refs #221) |
-| PR 2: Create agent prompt v9 and eval (subtask 7) | `enhancement/221-playlist-agent-v9` | — | `develop` | #221 |
+| Product doc, product brief and original task brief | `enhancement/221-playlist-section-product-brief` | [#222](https://github.com/wygarner/streusel/pull/222) | `develop` | merged (`f537028`); refs #221 |
+| PR 1: editor playlist section (subtasks 1–6) | `enhancement/221-playlist-section` | [#225](https://github.com/wygarner/streusel/pull/225) | `develop` | merged (`b960892`); refs #221 |
+| Product decision: declaration order | `enhancement/221-playlist-agent-product-decision` | [#227](https://github.com/wygarner/streusel/pull/227) | `develop` | merged (`0049dc8`); refs #221 |
+| Engineering handoff for PR 2 | `enhancement/221-playlist-agent-planning` | [#228](https://github.com/wygarner/streusel/pull/228) | `develop` | awaiting approval; refs #221 |
+| PR 2: Create agent prompt v9 and eval (subtasks 7–8) | `enhancement/221-playlist-agent-v9` | — | `develop` | planned; closes #221 |
