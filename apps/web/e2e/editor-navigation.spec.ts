@@ -587,11 +587,16 @@ test.describe('in dark mode', () => {
 
 // ── Lane card controls: editing (#219, spec §10) ────────────────────────────────────────────────────
 
-test('editing a clip in the lane card changes the code, keeps the card open and undoes from either place', async ({
+test('editing a clip in the lane card is a draft until Save, and the editor stays where it is', async ({
   page,
 }) => {
   await open(page, playlistTrack());
   await toPlaylist(page);
+  const scrollTop = () =>
+    page
+      .locator('.cm-scroller')
+      .first()
+      .evaluate((s) => s.scrollTop);
   const { x, y } = await rowLetter(page, 'fills', 's');
   await page.mouse.move(x, y);
   const card = page.getByTestId('lane-card');
@@ -599,36 +604,49 @@ test('editing a clip in the lane card changes the code, keeps the card open and 
   await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
   const code = card.locator('.cm-content');
   await expect(code).toHaveText('const snareBuild = s("sd")');
+  const top = await scrollTop();
 
-  // Type at the end of the clip's pattern.
+  // Type at the end of the clip's pattern: the card changes, the file doesn't.
   await code.click();
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.type(' sd');
   await expect(code).toHaveText('const snareBuild = s("sd sd")');
-  await expect(card).toBeVisible();
-  // The pointer may leave: the card has focus, so it stays.
+  await expect(card).toContainText('Unsaved changes');
+  expect(await scrollTop()).toBe(top);
+  // Unsaved changes keep the card open when the pointer leaves and the editor scrolls.
   await page.mouse.move(5, 5);
   await page.waitForTimeout(600);
   await expect(card).toBeVisible();
 
-  // Undo from the card puts the main document back, and the card follows.
+  // Undo in the card undoes the draft; redo brings it back.
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(code).toHaveText('const snareBuild = s("sd")');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+Z' : 'Control+Y');
   await expect(code).toHaveText('const snareBuild = s("sd sd")');
 
-  // Backspace edits the code rather than going Back; Escape closes and returns focus to the editor.
+  // Save writes it as one undo step, keeps the card open and doesn't scroll the editor.
+  await card.getByRole('button', { name: 'Save' }).click();
+  await expect(card).not.toContainText('Unsaved changes');
+  await expect(card).toBeVisible();
+  expect(await scrollTop()).toBe(top);
+
+  // Backspace edits the code rather than going Back; Escape discards that and closes.
+  await code.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Backspace');
   await expect(card.locator('.cm-laneCard-crumbs')).toHaveText('fills › snareBuild');
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+Home');
-  await expect(editor(page)).toContainText('const snareBuild = s("sd s")');
-  // The edits are in the editor's own history.
-  await page.keyboard.press('ControlOrMeta+Z');
+  // The saved edit is in the file; the discarded Backspace isn't.
   await expect(editor(page)).toContainText('const snareBuild = s("sd sd")');
+  // The save is one step in the editor's own history.
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(editor(page)).toContainText('const snareBuild = s("sd")');
 });
 
 test('typing in the editor still closes a lane card that is being edited', async ({ page }) => {

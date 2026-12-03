@@ -145,10 +145,20 @@ The lane card (§9) gets controls, so the user can work on a clip without leavin
 
 **Editing**
 
-- At a clip or instrument level, the definition in the card is **editable code**, not a read-only excerpt. It is the same text as in the editor: typing in the card changes the document at once, as typing at that place in the editor would. That means the same undo history (Cmd/Ctrl+Z in either place), unsaved state, change marks (#180) and syntax colours. *(Assumption.)*
+*Changed 2026-12-03 (operator, ad-hoc): edits in the card are a **draft** until Save. This replaces "typing in the card changes the document at once".*
+
+- At a clip or instrument level, the definition in the card is **editable code**, edited **inline in the card**. Typing there doesn't change the file, and the editor doesn't scroll or move to the definition's place in the file.
+- **Save** under the code (or Cmd/Ctrl+S in the code) writes the card's code into the file as **one undo step** in the editor's history. The track becomes unsaved, and change marks follow as for any edit. The editor stays where it is, and the card stays open. Save is disabled until there are changes, and while an AI change streams.
+- While there are unsaved changes, the card says **Unsaved changes** and:
+  - Cmd/Ctrl+Z and redo in the card undo and redo the draft (the card has its own history until Save);
+  - the card **stays open** when the pointer leaves, the editor scrolls, the user clicks elsewhere, or another step is hovered;
+  - **Back, the breadcrumb, the Uses list and Go to definition are disabled** until the user saves or discards *(engineering's assumption: it keeps a draft from being lost by moving to another level)*;
+  - **Escape** or **Discard** drops the draft and closes the card;
+  - typing in the editor itself still closes the card and drops the draft.
+- Play (an audition) and slider drags in the card use the **draft**: the clip plays with the card's unsaved code, and a slider dragged in the card changes the sound and the card's code, not the file, until Save. Playback highlights in the card show only while it matches the file.
 - The card shows the **whole definition** while editing, scrolling inside the card when it is long. The §9 cap of 8 lines then "…" no longer applies here. *(Assumption.)*
 - **Typing in the card doesn't close it.** Typing in the editor itself still closes it, as in §9. Escape still closes the card, and focus returns to the step letter. *(Assumption.)*
-- After an edit, the card's list of names the definition uses, and the lane list, follow the new text. If an edit removes the clip (the lanes entry or the step key no longer resolves), the card shows that the clip is gone and offers Back to the lane list. *(Assumption.)*
+- After a save, the card's list of names the definition uses, and the lane list, follow the new text. If an edit removes the clip (the lanes entry or the step key no longer resolves), the card shows that the clip is gone and offers Back to the lane list. *(Assumption.)*
 - Edits don't change what is already playing, in the track or in an audition. As everywhere in Create, the next Play, Update or Resume uses them.
 - While an AI change streams into the editor, the card's code is read-only, as the slider controls are disabled today (#68). *(Assumption.)*
 
