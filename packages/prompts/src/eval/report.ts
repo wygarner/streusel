@@ -124,6 +124,9 @@ function versionTable(version: string, rows: Row[]): string[] {
       c?.missingHits.length ? `missing hits ${c.missingHits.join(', ')}` : '',
       c?.standardFailures.length ? `standard: ${c.standardFailures.join(', ')}` : '',
       c?.sliderCount ? `${c.sliderCount} sliders` : '',
+      r.score?.playlist?.outside?.length
+        ? `changed outside the playlist: ${r.score.playlist.outside.join(', ')}`
+        : '',
       r.score?.file === false
         ? isConversation(r.fixture) && r.fixture.expectFile
           ? 'no file change'

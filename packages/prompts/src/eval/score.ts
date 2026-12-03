@@ -4,7 +4,7 @@ import type { EvalCatalog } from './catalog.js';
 import { checkOutput, passed, type CheckOptions, type CheckResult } from './checks.js';
 import { checkExplanation, explanationPassed, type ExplainResult } from './explain.js';
 import { DEFAULT_FORBID, isAgent, isConversation, type Fixture } from './fixtures.js';
-import { analyzePlaylist, outsidePlaylistUnchanged, withEmptyLane } from './playlist.js';
+import { analyzePlaylist, playlistEditScope, withEmptyLane } from './playlist.js';
 
 export interface PlaylistScore {
   /** Check 25: exactly one playlist object. */
@@ -13,8 +13,10 @@ export interface PlaylistScore {
   order: boolean;
   /** Check 27: rows, section, function clips, normal evaluation and empty-lane evaluation. */
   playable: boolean;
-  /** Check 28: an arrangement edit touched only playlist rows. */
+  /** Check 28: an arrangement edit changed only playlist rows, plus added clips. */
   targeted: boolean | null;
+  /** Check 28's failing regions (fixed names such as `ENGINE`), for the report. */
+  outside?: string[];
 }
 
 export interface Score {
@@ -147,6 +149,7 @@ export async function scoreOutput(
     const analysis = analyzePlaylist(code);
     const emptyCode = withEmptyLane(code);
     const empty = emptyCode ? await checkOutput(emptyCode) : null;
+    const outside = f.playlist === 'edit' ? playlistEditScope(f.currentCode, code) : null;
     playlist = {
       one: analysis.playlistCount === 1,
       order: analysis.marksInOrder,
@@ -160,7 +163,8 @@ export async function scoreOutput(
         !!empty?.parses &&
         !!empty.evaluates &&
         !!empty.hasEvents,
-      targeted: f.playlist === 'edit' ? outsidePlaylistUnchanged(f.currentCode, code) : null,
+      targeted: outside ? outside.length === 0 : null,
+      ...(outside?.length ? { outside } : {}),
     };
   }
   return { check, file, tools, missingTools, targeted, explain, playlist };

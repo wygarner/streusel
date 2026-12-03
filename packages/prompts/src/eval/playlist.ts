@@ -208,14 +208,146 @@ export function withEmptyLane(code: string): string | null {
   return out;
 }
 
-/** Check 28: an arrangement-only edit leaves everything outside the one playlist object byte-identical. */
-export function outsidePlaylistUnchanged(before: string, after: string): boolean {
-  const normalize = (code: string) => {
-    const playlist = analyzePlaylist(code).playlist;
-    return playlist
-      ? `${code.slice(0, playlist.from)}{<playlist rows>}${code.slice(playlist.to)}`
-      : null;
+type Region = 'header' | 'PLAYLIST' | 'LANES' | 'CLIPS' | 'ENGINE';
+
+interface LaneDetail {
+  name: string;
+  /** The entry's text with its clips map's contents removed. */
+  shape: string;
+  clips: Map<string, string>;
+}
+
+/** The lanes table's entries: name, the entry without its clip map, and the clip map itself. */
+function laneDetails(code: string, range: { from: number; to: number }): LaneDetail[] | null {
+  const top = parser.parse(code).topNode;
+  let object: SyntaxNode | null = null;
+  for (const declaration of children(top, 'VariableDeclaration')) {
+    const candidate = declaration.getChild('ObjectExpression');
+    if (candidate?.from === range.from) object = candidate;
+  }
+  if (!object) return null;
+  const out: LaneDetail[] = [];
+  for (const entry of children(object, 'Property')) {
+    const name = keyText(code, entry);
+    const lane = entry.lastChild;
+    if (!name || lane?.name !== 'ObjectExpression') return null;
+    const map = property(code, lane, 'clips')?.lastChild;
+    const clips = new Map<string, string>();
+    let shape = code.slice(entry.from, entry.to);
+    if (map?.name === 'ObjectExpression') {
+      for (const mapping of children(map, 'Property')) {
+        const key = keyText(code, mapping);
+        const value = mapping.lastChild;
+        if (key && value) clips.set(key, code.slice(value.from, value.to));
+      }
+      shape = `${code.slice(entry.from, map.from)}{}${code.slice(map.to, entry.to)}`;
+    }
+    out.push({ name, shape: shape.replace(/\s+/g, ''), clips });
+  }
+  return out;
+}
+
+/** The top-level function declarations inside a span, by name, with their text. */
+function functionsIn(
+  code: string,
+  from: number,
+  to: number,
+): Map<string, { from: number; to: number }> {
+  const out = new Map<string, { from: number; to: number }>();
+  for (const declaration of children(parser.parse(code).topNode, 'FunctionDeclaration')) {
+    const name = declaration.getChild('VariableDefinition');
+    if (name && declaration.from >= from && declaration.to <= to)
+      out.set(code.slice(name.from, name.to), { from: declaration.from, to: declaration.to });
+  }
+  return out;
+}
+
+/** The code between each MARK heading and the next (header: before the first). */
+function regions(code: string): Map<Region, { from: number; to: number }> | null {
+  const marks = markNames(code);
+  if (marks.map((mark) => mark.name).join() !== 'PLAYLIST,LANES,CLIPS,ENGINE') return null;
+  const out = new Map<Region, { from: number; to: number }>([
+    ['header', { from: 0, to: marks[0]!.from }],
+  ]);
+  marks.forEach((mark, i) =>
+    out.set(mark.name as Region, { from: mark.to, to: marks[i + 1]?.from ?? code.length }),
+  );
+  return out;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * Check 28 (task brief E11): an arrangement edit changes only the playlist's rows, plus the clips the
+ * request needs. New clip functions may be added in CLIPS and new entries in a lane's clip map; the
+ * header, the rest of PLAYLIST, existing lanes and clips, and the engine must stay as they were.
+ * Returns the regions that changed outside that allowance (empty: the check passes). The names are
+ * fixed words, safe for the report: no code is returned.
+ */
+export function playlistEditScope(before: string, after: string): string[] {
+  const a = analyzePlaylist(before);
+  const b = analyzePlaylist(after);
+  const ra = regions(before);
+  const rb = regions(after);
+  if (!a.playlist || !b.playlist || !a.lanes || !b.lanes || !ra || !rb) return ['layout'];
+  const text = (code: string, r: { from: number; to: number }) => code.slice(r.from, r.to);
+  const changed: string[] = [];
+
+  if (text(before, ra.get('header')!) !== text(after, rb.get('header')!)) changed.push('header');
+  if (text(before, ra.get('ENGINE')!) !== text(after, rb.get('ENGINE')!)) changed.push('ENGINE');
+
+  const outsideObject = (
+    code: string,
+    r: { from: number; to: number },
+    inner: { from: number; to: number },
+  ) => `${code.slice(r.from, inner.from)}{}${code.slice(inner.to, r.to)}`;
+  if (
+    outsideObject(before, ra.get('PLAYLIST')!, a.playlist) !==
+    outsideObject(after, rb.get('PLAYLIST')!, b.playlist)
+  )
+    changed.push('PLAYLIST');
+
+  const la = laneDetails(before, a.lanes);
+  const lb = laneDetails(after, b.lanes);
+  const lanesKept =
+    outsideObject(before, ra.get('LANES')!, a.lanes) ===
+      outsideObject(after, rb.get('LANES')!, b.lanes) &&
+    !!la &&
+    !!lb &&
+    la.length === lb.length &&
+    la.every((lane, i) => {
+      const next = lb[i]!;
+      return (
+        lane.name === next.name &&
+        lane.shape === next.shape &&
+        [...lane.clips].every(([key, value]) => next.clips.get(key) === value)
+      );
+    });
+  if (!lanesKept) changed.push('LANES');
+
+  const ca = ra.get('CLIPS')!;
+  const cb = rb.get('CLIPS')!;
+  const fa = functionsIn(before, ca.from, ca.to);
+  const fb = functionsIn(after, cb.from, cb.to);
+  const rest = (
+    code: string,
+    r: { from: number; to: number },
+    fns: Map<string, { from: number; to: number }>,
+  ) => {
+    let out = '';
+    let at = r.from;
+    for (const span of [...fns.values()].sort((x, y) => x.from - y.from)) {
+      out += code.slice(at, span.from);
+      at = span.to;
+    }
+    return squash(out + code.slice(at, r.to));
   };
-  const left = normalize(before);
-  return left !== null && left === normalize(after);
+  const clipsKept =
+    rest(before, ca, fa) === rest(after, cb, fb) &&
+    [...fa].every(([name, span]) => {
+      const next = fb.get(name);
+      return !!next && text(before, span) === text(after, next);
+    });
+  if (!clipsKept) changed.push('CLIPS');
+  return changed;
 }
