@@ -139,7 +139,7 @@ Tracks in the FL-style playlist layout (discussed 2026-12-02, not yet part of th
 - Settings to turn the minimap or sticky line off, or to change colours.
 - A full theme redesign or new colours for other token types.
 - Folding, outline panels or a heading list in the side panel.
-- Making the FL-style playlist layout part of the code standard. That is a separate decision.
+- Making the FL-style playlist layout part of the code standard. That is a separate decision. The single-playlist layout and its editor section are specified in [Create editor: playlist section](../create-playlist-section/README.md) (#221).
 
 ## Privacy and security
 
