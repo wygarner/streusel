@@ -343,15 +343,17 @@ function moveBar(dir: -1 | 1, extend: boolean) {
 // ── The rule for every other edit ──────────────────────────────────────────────────────────────────
 
 /**
- * Whether a change edits a row's key (`kick`, `section`) or one of its quotes. Removing the whole
- * `key: "…"` property doesn't count.
+ * Whether a change edits a row's key (`kick`, `section`), one of its quotes or the comma after it.
+ * Removing the whole row, `key: "…",` with its comma, doesn't count.
  */
 export function touchesFrame(tr: Transaction, row: Row): boolean {
   const open = row.str.from;
   const close = row.str.to - 1;
+  const comma = tr.startState.sliceDoc(row.str.to, row.str.to + 1) === ',' ? row.str.to : null;
+  const end = comma === null ? row.prop.to : comma + 1;
   let hit = false;
   tr.changes.iterChanges((fromA, toA) => {
-    if (fromA <= row.prop.from && toA >= row.prop.to) return;
+    if (fromA <= row.prop.from && toA >= end) return;
     const overlaps = (from: number, to: number) =>
       fromA === toA ? fromA > from && fromA < to : fromA < to && toA > from;
     // Inside or against the key: typing at either end of it would rename it.
@@ -359,7 +361,10 @@ export function touchesFrame(tr: Transaction, row: Row): boolean {
       fromA === toA
         ? fromA >= row.keyRange.from && fromA <= row.keyRange.to
         : overlaps(row.keyRange.from, row.keyRange.to);
-    if (key || overlaps(open, open + 1) || overlaps(close, close + 1)) hit = true;
+    // The comma, and the place between the closing quote and it.
+    const atComma =
+      comma !== null && (fromA === toA ? fromA === comma : overlaps(comma, comma + 1));
+    if (key || atComma || overlaps(open, open + 1) || overlaps(close, close + 1)) hit = true;
   });
   return hit;
 }
