@@ -3,7 +3,7 @@ import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { barOf, formatTime, sectionAt, type SongMap } from '../player/songMap';
 import type { TrackPosition } from '../player/usePlayer';
 import { sectionSpans, type PlaylistSection } from './playlist-section';
-import { layoutField, type PlaylistLayout } from './playlist-scroll';
+import { layoutField, TRAIL, type PlaylistLayout } from './playlist-scroll';
 
 /**
  * Create's transport in the playlist header (#173, moved here from the bar above the editor): the
@@ -178,7 +178,8 @@ class TransportPlugin {
     const layout = this.layout;
     if (!layout) return 0;
     const box = strip.getBoundingClientRect();
-    const ch = box.width / layout.contentWidth;
+    // The strip is as wide as the track: the bars plus the room for + bars after them.
+    const ch = box.width / (layout.contentWidth + TRAIL);
     const x = ch > 0 ? (clientX - box.left) / ch : 0;
     let bar = 0;
     layout.columns.forEach((c, i) => {

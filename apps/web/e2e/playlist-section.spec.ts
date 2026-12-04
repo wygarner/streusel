@@ -200,8 +200,9 @@ test('clicking a scrolled step puts the caret on it; moving the caret reveals it
   const y = (await lineWith(page, 'fills').boundingBox())!;
   const x = await stepX(page, 'fills', 30);
   await page.mouse.click(x + 2, y.y + y.height / 2);
-  await page.keyboard.type('Q');
-  await expect(lineWith(page, 'fills')).toContainText('Qt');
+  // Typing a clip letter sets the clicked bar (the t at bar 31 becomes s).
+  await page.keyboard.type('s');
+  await expect(lineWith(page, 'fills')).toContainText('- - s s');
   await page.keyboard.press('ControlOrMeta+z');
   // The caret is revealed at either end of the row.
   await page.keyboard.press('Home');
@@ -209,9 +210,10 @@ test('clicking a scrolled step puts the caret on it; moving the caret reveals it
   const max = await bottomBar(page).evaluate((b) => b.scrollWidth - b.clientWidth);
   expect(max).toBeGreaterThan(300);
   await page.keyboard.press('End');
+  // To the row's end: the scroll range also has room for + bars after it.
   await expect
     .poll(() => bottomBar(page).evaluate((b) => b.scrollLeft))
-    .toBeGreaterThanOrEqual(max - 1);
+    .toBeGreaterThanOrEqual(max - 100);
 });
 
 test('a step card opens on the hovered letter of a scrolled row', async ({ page }) => {

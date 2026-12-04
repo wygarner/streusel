@@ -32,6 +32,7 @@ import { minimap as minimapExtension } from './minimap';
 import { AddLaneDialog, PlaylistMenu } from './PlaylistMenu';
 import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } from './playlist-bars';
 import { playlistScroll } from './playlist-scroll';
+import { playlistSteps } from './playlist-steps';
 import { playlistField } from './playlist-section';
 import {
   mapKey,
@@ -341,6 +342,7 @@ export function CodeEditor({
       playbackHighlights(),
       playlistScroll(),
       playlistBars(playlistHandlers.current),
+      playlistSteps(),
       playlistTransport({ get: () => transportRef.current }),
       javascript(),
       hoverDocsBase(hoverHandlers),

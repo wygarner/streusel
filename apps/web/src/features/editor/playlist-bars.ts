@@ -17,6 +17,16 @@ import {
 import { addLane, copyBars, insertBars, type CopiedBars } from './playlist-edit';
 import { playlistField, type PlaylistSection } from './playlist-section';
 import { layoutField } from './playlist-scroll';
+import { appendBars } from './playlist-steps';
+
+/** The header's + bars: four rest bars at the end of every row, one undo step. */
+export function addBarsAtEnd(view: EditorView, n = 4): boolean {
+  const section = view.state.field(playlistField, false);
+  if (!section?.editable || view.state.readOnly) return false;
+  const spec = appendBars(view.state, section, n);
+  if (spec) view.dispatch(spec);
+  return !!spec;
+}
 
 /**
  * Selecting bars across every row, copying them and paste-inserting them, the right-click menu and
@@ -163,6 +173,12 @@ class PlaylistBarsPlugin {
       this.handlers.addLane(view, null);
       return;
     }
+    if (target?.closest('[data-action="add-bars"]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      addBarsAtEnd(view);
+      return;
+    }
     const cell = target?.closest<HTMLElement>('.cm-playlistHeader-bar');
     if (!cell) {
       if (view.state.field(barsField) && target?.closest('.cm-content')) {
@@ -230,6 +246,10 @@ class PlaylistBarsPlugin {
     if (e.detail === 0 && target?.closest('[data-action="add-lane"]')) {
       e.preventDefault();
       this.handlers.addLane(this.view, null);
+    }
+    if (e.detail === 0 && target?.closest('[data-action="add-bars"]')) {
+      e.preventDefault();
+      addBarsAtEnd(this.view);
     }
   };
 
