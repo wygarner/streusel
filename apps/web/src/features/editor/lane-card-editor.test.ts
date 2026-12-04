@@ -344,19 +344,34 @@ describe('sliders in the lane card (#219, criterion 32)', () => {
 });
 
 describe('audition controls in the card (#219)', () => {
-  it('has Play on each clip row and on the clip’s own level, but not on an instrument', () => {
+  it('has Play on each clip row, and in the header at every level for the clip the path started from', () => {
     const v = make();
-    openLaneCard(v, at(v, 5, ' s ') + 1);
+    openLaneCard(v, at(v, 5, 't"'));
     const plays = () => [...card()!.querySelectorAll<HTMLElement>('.cm-laneCard-play')];
+    const header = () =>
+      card()!.querySelector<HTMLElement>('.cm-laneCard-headerPlay')?.getAttribute('aria-label');
+    // At the lane list: the hovered letter's clip.
+    expect(header()).toBe('Play tomFill');
     expect(plays().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Play tomFill',
       'Play snareBuild',
       'Play tomFill',
     ]);
     expect(card()!.querySelector('.cm-laneCard-loop')!.getAttribute('aria-pressed')).toBe('false');
-    rows()[0]!.click();
-    expect(plays().map((b) => b.getAttribute('aria-label'))).toEqual(['Play snareBuild']);
-    rows()[0]!.click(); // drums
-    expect(plays()).toEqual([]);
+    rows()[0]!.click(); // snareBuild
+    expect(header()).toBe('Play snareBuild');
+    rows()[0]!.click(); // drums, an instrument of snareBuild
+    expect(crumbs()).toBe('fills › snareBuild › drums');
+    expect(header()).toBe('Play snareBuild');
+    expect(plays()).toHaveLength(1);
+  });
+
+  it('plays the lane’s first clip from a lane name’s card', () => {
+    const v = make();
+    openLaneCard(v, at(v, 5, 'fills') + 1);
+    expect(
+      card()!.querySelector<HTMLElement>('.cm-laneCard-headerPlay')!.getAttribute('aria-label'),
+    ).toBe('Play snareBuild');
   });
 
   it('shows the playing clip’s highlights inside the card’s code', () => {

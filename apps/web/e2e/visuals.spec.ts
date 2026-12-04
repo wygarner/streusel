@@ -780,25 +780,27 @@ test('a clip auditions alone from the lane card: once, looped, paused, and stopp
   const status = page.getByRole('toolbar', { name: 'Track' }).getByRole('status');
 
   let card = await hoverStep(page, 'const page', 'x');
-  await card.getByRole('button', { name: 'Play lead' }).click();
+  // The header has Play too, for the hovered letter's clip (2026-12-04).
+  await expect(card.locator('.cm-laneCard-headerPlay')).toHaveAccessibleName('Play lead');
+  await card.getByRole('list').getByRole('button', { name: 'Play lead' }).click();
   await expect(status).toHaveText('Playing clip lead');
   // The seek bar shows the track stopped, and the toolbar offers Play, not Update.
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   // Loop is off: one bar, then it stops by itself.
   await expect(status).toHaveText('Ready', { timeout: 5_000 });
-  await expect(card.getByRole('button', { name: 'Play lead' })).toBeVisible();
+  await expect(card.getByRole('list').getByRole('button', { name: 'Play lead' })).toBeVisible();
 
   // Loop on: it keeps going.
   await card.getByRole('button', { name: 'Loop' }).click();
   await expect(card.getByRole('button', { name: 'Loop' })).toHaveAttribute('aria-pressed', 'true');
-  await card.getByRole('button', { name: 'Play lead' }).click();
+  await card.getByRole('list').getByRole('button', { name: 'Play lead' }).click();
   await expect(status).toHaveText('Playing clip lead');
   await page.waitForTimeout(2_500);
   await expect(status).toHaveText('Playing clip lead');
 
-  await card.getByRole('button', { name: 'Pause lead' }).click();
+  await card.getByRole('list').getByRole('button', { name: 'Pause lead' }).click();
   await expect(status).toHaveText('Paused clip lead');
-  await card.getByRole('button', { name: 'Play lead' }).click();
+  await card.getByRole('list').getByRole('button', { name: 'Play lead' }).click();
   await expect(status).toHaveText('Playing clip lead');
 
   // Closing the card stops it.
@@ -809,7 +811,7 @@ test('a clip auditions alone from the lane card: once, looped, paused, and stopp
   // Loop is remembered while Create is open; the track's Play ends an audition.
   card = await hoverStep(page, 'const page', 'y');
   await expect(card.getByRole('button', { name: 'Loop' })).toHaveAttribute('aria-pressed', 'true');
-  await card.getByRole('button', { name: 'Play pad' }).click();
+  await card.getByRole('list').getByRole('button', { name: 'Play pad' }).click();
   await expect(status).toHaveText('Playing clip pad');
   await play(page);
   await expect(status).toHaveText('Playing');
