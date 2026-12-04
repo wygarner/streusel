@@ -342,12 +342,37 @@ function moveBar(dir: -1 | 1, extend: boolean) {
 
 // ── The rule for every other edit ──────────────────────────────────────────────────────────────────
 
+/**
+ * Whether a change edits a row's key (`kick`, `section`) or one of its quotes. Removing the whole
+ * `key: "…"` property doesn't count.
+ */
+export function touchesFrame(tr: Transaction, row: Row): boolean {
+  const open = row.str.from;
+  const close = row.str.to - 1;
+  let hit = false;
+  tr.changes.iterChanges((fromA, toA) => {
+    if (fromA <= row.prop.from && toA >= row.prop.to) return;
+    const overlaps = (from: number, to: number) =>
+      fromA === toA ? fromA > from && fromA < to : fromA < to && toA > from;
+    // Inside or against the key: typing at either end of it would rename it.
+    const key =
+      fromA === toA
+        ? fromA >= row.keyRange.from && fromA <= row.keyRange.to
+        : overlaps(row.keyRange.from, row.keyRange.to);
+    if (key || overlaps(open, open + 1) || overlaps(close, close + 1)) hit = true;
+  });
+  return hit;
+}
+
 /** Refuses user edits that would make a valid lane row invalid. Rows already invalid stay editable. */
 const keepLanesValid = EditorState.transactionFilter.of((tr: Transaction) => {
   if (!tr.docChanged || tr.isUserEvent(STEP_EVENT)) return tr;
   if (!(tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move'))) return tr;
   const section = tr.startState.field(playlistField, false);
-  if (!section?.editable) return tr;
+  if (!section) return tr;
+  // Keys and quotes are fixed (2026-12-04, operator): only a whole row may be removed around them.
+  if (section.rows.some((row) => touchesFrame(tr, row))) return [];
+  if (!section.editable) return tr;
   for (const row of section.lanes) {
     let touched = false;
     let removed = false;
