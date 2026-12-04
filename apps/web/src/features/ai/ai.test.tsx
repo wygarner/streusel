@@ -176,7 +176,7 @@ describe('chat', () => {
     const [body] = aiBodies(requests);
     expect(AiMessagesRequest.safeParse(body).success).toBe(true);
     expect(Object.keys(body!).sort()).toEqual(['messages', 'promptVersion']);
-    expect(body!.promptVersion).toBe('v9'); // the Create agent with the playlist layout (#54, #68, #84, #171, #180, #192, #221)
+    expect(body!.promptVersion).toBe('v10'); // the Create agent with the standard clip form (#54, #68, #84, #171, #180, #192, #221)
     expect(body!.messages).toHaveLength(1);
     expect(texts(body!, 0)).toEqual([
       expect.stringContaining('<pattern>\ns("hh*8")\n</pattern>'),

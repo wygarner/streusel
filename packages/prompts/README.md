@@ -20,6 +20,7 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `prompts/v7/*.md`, `src/v7/system.ts` | **v7, v6 with labelled edits and Strudel-syntax explanations (#180).** Exports `SYSTEM_V7` |
 | `prompts/v8/*.md`, `src/v8/system.ts` | **v8, v7 with stricter, shorter change explanations (#192).** Exports `SYSTEM_V8` |
 | `prompts/v9/*.md`, `src/v9/system.ts` | **v9, v8 with the playlist layout contract (#221).** New tracks use `PLAYLIST` → `LANES` → `CLIPS` → `ENGINE`, named clips are hoisted `function` declarations, and edits preserve existing playlist layouts unless the request requires restructuring. Exports `SYSTEM_V9` |
+| `prompts/v10/*.md`, `src/v10/system.ts` | **v10, v9 with the standard clip form (2026-12-04).** Its own `playlist-layout.md`: clips are written inline in each lane's entry (never `clips: someVariable`), clip keys are the standard letters (`CLIP_TYPES` in `@streusel/shared`: `x` base, `v` variation, `e` ease, `f` fade, `b` build, `d` drop, `k` break, `t` fill), lane steps are `-` or one of the lane's letters, and a several-bar `arrange([n, …])` clip repeats its letter for that many bars. Edits keep the file's letters unless asked. Exports `SYSTEM_V10`. A test keeps the prompt's letter table equal to `CLIP_TYPES` |
 | `src/edits.ts` | v6's `<edit>` blocks: `splitEdits`, `applyEdits(code, edits)` (all or none; returns the new code and the minimal changes) and `correctionMessage` |
 | `src/tools.ts` | The seven read-only tool definitions, input validation, limits (`MAX_LOOKUPS_PER_TURN`, `TOOL_RESULT_CHARS`, `TOOL_LIST_LIMIT`), failure categories (`ToolError`), `<tool_data>` wrapping, and the result formatters the app's and the eval's executors share |
 | `src/agent.ts` | `runAgentTurn`: the tool-use loop. Network-free: the caller injects `stream` and the executors |
@@ -41,9 +42,9 @@ The approved direction ([server-managed Create AI](../../docs/product-docs/featu
 
 The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` output to the local API; `buildChatRequest` (below) is kept for the eval.
 
-## Create agent (v3, #54; v4, #68; v5, #84; v6, #171; v7, #180; v8, #192; v9, #221)
+## Create agent (v3, #54; v4, #68; v5, #84; v6, #171; v7, #180; v8, #192; v9, #221; v10)
 
-`AGENT_PROMPT_VERSION` is **v9**: v8 plus the playlist layout contract (#221). `buildAgentRequest(input, version?)` defaults to v9 and accepts `'v8'`, which the eval uses to compare the two versions on the same fixtures (`AGENT_PROMPT_VERSIONS = ['v8', 'v9']`). The API still serves v3 to v8.
+`AGENT_PROMPT_VERSION` is **v10**: v9 plus the standard clip form (2026-12-04). `buildAgentRequest(input, version?)` defaults to v10 and accepts `'v9'`, which the eval uses to compare the two versions on the same fixtures (`AGENT_PROMPT_VERSIONS = ['v9', 'v10']`). The API still serves v3 to v9.
 
 **Targeted edits (v6).** A reply changes an existing file with `<edit><old>…</old><new>…</new></edit>` blocks, one per place. Each `old` must match exactly one place in the original file (one whole-line match, or else one match at all), and edits may not overlap. `applyEdits` applies all of them or none. `<file>` is still read and wins over edits; it is for an empty file or a full rework. `runAgentTurn` takes a `check(text)`: the app and the eval pass `editCorrection`, so edits that don't apply are sent back once, with the reasons and no code, and the new reply replaces the old one (`restart` event). Refused and cut-off replies aren't corrected.
 
@@ -64,6 +65,8 @@ The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` o
 A fixture with `explainFrom: 'v8'` (`agent-explain-removal`, `agent-explain-replace`) gets the explanation checks from v8 only, because v7's rules forbid what its reply does. Earlier versions still get its code checks. `explainReference` is the known-good reply on both v7 and v8.
 
 **Playlist layout and checks 25–28 (v9, #221).** For playlist requests, v9 emits exactly one `const playlist` in the standard section order, gives every lane the same number of top-level steps with the section row first, and declares each referenced named clip as a top-level hoisted `function`. The engine derives the track length from the playlist and keeps an all-rest lane silent. Check 25 verifies the single playlist, check 26 verifies section order, check 27 verifies the structure and both normal and injected-empty-lane playback, and check 28 verifies that an arrangement edit changes only the playlist's rows, plus any clips the request needs (new `function` declarations in CLIPS and new entries in a lane's clip map). When check 28 fails, the report's notes name the regions that changed (`header`, `PLAYLIST`, `LANES`, `CLIPS` or `ENGINE`), never the code. The eval-only `playlist.ts` uses Lezer to inspect source text; it is not imported by the browser. Fixtures `agent-playlist-new`, `agent-playlist-edit`, and `agent-playlist-merge` cover creation, a targeted arrangement edit, and merging existing material.
+
+**Check 29 (v10).** On new and merged playlist fixtures (`playlist: 'new' | 'merge'`), every lane's `clips` is an inline object whose keys are standard letters, and every lane step is `-` or one of its lane's letters (`standardClips` in `playlist.ts`). Edit fixtures keep the file's letters, so check 29 doesn't apply to them. The report adds a Standard clips column. The `agent-playlist-new` and `agent-playlist-merge` references now use `x` (base) for the bass lane.
 
 **Repeated live runs.** The CI workflow's manual dispatch takes `eval_repeat` (1–10, default 1), for example `gh workflow run ci.yml --ref <branch> -f eval_repeat=3`. Pushes and PRs always run once.
 
