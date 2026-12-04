@@ -63,6 +63,7 @@ import {
   SYSTEM_V7,
   SYSTEM_V8,
   SYSTEM_V9,
+  SYSTEM_V10,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -914,7 +915,7 @@ describe('agent request (v3, #54)', () => {
     });
   });
 
-  it('v4 to v9 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v10 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
@@ -924,6 +925,7 @@ describe('agent request (v3, #54)', () => {
       ['v7', SYSTEM_V7],
       ['v8', SYSTEM_V8],
       ['v9', SYSTEM_V9],
+      ['v10', SYSTEM_V10],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });

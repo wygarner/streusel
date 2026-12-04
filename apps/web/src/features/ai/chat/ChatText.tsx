@@ -1,6 +1,7 @@
 // How an AI reply's text shows in the chat (#180, task brief E9). Replies come from a model that reads the
 // user's files, the docs and example songs, so they are untrusted: only a fixed subset is formatted
-// (paragraphs, `inline code`, fenced code blocks and bare http(s) links), always as React text nodes.
+// (paragraphs, `inline code`, fenced code blocks, and safe bare or descriptive http(s) links), always
+// as React text nodes.
 // There is no HTML passthrough and no markdown library, and code shown here is never run.
 import { Fragment, type ReactNode } from 'react';
 
@@ -39,20 +40,37 @@ export function chatBlocks(text: string): ChatBlock[] {
   }
 }
 
-const LINK = /https?:\/\/[^\s<>"'`]+/g;
+const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)|https?:\/\/[^\s<>"'`]+/g;
+
+function webUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 function links(text: string): ChatInline[] {
   const out: ChatInline[] = [];
+  const pushText = (value: string) => {
+    if (!value) return;
+    const last = out.at(-1);
+    if (last?.kind === 'text') last.text += value;
+    else out.push({ kind: 'text', text: value });
+  };
   let at = 0;
   for (const m of text.matchAll(LINK)) {
-    // Leave sentence punctuation after a URL outside it.
-    const href = m[0].replace(/[.,;:!?)\]]+$/, '');
+    const markdown = m[1] !== undefined;
+    // Leave sentence punctuation after a bare URL outside it.
+    const href = markdown ? m[2]! : m[0].replace(/[.,;:!?)\]]+$/, '');
     const start = m.index;
-    if (start > at) out.push({ kind: 'text', text: text.slice(at, start) });
-    out.push({ kind: 'link', href, text: href });
-    at = start + href.length;
+    if (start > at) pushText(text.slice(at, start));
+    if (webUrl(href)) out.push({ kind: 'link', href, text: markdown ? m[1]! : href });
+    else pushText(m[0]);
+    at = start + (markdown ? m[0].length : href.length);
   }
-  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) });
+  if (at < text.length) pushText(text.slice(at));
   return out;
 }
 

@@ -2,7 +2,7 @@
 
 > **Status:** Proposed enhancement; no matching GitHub Issue exists as of 2026-12-04.
 > **Brief:** [tasks/educational-ai-chat/product-brief.md](../../../../tasks/educational-ai-chat/product-brief.md)
-> **Supersedes when implemented:** the Create agent's direct-edit behavior in [Create workspace § Chat tab](../create-workspace/README.md#chat-tab), the edit-producing behavior in [Create Agent](README.md), and the need for change marks and AI-edit explanations in [Create chat change marks and explanations](../create-chat-change-explain/README.md).
+> **Implemented:** this supersedes the Create agent's direct-edit behavior in [Create workspace § Chat tab](../create-workspace/README.md#chat-tab), the edit-producing behavior in [Create Agent](README.md), and the need for change marks and AI-edit explanations in [Create chat change marks and explanations](../create-chat-change-explain/README.md).
 
 ## User problem and intended outcome
 

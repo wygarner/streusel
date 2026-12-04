@@ -20,6 +20,7 @@ Product behaviour: [docs/product-docs/features/ai-assisted-track-creation](../..
 | `prompts/v7/*.md`, `src/v7/system.ts` | **v7, v6 with labelled edits and Strudel-syntax explanations (#180).** Exports `SYSTEM_V7` |
 | `prompts/v8/*.md`, `src/v8/system.ts` | **v8, v7 with stricter, shorter change explanations (#192).** Exports `SYSTEM_V8` |
 | `prompts/v9/*.md`, `src/v9/system.ts` | **v9, v8 with the playlist layout contract (#221).** New tracks use `PLAYLIST` → `LANES` → `CLIPS` → `ENGINE`, named clips are hoisted `function` declarations, and edits preserve existing playlist layouts unless the request requires restructuring. Exports `SYSTEM_V9` |
+| `prompts/v10/*.md`, `src/v10/system.ts` | **v10 educational playground.** Teaches from the complete current track, never edits it, and can return bounded interactive `<example>` blocks with theory, listening guidance and practice steps. Exports `SYSTEM_V10` |
 | `src/edits.ts` | v6's `<edit>` blocks: `splitEdits`, `applyEdits(code, edits)` (all or none; returns the new code and the minimal changes) and `correctionMessage` |
 | `src/tools.ts` | The seven read-only tool definitions, input validation, limits (`MAX_LOOKUPS_PER_TURN`, `TOOL_RESULT_CHARS`, `TOOL_LIST_LIMIT`), failure categories (`ToolError`), `<tool_data>` wrapping, and the result formatters the app's and the eval's executors share |
 | `src/agent.ts` | `runAgentTurn`: the tool-use loop. Network-free: the caller injects `stream` and the executors |
@@ -64,6 +65,12 @@ The web app (`apps/web/src/features/ai/generate.ts`) sends `buildChatMessages` o
 A fixture with `explainFrom: 'v8'` (`agent-explain-removal`, `agent-explain-replace`) gets the explanation checks from v8 only, because v7's rules forbid what its reply does. Earlier versions still get its code checks. `explainReference` is the known-good reply on both v7 and v8.
 
 **Playlist layout and checks 25–28 (v9, #221).** For playlist requests, v9 emits exactly one `const playlist` in the standard section order, gives every lane the same number of top-level steps with the section row first, and declares each referenced named clip as a top-level hoisted `function`. The engine derives the track length from the playlist and keeps an all-rest lane silent. Check 25 verifies the single playlist, check 26 verifies section order, check 27 verifies the structure and both normal and injected-empty-lane playback, and check 28 verifies that an arrangement edit changes only the playlist's rows, plus any clips the request needs (new `function` declarations in CLIPS and new entries in a lane's clip map). When check 28 fails, the report's notes name the regions that changed (`header`, `PLAYLIST`, `LANES`, `CLIPS` or `ENGINE`), never the code. The eval-only `playlist.ts` uses Lezer to inspect source text; it is not imported by the browser. Fixtures `agent-playlist-new`, `agent-playlist-edit`, and `agent-playlist-merge` cover creation, a targeted arrangement edit, and merging existing material.
+
+## Educational Create chat (v10)
+
+The web app uses `TEACHING_PROMPT_VERSION` and `buildTeachingAgentRequest`. The latest message always includes the complete current file. Older user/assistant turns are trimmed together to the shared context budget; assistant turns include the current, escaped in-memory state of their examples so follow-up teaching can discuss a user's experiment.
+
+`parseTeachingReply` accepts prose plus at most four complete `<example>` blocks. Every block has a title, 1–16 cycle duration, code, explanation, listening guidance and practice steps. The parser bounds every field, rejects legacy `<file>`/`<edit>` output, and never evaluates code. The browser runs example code only in its opaque-origin player iframe.
 
 **Repeated live runs.** The CI workflow's manual dispatch takes `eval_repeat` (1–10, default 1), for example `gh workflow run ci.yml --ref <branch> -f eval_repeat=3`. Pushes and PRs always run once.
 

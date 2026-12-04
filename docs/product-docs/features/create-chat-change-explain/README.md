@@ -1,5 +1,7 @@
 # Create chat: see where the AI changed the code, and learn how it works
 
+> **Superseded (2026-12-04):** [AI Chat educational playground](../create-agent/educational-playground.md) removed AI file edits, so change marks, jump chips and Revert no longer exist. This document is retained as historical product context.
+
 **Issue:** [#180](https://github.com/wygarner/streusel/issues/180)
 **Status:** Implemented in #191 (prompt v7). Explanation quality (#192): prompt v8 in `bug-fix/192-explanation-quality`. Task brief: [tasks/create-chat-change-explain/task-brief.md](../../../../tasks/create-chat-change-explain/task-brief.md). Product brief: [tasks/create-chat-change-explain/product-brief.md](../../../../tasks/create-chat-change-explain/product-brief.md)
 **Builds on:** [Create workspace § Chat tab](../create-workspace/README.md#chat-tab) (#46, targeted edits #171), [Create Agent](../create-agent/README.md) (#54), [Playback highlighting](../playback-highlighting/README.md) (#97), [Server-managed Create AI](../server-managed-create-ai/README.md) (#57)
