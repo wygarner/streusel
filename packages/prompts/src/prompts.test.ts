@@ -65,6 +65,7 @@ import {
   SYSTEM_V8,
   SYSTEM_V9,
   SYSTEM_V10,
+  SYSTEM_V11,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -766,6 +767,19 @@ describe('SYSTEM_V10 (v9 with the standard clip form, 2026-12-04)', () => {
   });
 });
 
+describe('SYSTEM_V11 (the educational playground)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V11)).toBe(
+      '8267ee19cc99bf0c778f6f5a385206d4b778f0e71db784eb5459e03ce0900e99',
+    );
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V11.length + toolChars) / 4).toBeLessThan(8000);
+  });
+});
+
 describe('parseChatReply', () => {
   it('a reply with no block changes nothing', () => {
     expect(parseChatReply('It runs at 110 BPM.')).toEqual({
@@ -966,7 +980,7 @@ describe('agent request (v3, #54)', () => {
     });
   });
 
-  it('v4 to v10 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v11 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
@@ -977,6 +991,7 @@ describe('agent request (v3, #54)', () => {
       ['v8', SYSTEM_V8],
       ['v9', SYSTEM_V9],
       ['v10', SYSTEM_V10],
+      ['v11', SYSTEM_V11],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });

@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The Create chat (#46) from a real browser under the production CSP, through the local API (#57).
 // `/api/ai/*` is faked by Playwright (no key, no provider, no cost): the test checks the browser calls
-// only its own origin, the reply shows in the chat, and its file lands in the editor without playing,
-// as one undo step. A direct browser call to the provider is blocked by the app's CSP.
-const CODE = 'setcps(96/60/4)\n\n// E2E-COMPLETION\nstack(\n  s("bd ~ sd ~"),\n)\n';
-const REPLY = `Here is a simple beat at 96 BPM.\n<file>\n${CODE}</file>`;
+// only its own origin, the educational reply leaves the file alone, and its example is isolated in
+// an opaque-origin player. A direct browser call to the provider is blocked by the app's CSP.
+const CODE = 'setcpm(96)\nstack(s("bd ~ sd ~"), note("c2 eb2").s("sawtooth"))\n';
+const REPLY = `Your kick and snare establish a stable two-beat call and response. This example isolates that pulse so you can hear it against the bass notes.\n<example>\n<title>Hear the pulse against the bass</title>\n<cycles>2</cycles>\n<code>\n${CODE}</code>\n<explanation>The kick and snare alternate while C and E-flat outline the track's minor colour.</explanation>\n<listen>Listen for the space after each drum hit and the contrast between C and E-flat.</listen>\n<practice>Try changing one rest in your track, then compare the amount of space.</practice>\n</example>`;
 
 const ndjson = (events: object[]) => events.map((e) => `${JSON.stringify(e)}\n`).join('');
 
@@ -23,7 +23,7 @@ function watch(page: Page, appOrigin: string) {
   return { offOrigin, cspViolations };
 }
 
-test('chat streams a file into the editor through the local API, under the app CSP', async ({
+test('chat teaches from the file without editing it and isolates examples under the app CSP', async ({
   page,
   baseURL,
 }) => {
@@ -59,27 +59,25 @@ test('chat streams a file into the editor through the local API, under the app C
   await page.keyboard.press('Enter');
 
   const log = page.getByRole('log', { name: 'Conversation' });
-  await expect(log.getByText('Changed the file')).toBeVisible({ timeout: 15_000 });
-  await expect(log).toContainText('Here is a simple beat at 96 BPM.');
-  await expect(log).not.toContainText('<file>');
-  await expect(page.locator('.cm-content')).toContainText('E2E-COMPLETION');
-  await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toHaveCount(0);
-
-  // One undo step puts the file back.
-  await page.locator('.cm-content').click();
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.locator('.cm-content')).not.toContainText('E2E-COMPLETION');
+  await expect(log.getByText('Hear the pulse against the bass')).toBeVisible({ timeout: 15_000 });
+  await expect(log).toContainText('stable two-beat call and response');
+  await expect(log).not.toContainText('<example>');
   expect(await page.locator('.cm-content').innerText()).toBe(before);
+  await expect(page.getByRole('status').filter({ hasText: 'Playing' })).toHaveCount(0);
+  await expect(page.getByLabel('Editable example')).toHaveValue(CODE);
+  const frame = page.getByTitle('Chat teaching example player');
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
 
   const post = aiRequests.find((r) => r.method === 'POST');
   expect(post?.path).toBe('/api/ai/messages');
   const body = JSON.parse(post!.body!) as Record<string, unknown>;
   expect(Object.keys(body).sort()).toEqual(['messages', 'promptVersion']);
+  expect(body.promptVersion).toBe('v11');
   expect(offOrigin).toEqual([]);
   expect(cspViolations).toEqual([]);
   // Nothing about the AI is kept in browser storage.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
-  expect(stored).not.toMatch(/anthropic|E2E-COMPLETION|96 BPM/i);
+  expect(stored).not.toMatch(/anthropic|sawtooth|96 BPM/i);
 });
 
 test('without a server key, Chat explains the setup and makes no AI request', async ({
@@ -279,64 +277,4 @@ test('a reply that finishes while another tab is showing is at the bottom on ret
   ).toHaveCount(1);
   await page.getByRole('tab', { name: 'Chat' }).click();
   await expectAtBottom(page);
-});
-
-test('an AI edit off-screen is marked, signposted and reachable from its chip (#180)', async ({
-  page,
-}) => {
-  const parts = Array.from(
-    { length: 60 },
-    (_, i) => `  s("bd").gain(0.${(i % 9) + 1}), // part ${i}`,
-  );
-  const LONG = `setcps(1)\n\nstack(\n${parts.join('\n')}\n  s("hh*8"),\n)\n`;
-  const replies = [
-    `A long file.\n<file>\n${LONG}</file>`,
-    'Busier hats: `s("hh*16")` plays 16 per cycle.\n<edit label="hats">\n<old>\n  s("hh*8"),\n</old>\n<new>\n  s("hh*16"),\n</new>\n</edit>',
-  ];
-  await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
-  await page.route('**/api/ai/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/ai/status') return route.fulfill({ json: { configured: true } });
-    const text = replies.shift()!;
-    await route.fulfill({
-      status: 200,
-      headers: { 'content-type': 'application/x-ndjson; charset=utf-8' },
-      body: ndjson([
-        { type: 'text_delta', text },
-        {
-          type: 'message',
-          content: [{ type: 'text', text }],
-          stopReason: 'end_turn',
-          usage: { inputTokens: 1, outputTokens: 5 },
-        },
-      ]),
-    });
-  });
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/create');
-  const message = page.getByLabel('Message', { exact: true });
-  const log = page.getByRole('log', { name: 'Conversation' });
-  await message.fill('a long file');
-  await page.keyboard.press('Enter');
-  await expect(log.getByText('Changed the file')).toHaveCount(1, { timeout: 15_000 });
-  // A whole new file gets no marks.
-  await expect(page.locator('.cm-ai-bar')).toHaveCount(0);
-
-  await page.locator('.cm-scroller').evaluate((el) => (el.scrollTop = 0));
-  await message.fill('busier hats');
-  await page.keyboard.press('Enter');
-  await expect(log.getByText('Changed the file')).toHaveCount(2, { timeout: 15_000 });
-
-  const bar = page.locator('.cm-ai-bar');
-  await expect(bar).toContainText('1 change · 1 below');
-  expect(await page.locator('.cm-scroller').evaluate((el) => el.scrollTop)).toBe(0);
-  await expect(log.locator('code')).toHaveText('s("hh*16")');
-
-  await log.getByRole('button', { name: /^Show change: L64 · hats/ }).click();
-  await expect(page.locator('.cm-ai-changed-line')).toBeInViewport();
-  await expect(bar).toHaveText(/^1 change↑↓✕$/);
-
-  await page.getByRole('button', { name: 'Dismiss change marks' }).click();
-  await expect(page.locator('.cm-ai-changed-line')).toHaveCount(0);
-  await expect(log.getByRole('button', { name: /no longer in the file/ })).toBeDisabled();
 });

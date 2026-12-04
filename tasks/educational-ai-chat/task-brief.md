@@ -2,7 +2,7 @@
 title: "Redefine AI Chat as an educational playground"
 type: enhancement
 issue: null
-status: awaiting plan approval
+status: implementing
 ---
 
 # Task brief: educational AI Chat
@@ -12,7 +12,7 @@ status: awaiting plan approval
 - **Issue:** none; the product search found no matching Issue. Do not use a closing keyword unless a maintainer creates and links one before implementation.
 - **Planning/specification PR:** [#238](https://github.com/wygarner/streusel/pull/238), into `develop`
 - **Related, not this task:** [#54](https://github.com/wygarner/streusel/issues/54) (implemented agent tools), [#180](https://github.com/wygarner/streusel/issues/180) (implemented change explanations), and open [#192](https://github.com/wygarner/streusel/issues/192) (quality of the direct-edit explanations this enhancement supersedes). Do not close #192 from this task without maintainer/product direction.
-- **Plan approval:** pending. This brief and PR must receive human approval before implementation starts or the planning PR merges.
+- **Plan approved:** Wyatt merged planning/specification PR #238 on 2026-12-04; implementation may proceed from merge commit `5d423ea`.
 
 ## Phase and scope
 

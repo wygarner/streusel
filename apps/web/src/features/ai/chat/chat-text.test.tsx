@@ -40,6 +40,17 @@ describe('chatInline', () => {
       { kind: 'text', text: 'javascript:alert(1) and `x' },
     ]);
   });
+
+  it('renders descriptive http(s) citations and leaves unsafe or relative destinations as text', () => {
+    expect(
+      chatInline(
+        '[Music theory](https://example.org/theory) [bad](javascript:alert(1)) [local](/docs)',
+      ),
+    ).toEqual([
+      { kind: 'link', href: 'https://example.org/theory', text: 'Music theory' },
+      { kind: 'text', text: ' [bad](javascript:alert(1)) [local](/docs)' },
+    ]);
+  });
 });
 
 describe('ChatText', () => {

@@ -5,82 +5,22 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MutableRefObject,
 } from 'react';
 import { getAiStatus } from '../../../api/ai';
 import { Alert } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
 import { cn } from '../../../lib/utils';
+import { PlayerFrame } from '../../player/PlayerFrame';
+import { usePlayer } from '../../player/usePlayer';
 import { classify, GENERATION_MESSAGES } from '../generate';
 import { ChatText } from './ChatText';
-import type { ChangeChip, Chat } from './useChat';
+import { TeachingExampleCard } from './TeachingExampleCard';
+import type { Chat } from './useChat';
 import { useFollowBottom } from './useFollowBottom';
 
 type AiStatus = 'checking' | 'ready' | 'not_configured' | 'unavailable';
 
-/** "L12–14", "L27": where a change landed, as lines right after it applied. */
-export function chipLines(chip: ChangeChip): string {
-  return chip.toLine > chip.fromLine ? `L${chip.fromLine}–${chip.toLine}` : `L${chip.fromLine}`;
-}
-
-const chipText = (chip: ChangeChip) =>
-  [chipLines(chip), chip.label, chip.removed ? 'removed' : ''].filter(Boolean).join(' · ');
-
-/**
- * One chip per change in the reply (#180). On the latest change, a chip jumps to its mark in the editor;
- * once the mark is gone (the user edited there) it shows as unavailable and never guesses a place.
- * Older replies list their changes as plain text.
- */
-function ChangeChips({
-  chips,
-  latest,
-  live,
-  onGo,
-}: {
-  chips: ChangeChip[];
-  latest: boolean;
-  live: (chip: ChangeChip) => boolean;
-  onGo: (chip: ChangeChip) => void;
-}) {
-  if (!latest)
-    return (
-      <p className="mt-2 font-mono text-xs text-muted-foreground">
-        {chips.map(chipText).join(', ')}
-      </p>
-    );
-  return (
-    <ul aria-label="Changes in the file" className="mt-2 flex flex-wrap gap-1.5">
-      {chips.map((chip) => {
-        const ok = live(chip);
-        return (
-          <li key={chip.markId}>
-            <button
-              type="button"
-              disabled={!ok}
-              onClick={() => onGo(chip)}
-              title={ok ? 'Show this change in the editor' : 'No longer in the file'}
-              aria-label={`${ok ? 'Show change' : 'Change no longer in the file'}: ${chipText(chip)}`}
-              className={cn(
-                'rounded-full border px-2 py-0.5 font-mono text-xs',
-                'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                ok
-                  ? 'border-[var(--ai-change)] text-foreground hover:bg-muted'
-                  : 'cursor-not-allowed border-border text-muted-foreground line-through',
-              )}
-            >
-              {chipText(chip)}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * Whether the local server has an Anthropic key (#57). The browser never sees the key itself. Checked
- * once Create is showing, not while another page is (Sounds makes no API calls), and again when the
- * user asks (after setting the key and restarting, or after a failed check).
- */
 function useAiStatus(active: boolean) {
   const [status, setStatus] = useState<AiStatus>('checking');
   const [attempt, setAttempt] = useState(0);
@@ -92,105 +32,122 @@ function useAiStatus(active: boolean) {
     setStatus('checking');
     getAiStatus().then(
       ({ configured }) => live && setStatus(configured ? 'ready' : 'not_configured'),
-      (e: unknown) => {
+      (error: unknown) => {
         if (!live) return;
-        // Category only.
-        console.warn('[streusel] AI status check failed', { kind: classify(e) });
+        console.warn('[streusel] AI status check failed', { kind: classify(error) });
         setStatus('unavailable');
       },
     );
     return () => {
       live = false;
-      // An unfinished check runs again next time.
       if (checked.current === attempt) checked.current = -1;
     };
   }, [active, attempt]);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, retry };
+  return { status, retry: useCallback(() => setAttempt((value) => value + 1), []) };
 }
 
 const INTRO =
-  'Chat with an AI agent that edits this file: ask for a new track, a change, or an explanation.';
+  'Chat is an educational playground: ask about your track, music theory, or how to make a change yourself.';
 
-/**
- * The Chat tab (#46): a conversation with an AI agent that edits the current file. Uses the Anthropic
- * key configured on the local Streusel server (#57); the conversation is kept only while the app is open.
- */
+/** Educational chat plus one opaque-origin sandbox player shared by all teaching examples. */
 export function ChatTab({
   chat,
   active,
+  beforeExamplePlay,
+  stopRef,
 }: {
   chat: Chat;
-  /** Create is the page showing. */
   active: boolean;
+  /** Stops the track and panel previews before generated code is evaluated. */
+  beforeExamplePlay: () => void;
+  /** Lets track and panel playback stop this player first. */
+  stopRef: MutableRefObject<(() => void) | null>;
 }) {
   const { status, retry } = useAiStatus(active);
   const [draft, setDraft] = useState('');
+  const [loops, setLoops] = useState<ReadonlySet<string>>(() => new Set());
+  const player = usePlayer();
   const { messages, busy, error, trimmed } = chat;
   const thread = useFollowBottom(chat);
   const ready = status === 'ready';
+  const examples = messages.flatMap((message) => message.examples ?? []);
 
-  const send = (e?: FormEvent) => {
-    e?.preventDefault();
+  useEffect(() => {
+    stopRef.current = player.stopAudition;
+    return () => {
+      stopRef.current = null;
+    };
+  }, [player.stopAudition, stopRef]);
+  useEffect(() => {
+    if (!active || examples.length === 0) player.stopAudition();
+  }, [active, examples.length, player.stopAudition]);
+
+  const send = (event?: FormEvent) => {
+    event?.preventDefault();
     if (!draft.trim() || busy || !ready) return;
     void chat.send(draft);
     setDraft('');
   };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
       send();
     }
   };
+  const clear = () => {
+    player.stopAudition();
+    setLoops(new Set());
+    chat.clear();
+  };
+  const setLoop = (exampleId: string, on: boolean) => {
+    setLoops((current) => {
+      const next = new Set(current);
+      if (on) next.add(exampleId);
+      else next.delete(exampleId);
+      return next;
+    });
+    if (player.audition?.key === exampleId) player.setAuditionLoop(on);
+  };
 
-  if (status === 'checking') {
+  if (status === 'checking')
     return (
       <p className="text-sm text-muted-foreground" role="status">
         Checking whether AI is set up…
       </p>
     );
-  }
 
-  if (status === 'not_configured') {
+  if (status === 'not_configured' || status === 'unavailable') {
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">{INTRO}</p>
         <Alert>
-          AI isn’t set up on this Streusel server. To use Chat, set <code>ANTHROPIC_API_KEY</code>{' '}
-          in the server’s environment, then restart Streusel. The key stays on the server.
+          {status === 'not_configured' ? (
+            <>
+              AI isn’t set up on this Streusel server. Set <code>ANTHROPIC_API_KEY</code> in the
+              server environment, then restart Streusel. The key stays on the server.
+            </>
+          ) : (
+            'Couldn’t check whether AI is set up on the Streusel server.'
+          )}
         </Alert>
         <Button size="sm" variant="outline" onClick={retry}>
-          Check again
-        </Button>
-      </div>
-    );
-  }
-
-  if (status === 'unavailable') {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">{INTRO}</p>
-        <Alert>Couldn’t check whether AI is set up on the Streusel server.</Alert>
-        <Button size="sm" variant="outline" onClick={retry}>
-          Try again
+          {status === 'not_configured' ? 'Check again' : 'Try again'}
         </Button>
       </div>
     );
   }
 
   return (
-    // Only the thread scrolls. In a very short panel it keeps a minimum height and the tab scrolls too.
     <div className="flex h-full flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          Messages and this file go through your Streusel server to Anthropic. Streusel saves none
-          of it.
+          Your messages and complete current file go through your Streusel server to Anthropic.
+          Streusel saves none of it.
         </span>
         <Button
           size="sm"
           variant="ghost"
-          onClick={chat.clear}
+          onClick={clear}
           disabled={messages.length === 0 && !error}
         >
           Clear chat
@@ -209,92 +166,105 @@ export function ChatTab({
             Older messages are no longer sent to the AI. Clear the chat to start fresh.
           </p>
         )}
-
         {messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Ask for something, like “add an open hi-hat on the off-beats”, “use the bassline from my
-            track Night drive” or “what does .jux do?”. The AI can look up sounds, your saved
-            tracks, the Strudel docs and example songs, but never changes them. Changes go straight
-            into the file, and you can undo them. Nothing plays until you press Play.
-          </p>
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>{INTRO}</p>
+            <p>
+              Try “How can I increase tension before the drop?” or “Explain how this bassline
+              relates to the chords.” The tutor uses this track’s material, explains what to listen
+              for, and may offer editable examples to play here. It never edits your file or gives a
+              ready-made replacement.
+            </p>
+          </div>
         ) : (
           <ol aria-label="Conversation" role="log" aria-live="polite" className="space-y-3">
-            {messages.map((m) => (
+            {messages.map((message) => (
               <li
-                key={m.id}
+                key={message.id}
                 className={cn(
                   'rounded-md px-3 py-2 text-sm break-words',
-                  m.role === 'user'
+                  message.role === 'user'
                     ? 'ml-6 bg-muted whitespace-pre-wrap'
                     : 'mr-6 border border-border',
                 )}
               >
-                <span className="sr-only">{m.role === 'user' ? 'You: ' : 'AI: '}</span>
-                {m.activity && m.activity.length > 0 && (
+                <span className="sr-only">{message.role === 'user' ? 'You: ' : 'AI tutor: '}</span>
+                {message.activity && message.activity.length > 0 && (
                   <ul
                     aria-label="Lookups"
                     className="mb-1 space-y-0.5 text-xs text-muted-foreground"
                   >
-                    {m.activity.map((a) => (
+                    {message.activity.map((activity) => (
                       <li
-                        key={a.id}
-                        data-status={a.status}
-                        className={cn(a.status === 'failed' && 'text-destructive')}
+                        key={activity.id}
+                        data-status={activity.status}
+                        className={cn(activity.status === 'failed' && 'text-destructive')}
                       >
-                        {a.label}
-                        {a.status === 'running' && '…'}
+                        {activity.label}
+                        {activity.status === 'running' && '…'}
                       </li>
                     ))}
                   </ul>
                 )}
-                {m.text ? (
-                  m.role === 'assistant' ? (
-                    <ChatText text={m.text} />
+                {message.text ? (
+                  message.role === 'assistant' ? (
+                    <ChatText text={message.text} />
                   ) : (
-                    m.text
+                    message.text
                   )
-                ) : m.streaming ? (
-                  <span className="text-muted-foreground">Writing…</span>
+                ) : message.streaming ? (
+                  <span className="text-muted-foreground">Thinking…</span>
                 ) : null}
-                {m.chips && m.chips.length > 0 && (
-                  <ChangeChips
-                    chips={m.chips}
-                    latest={chat.isLatestChips(m.id)}
-                    live={(chip) => chat.chipLive(m.id, chip)}
-                    onGo={chat.goToChange}
-                  />
-                )}
-                {m.changedFile && (
-                  <p className="mt-1 text-xs font-medium text-muted-foreground">Changed the file</p>
-                )}
-                {m.notApplied && (
-                  <p className="mt-1 text-xs text-destructive">
-                    {m.truncated
-                      ? 'The reply was cut off, so its change wasn’t made. The file is unchanged.'
-                      : 'The change didn’t match the file, so it wasn’t made. The file is unchanged. Try asking again.'}
-                  </p>
-                )}
-                {m.truncated && !m.notApplied && (
-                  <p className="mt-1 text-xs text-destructive">
-                    The reply was cut off. Check the end of the file.
-                  </p>
-                )}
-                {m.stopped && (
+                {message.examples?.map((example) => {
+                  const activeExample = player.audition?.key === example.id;
+                  return (
+                    <TeachingExampleCard
+                      key={example.id}
+                      example={example}
+                      code={example.code}
+                      active={activeExample && player.audition?.mode !== 'starting'}
+                      starting={activeExample && player.audition?.mode === 'starting'}
+                      loop={loops.has(example.id)}
+                      disabled={player.status.kind === 'loading'}
+                      error={
+                        player.auditionError?.key === example.id
+                          ? player.auditionError.message
+                          : undefined
+                      }
+                      onCodeChange={(code) => chat.updateExample(message.id, example.id, code)}
+                      onPlay={() => {
+                        beforeExamplePlay();
+                        player.playAudition({
+                          key: example.id,
+                          name: example.title,
+                          code: example.code,
+                          cycles: example.cycles,
+                          loop: loops.has(example.id),
+                        });
+                      }}
+                      onStop={player.stopAudition}
+                      onLoopChange={(on) => setLoop(example.id, on)}
+                    />
+                  );
+                })}
+                {message.stopped && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Stopped. The file is unchanged.
+                    Stopped. Your track is unchanged.
                   </p>
-                )}
-                {chat.canRevert(m.id) && (
-                  <Button size="sm" variant="outline" className="mt-2" onClick={chat.revert}>
-                    Revert this change
-                  </Button>
                 )}
               </li>
             ))}
           </ol>
         )}
-
         {error && <Alert>{GENERATION_MESSAGES[error]}</Alert>}
+        {examples.length > 0 && (
+          <PlayerFrame
+            frameRef={player.frameRef}
+            title="Chat teaching example player"
+            blocked={player.status.kind === 'audio_blocked'}
+            spacing={player.status.kind === 'audio_blocked' ? 'my-2' : ''}
+          />
+        )}
       </div>
 
       <form onSubmit={send} className="shrink-0 space-y-2">
@@ -304,10 +274,10 @@ export function ChatTab({
         <textarea
           id="chat-message"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
           rows={3}
-          placeholder="Ask the AI to change this file…"
+          placeholder="Ask about the theory or how to apply an idea to this track…"
           className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         />
         <div className="flex items-center justify-between gap-2">

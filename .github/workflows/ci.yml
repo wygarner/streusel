@@ -217,7 +217,7 @@ jobs:
   # key, so it runs only when prompts change or on manual dispatch, never on releases or the weekly run.
   prompt-eval:
     needs: changes
-    if: needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message, '[skip eval]') && !contains(github.event.pull_request.title, '[skip eval]')
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -1,9 +1,9 @@
 import {
   AgentAborted,
-  buildAgentRequest,
-  editCorrection,
+  buildTeachingAgentRequest,
   runAgentTurn,
-  type ChatInput,
+  teachingCorrection,
+  type TeachingInput,
   type ToolExecutors,
   type ToolFailure,
   type ToolInput,
@@ -13,7 +13,15 @@ import { AiAborted, streamAiMessages, type AiTurn } from '../../api/ai';
 import { ApiError } from '../../api/client';
 
 export type GenerationFailure =
-  'not_configured' | 'auth' | 'rate_limit' | 'network' | 'offline' | 'refusal' | 'aborted' | 'api';
+  | 'not_configured'
+  | 'auth'
+  | 'rate_limit'
+  | 'network'
+  | 'offline'
+  | 'refusal'
+  | 'aborted'
+  | 'invalid_reply'
+  | 'api';
 
 /** Plain copy for each failure: never the provider's own text. Never asks for a key in the browser. */
 export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
@@ -25,6 +33,7 @@ export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
   offline: 'Couldn’t reach the Streusel server. Check that it’s running.',
   refusal: 'The model declined this request. Try rewording it.',
   aborted: 'Stopped.',
+  invalid_reply: 'The AI reply could not be shown safely. Try asking again.',
   api: 'The AI request failed. Try again.',
 };
 
@@ -90,21 +99,18 @@ export type TurnEvent =
  * splits it with `parseChatReply`. Edits that don't match `currentFile()` are sent back for correction once.
  */
 export async function streamAgentTurn(
-  input: ChatInput,
+  input: TeachingInput,
   {
     executors,
     onEvent,
     signal,
-    currentFile,
   }: {
     executors: ToolExecutors;
     onEvent: (event: TurnEvent) => void;
     signal?: AbortSignal;
-    /** The editor's contents now, which edits must match. */
-    currentFile: () => string;
   },
 ): Promise<ChatResult> {
-  const { request, trimmed } = buildAgentRequest(input);
+  const { request, trimmed } = buildTeachingAgentRequest(input);
   let text = '';
   try {
     const turn = await runAgentTurn({
@@ -112,7 +118,7 @@ export async function streamAgentTurn(
       stream: aiStream,
       executors,
       signal,
-      check: (reply) => editCorrection(reply, currentFile()),
+      check: teachingCorrection,
       onEvent: (event) => {
         if (event.type === 'text') {
           text += event.text;

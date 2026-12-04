@@ -190,18 +190,4 @@ describe('slider controls in the editor', () => {
     expect(input()).toBe(before);
     expect(input().value).toBe('0.25');
   });
-
-  it('is disabled while an AI change is streaming', () => {
-    const { handle, view, input, onSlider } = setup();
-    act(() => handle.current.beginAi());
-    expect(input().disabled).toBe(true);
-    act(() => {
-      fireEvent.pointerDown(input());
-      fireEvent.input(input(), { target: { value: '0.1' } });
-    });
-    expect(view.state.doc.toString()).toBe(CODE);
-    expect(onSlider).not.toHaveBeenCalled();
-    act(() => handle.current.cancelAi());
-    expect(input().disabled).toBe(false);
-  });
 });

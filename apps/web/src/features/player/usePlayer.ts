@@ -98,16 +98,21 @@ export interface AuditionState {
 }
 
 /** What the lane card asks to play: code built from the editor's text, and how it maps back. */
-export interface AuditionRequest extends CodeMap {
+export interface AuditionRequest {
   key: string;
   name: string;
   code: string;
-  /** Repeat until paused or stopped; otherwise one pass (one bar), then stop. */
+  /** Editor mapping for lane-card highlights. Teaching examples deliberately have no mapping. */
+  map?: CodeMap;
+  /** One pass length. Lane cards default to one cycle; teaching examples use 1–16. */
+  cycles?: number;
+  /** Repeat the requested range until paused or stopped; otherwise play one pass. */
   loop: boolean;
 }
 
-/** An audition is one bar of the playlist (one cycle), repeated (#219, spec §10). */
-const AUDITION_LOOP: LoopRange = { start: 0, end: 1 };
+const DEFAULT_AUDITION_LOOP: LoopRange = { start: 0, end: 1 };
+const auditionPassEnd = (cycle: number, range: LoopRange) =>
+  (Math.floor(cycle / range.end) + 1) * range.end;
 /** Called with each new set of highlights, or null when playback stops. */
 export type HighlightListener = (highlights: Highlights | null) => void;
 /** Subscribes to highlights; returns the unsubscribe function. */
@@ -161,6 +166,7 @@ export function usePlayer() {
   const [audition, setAuditionState] = useState<AuditionState | null>(null);
   const auditionRef = useRef<AuditionState | null>(null);
   const auditionClock = useRef<TrackClock | null>(null);
+  const auditionRange = useRef<LoopRange>(DEFAULT_AUDITION_LOOP);
   // The lane card's Loop as the user last set it, and as the player last heard it: a toggle made while
   // an audition is starting is sent once it plays.
   const auditionLoopWanted = useRef(false);
@@ -256,8 +262,8 @@ export function usePlayer() {
               sendToPlayer(player, {
                 v: 1,
                 type: 'loop',
-                loop: AUDITION_LOOP,
-                until: wanted ? null : Math.floor(a.held) + AUDITION_LOOP.end,
+                loop: auditionRange.current,
+                until: wanted ? null : auditionPassEnd(a.held, auditionRange.current),
               });
             }
             break;
@@ -620,8 +626,10 @@ export function usePlayer() {
         sendToPlayer(target, { v: 1, type: 'stop' });
       }
       const id = `e${++seq.current}`;
-      const map = { toDoc: req.toDoc, doc: req.doc };
-      evaluated.current = { id, code: req.code, map };
+      const cycles = Math.max(1, Math.min(16, Math.trunc(req.cycles ?? 1)));
+      const range: LoopRange = { start: 0, end: cycles };
+      auditionRange.current = range;
+      evaluated.current = { id, code: req.code, ...(req.map ? { map: req.map } : {}) };
       auditionLoopWanted.current = req.loop;
       auditionLoopSent.current = req.loop;
       setAuditionError(null);
@@ -633,8 +641,8 @@ export function usePlayer() {
         id,
         code: req.code,
         ...(from > 0 ? { from } : {}),
-        loop: AUDITION_LOOP,
-        ...(req.loop ? {} : { until: Math.floor(from) + AUDITION_LOOP.end }),
+        loop: range,
+        ...(req.loop ? {} : { until: auditionPassEnd(from, range) }),
       });
     },
     [setAudition, setMode, setHeld],
@@ -660,8 +668,8 @@ export function usePlayer() {
     sendToPlayer(target, {
       v: 1,
       type: 'loop',
-      loop: AUDITION_LOOP,
-      until: on ? null : Math.floor(now) + 1,
+      loop: auditionRange.current,
+      until: on ? null : auditionPassEnd(now, auditionRange.current),
     });
   }, []);
 

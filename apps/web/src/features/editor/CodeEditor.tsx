@@ -8,18 +8,6 @@ import {
   type Extension,
 } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
-import type { TextChange } from '@streusel/prompts';
-import {
-  changeMarks,
-  clearMarks,
-  currentMarks,
-  goToMark,
-  marksFor,
-  PULSE_MS,
-  flashMarks,
-  marksField,
-  setMarks,
-} from './change-marks';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { SliderId } from '../../protocol/player';
 import type { SliderSet, SubscribeHighlights } from '../player/usePlayer';
@@ -66,8 +54,7 @@ import {
 import { soundInsertion, type SoundToInsert } from './sound-insertion';
 
 /**
- * What the workspace can do to the editor (#46, task brief C10–C13). Every change made through here
- * is one undo step at most, and AI streaming leaves no history until it is committed.
+ * What the workspace can do to the editor. AI Chat intentionally has no access to this handle.
  */
 export interface EditorHandle {
   /** Inserts code at the cursor (or over the selection) as one undo step; never splices mid-line. */
@@ -80,26 +67,6 @@ export interface EditorHandle {
   /** The selected text, or '' when nothing is selected. */
   getSelection(): string;
   focus(): void;
-  /** Starts an AI change: remembers the document and makes the editor read-only. */
-  beginAi(): void;
-  /** Shows streamed AI code. Adds nothing to the undo history. */
-  streamAi(code: string): void;
-  /**
-   * Ends an AI change as exactly one undo step from the starting document to `code`. With `changes`
-   * (targeted edits, #171, in the starting document's positions) only those ranges are touched, so the
-   * cursor, scroll, sliders and highlights elsewhere stay put.
-   */
-  commitAi(code: string, changes?: readonly TextChange[]): PlacedMark[];
-  /** Ends an AI change by restoring the starting document. Adds nothing to the history. */
-  cancelAi(): void;
-  /** True when the user changed the document after the last committed AI change. */
-  editedSinceLastAi(): boolean;
-  /** Replaces the whole document as one undo step (Revert, so the revert itself can be undone). */
-  replace(code: string): void;
-  /** Scrolls to an AI change mark, puts the cursor there and pulses it (#180). False when it's gone. */
-  goToMark(id: number): boolean;
-  /** Removes every AI change mark. */
-  clearMarks(): void;
 }
 
 /** The lane card's audition controls (#219): Create's player state and its requests. */
@@ -111,17 +78,7 @@ export interface AuditionControls extends Omit<AuditionView, 'state'> {
   setLoop(on: boolean): void;
 }
 
-/** Where an AI change was marked (#180): one per targeted change, in the order given. */
-export interface PlacedMark {
-  id: number;
-  /** 1-based lines in the document right after the change. */
-  fromLine: number;
-  toLine: number;
-  /** The change only removed text. */
-  removed: boolean;
-}
-
-/** Marks changes the app makes itself (sync, streaming, restore), as opposed to user edits. */
+/** Marks changes the app makes itself (external track loads), as opposed to user edits. */
 const fromApp = Annotation.define<boolean>();
 
 /** Where `code` goes and what's added around it so it sits on its own lines (C12). */
@@ -157,7 +114,6 @@ export function CodeEditor({
   highlights,
   hoverDocs = true,
   onOpenReference,
-  onMarksChange,
   minimap = true,
   audition,
   transport,
@@ -183,8 +139,6 @@ export function CodeEditor({
   hoverDocs?: boolean;
   /** Opens a function in the Reference tab, from a hover docs card. */
   onOpenReference?: (name: string) => void;
-  /** The ids of the AI change marks still in the file, whenever they change (#180). */
-  onMarksChange?: (ids: readonly number[]) => void;
   /** The minimap on the right (#197). Off at phone width. */
   minimap?: boolean;
   /** Auditioning clips from the lane card (#219): the player's state, and what the card may ask. */
@@ -199,7 +153,6 @@ export function CodeEditor({
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const extensions = useRef<Extension[]>([]);
-  const readOnly = useRef(new Compartment());
   const hoverCompartment = useRef(new Compartment());
   const [announcement, setAnnouncement] = useState('');
   const onOpenReferenceRef = useRef(onOpenReference);
@@ -266,21 +219,8 @@ export function CodeEditor({
   onChangeRef.current = onChange;
   const onSelectionRef = useRef(onSelectionChange);
   onSelectionRef.current = onSelectionChange;
-  /**
-   * The state when an AI change began. Streaming edits the document without history, but CodeMirror
-   * still maps history entries through those edits, which would erase the user's earlier undo steps.
-   * So commit and cancel restore this exact state (document, selection and history) first.
-   */
-  const ai = useRef<{ state: EditorState } | null>(null);
-  const editedSinceAi = useRef(false);
   const onSliderRef = useRef(onSlider);
   onSliderRef.current = onSlider;
-  const onMarksRef = useRef(onMarksChange);
-  onMarksRef.current = onMarksChange;
-  const nextMarkId = useRef(1);
-  /** Reports the marks in `state`. `setState` fires no update listeners, so callers of it use this too. */
-  const reportMarks = (state: EditorState) =>
-    onMarksRef.current?.(currentMarks(state).map((m) => m.id));
   /**
    * A slider drag in progress. Intermediate rewrites skip history; at the end the starting literal is put
    * back and the final value applied once, so a whole gesture is one undo step.
@@ -311,7 +251,7 @@ export function CodeEditor({
     };
     const handlers: SliderHandlers = {
       drag(v, sliderId, value, phase) {
-        if (ai.current || v.state.readOnly) return;
+        if (v.state.readOnly) return;
         if (phase === 'start') {
           sliderGesture.current = { state: v.state, sliderId };
           return;
@@ -359,26 +299,21 @@ export function CodeEditor({
       hoverDocsBase(hoverHandlers),
       hoverCompartment.current.of(hoverDocsRef.current ? hoverPointer() : []),
       EditorView.lineWrapping,
-      readOnly.current.of(EditorState.readOnly.of(false)),
       // Outside the hover compartment, so it keeps its value while hover cards are toggled.
       auditionViewField,
       EditorView.contentAttributes.of({ 'aria-label': label }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) {
-          if (!u.transactions.some((t) => t.annotation(fromApp))) editedSinceAi.current = true;
           onChangeRef.current(u.state.doc.toString());
         }
         if (u.selectionSet || u.docChanged) {
           onSelectionRef.current?.(u.state.selection.ranges.some((r) => !r.empty));
         }
-        if (u.startState.field(marksField).marks !== u.state.field(marksField).marks)
-          reportMarks(u.state);
         if (u.startState.field(playlistField, false) !== u.state.field(playlistField, false))
           reportPlaylistMap(u.state);
         if (u.startState.field(mutedField, false) !== u.state.field(mutedField, false))
           reportMutes(u.state);
       }),
-      changeMarks(),
       EditorView.theme({
         '&': {
           height: '100%',
@@ -424,8 +359,6 @@ export function CodeEditor({
     const v = view.current;
     if (!v || resetKey === lastReset.current) return;
     lastReset.current = resetKey;
-    ai.current = null;
-    editedSinceAi.current = false;
     // The find query and options outlive the document while the app is open (#187, task brief E5).
     const query = getSearchQuery(v.state);
     v.setState(EditorState.create({ doc: value, extensions: extensions.current }));
@@ -433,7 +366,6 @@ export function CodeEditor({
     applyMinimap(v);
     v.dispatch({ effects: setSearchQuery.of(query) });
     onSelectionRef.current?.(false);
-    reportMarks(v.state);
     reportPlaylistMap(v.state);
     reportMutes(v.state);
   }, [resetKey, value]);
@@ -504,10 +436,10 @@ export function CodeEditor({
     return highlights((next) => view.current?.dispatch({ effects: setHighlights.of(next) }));
   }, [highlights]);
 
-  // Other outside changes to `value` (the stopgap AI panel): swap the document without history.
+  // Other outside changes to `value`: swap the document without history.
   useEffect(() => {
     const v = view.current;
-    if (v && v.state.doc.toString() !== value && !ai.current) {
+    if (v && v.state.doc.toString() !== value) {
       v.dispatch({
         changes: { from: 0, to: v.state.doc.length, insert: value },
         annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
@@ -515,31 +447,12 @@ export function CodeEditor({
     }
   }, [value]);
 
-  const replaceAll = (v: EditorView, code: string, history: boolean, userEvent?: string) =>
-    v.dispatch({
-      changes: { from: 0, to: v.state.doc.length, insert: code },
-      annotations: [fromApp.of(true), ...(history ? [] : [Transaction.addToHistory.of(false)])],
-      ...(userEvent ? { userEvent } : {}),
-    });
-
-  /** Puts back a saved state. `setState` fires no update listeners, so report the document here. */
-  const restore = (v: EditorView, state: EditorState) => {
-    v.setState(state);
-    applyHoverDocs(v);
-    onChangeRef.current(state.doc.toString());
-    onSelectionRef.current?.(state.selection.ranges.some((r) => !r.empty));
-    reportMarks(state);
-  };
-
-  const setReadOnly = (v: EditorView, on: boolean) =>
-    v.dispatch({ effects: readOnly.current.reconfigure(EditorState.readOnly.of(on)) });
-
   useImperativeHandle(
     ref,
     () => ({
       insert(code) {
         const v = view.current;
-        if (!v || ai.current) return;
+        if (!v) return;
         const { from, to } = v.state.selection.main;
         const change = insertion(v.state.doc.toString(), from, to, code);
         v.dispatch({
@@ -552,7 +465,7 @@ export function CodeEditor({
       },
       insertSound(sound) {
         const v = view.current;
-        if (!v || ai.current) return null;
+        if (!v) return null;
         const { from, to } = v.state.selection.main;
         const change = soundInsertion(v.state, from, to, sound);
         v.dispatch({
@@ -574,76 +487,6 @@ export function CodeEditor({
       },
       focus() {
         view.current?.focus();
-      },
-      beginAi() {
-        const v = view.current;
-        if (!v || ai.current) return;
-        ai.current = { state: v.state };
-        setReadOnly(v, true);
-      },
-      streamAi(code) {
-        const v = view.current;
-        if (!v || !ai.current || v.state.doc.toString() === code) return;
-        replaceAll(v, code, false);
-      },
-      commitAi(code, changes) {
-        const v = view.current;
-        const started = ai.current;
-        if (!v || !started) return [];
-        // Back to the exact starting state, then one recorded change: a single undo step that
-        // leaves the user's earlier history intact.
-        ai.current = null;
-        if (changes && v.state.doc.eq(started.state.doc)) {
-          // Nothing was streamed into the document, so there is nothing to restore. The change marks
-          // (#180) arrive in the same transaction, already in the new document's positions.
-          setReadOnly(v, false);
-          const marks = marksFor(changes, nextMarkId.current);
-          nextMarkId.current += marks.length;
-          v.dispatch({
-            changes: [...changes],
-            effects: [setMarks.of(marks), flashMarks.of('all')],
-            annotations: fromApp.of(true),
-            userEvent: 'ai.edit',
-          });
-          editedSinceAi.current = false;
-          setTimeout(() => {
-            if (view.current?.state.field(marksField).flash === 'all')
-              view.current.dispatch({ effects: flashMarks.of(null) });
-          }, PULSE_MS);
-          const doc = v.state.doc;
-          return marks.map((m) => ({
-            id: m.id,
-            fromLine: doc.lineAt(m.from).number,
-            toLine: doc.lineAt(m.to).number,
-            removed: m.from === m.to,
-          }));
-        }
-        // A whole new file gets no marks; replacing the document clears any earlier ones.
-        restore(v, started.state);
-        if (code !== started.state.doc.toString()) replaceAll(v, code, true, 'ai.edit');
-        editedSinceAi.current = false;
-        return [];
-      },
-      cancelAi() {
-        const v = view.current;
-        const started = ai.current;
-        if (!v || !started) return;
-        ai.current = null;
-        if (v.state.doc.eq(started.state.doc)) setReadOnly(v, false);
-        else restore(v, started.state);
-      },
-      editedSinceLastAi: () => editedSinceAi.current,
-      replace(code) {
-        const v = view.current;
-        if (!v || ai.current || v.state.doc.toString() === code) return;
-        replaceAll(v, code, true, 'ai.revert');
-      },
-      goToMark(id) {
-        const v = view.current;
-        return v ? goToMark(v, id) : false;
-      },
-      clearMarks() {
-        if (view.current) clearMarks(view.current);
       },
     }),
     [],

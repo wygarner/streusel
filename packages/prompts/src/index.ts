@@ -17,7 +17,9 @@ import { SYSTEM_V7 } from './v7/system.js';
 import { SYSTEM_V8 } from './v8/system.js';
 import { SYSTEM_V9 } from './v9/system.js';
 import { SYSTEM_V10 } from './v10/system.js';
+import { SYSTEM_V11 } from './v11/system.js';
 import { applyEdits, correctionMessage, EDIT_OPEN, splitEdits, type FileEdit } from './edits.js';
+import { exampleState, type TeachingExample } from './examples.js';
 import { TOOL_DEFINITIONS } from './tools.js';
 
 /**
@@ -31,13 +33,14 @@ export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
  * The version behind `buildAgentRequest`: the Create agent with read-only tools (#54), following the
  * Streusel code standard (#68), with coloured, labelled piano rolls (#84), targeted edits (#171),
  * Strudel-syntax explanations of each change with labelled edits (#180) and stricter explanation
- * rules (#192), and the one-object playlist layout (#221). The eval also scores v8 on the same
- * fixtures, reported separately.
+ * rules (#192), the one-object playlist layout (#221), and the standard clip form (v10).
  */
 export const AGENT_PROMPT_VERSION = 'v10' satisfies AiPromptVersion;
 /** The agent versions the eval scores (tools on). v3 to v7 stay servable by the API but are no longer scored. */
 export const AGENT_PROMPT_VERSIONS = ['v9', 'v10'] as const satisfies readonly AiPromptVersion[];
 export type AgentPromptVersion = (typeof AGENT_PROMPT_VERSIONS)[number];
+/** The Create web app's educational prompt. Kept separate from historical edit eval versions. */
+export const TEACHING_PROMPT_VERSION = 'v11' satisfies AiPromptVersion;
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
 export const EFFORT = 'medium' as const;
@@ -93,7 +96,9 @@ export { SYSTEM_V7 } from './v7/system.js';
 export { SYSTEM_V8 } from './v8/system.js';
 export { SYSTEM_V9 } from './v9/system.js';
 export { SYSTEM_V10 } from './v10/system.js';
+export { SYSTEM_V11 } from './v11/system.js';
 export * from './edits.js';
+export * from './examples.js';
 export * from './tools.js';
 export * from './agent.js';
 
@@ -109,6 +114,17 @@ export interface ChatInput {
   /** The new user message. */
   message: string;
   /** The editor's contents right now, including the user's own edits since the last turn. */
+  currentCode: string;
+}
+
+export type TeachingTurn =
+  { role: 'user'; text: string } | { role: 'assistant'; text: string; examples: TeachingExample[] };
+
+export interface TeachingInput {
+  /** Earlier turns with the current in-memory version of their examples. */
+  turns: TeachingTurn[];
+  message: string;
+  /** Always sent in full on the latest turn. */
   currentCode: string;
 }
 
@@ -184,6 +200,42 @@ export function buildChatMessages(input: ChatInput): {
   return { messages: alternate([...history, latest]), trimmed };
 }
 
+function teachingTurnText(turn: TeachingTurn): string {
+  if (turn.role === 'user') return turn.text.trim() || '(empty message)';
+  return (
+    [turn.text.trim(), exampleState(turn.examples)].filter(Boolean).join('\n\n') || '(no reply)'
+  );
+}
+
+/** v10 conversation messages: edited example state stays with its retained assistant turn as data. */
+export function buildTeachingMessages(input: TeachingInput): {
+  messages: AiMessage[];
+  trimmed: boolean;
+} {
+  const latest: ApiMessage = {
+    role: 'user',
+    content: [
+      { type: 'text', text: patternBlock(input.currentCode) },
+      { type: 'text', text: input.message },
+    ],
+  };
+  let history: ApiMessage[] = input.turns.map((turn) => ({
+    role: turn.role,
+    content: [{ type: 'text', text: teachingTurnText(turn) }],
+  }));
+  let trimmed = false;
+  let total = size(latest) + history.reduce((n, message) => n + size(message), 0);
+  while (history.length && total > CHAT_CONTEXT_BUDGET) {
+    total -= size(history.shift()!);
+    trimmed = true;
+  }
+  while (history[0]?.role === 'assistant') {
+    history = history.slice(1);
+    trimmed = true;
+  }
+  return { messages: alternate([...history, latest]), trimmed };
+}
+
 /**
  * Repository-owned settings per prompt version. Clients choose only the version (and, for versions
  * with tools, whether this request may use them).
@@ -198,6 +250,7 @@ const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string; tools: boolea
   v8: { system: SYSTEM_V8, tools: true },
   v9: { system: SYSTEM_V9, tools: true },
   v10: { system: SYSTEM_V10, tools: true },
+  v11: { system: SYSTEM_V11, tools: true },
 };
 
 /**
@@ -255,6 +308,15 @@ export function buildAgentRequest(
 } {
   const { messages, trimmed } = buildChatMessages(input);
   return { request: { promptVersion, messages }, trimmed };
+}
+
+/** The educational Create agent request (v11). */
+export function buildTeachingAgentRequest(input: TeachingInput): {
+  request: AiMessagesRequest;
+  trimmed: boolean;
+} {
+  const { messages, trimmed } = buildTeachingMessages(input);
+  return { request: { promptVersion: TEACHING_PROMPT_VERSION, messages }, trimmed };
 }
 
 export interface ChatReply {
