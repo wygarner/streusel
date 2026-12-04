@@ -1,0 +1,104 @@
+---
+title: "Redefine AI Chat as an educational playground"
+type: enhancement
+issue: null
+status: ready for engineering
+---
+
+# Product brief: educational AI Chat
+
+## Problem and intended outcome
+
+AI Chat currently acts primarily as a code-changing agent. Users can receive working code without learning the music theory or Strudel concepts behind it, and the agent's direct edits make experimentation part of the user's file rather than a safe learning space.
+
+**Outcome:** AI Chat becomes an educational playground. It uses the complete current file as read-only context, teaches music theory and how to apply it in Streusel, cites its explanations, and provides small snippets the user can edit, play, stop, and loop. It never changes the current file.
+
+## Scope
+
+- Reorient the agent's prompt and UI around teaching rather than file mutation.
+- Include the complete current file as read-only context on each turn.
+- Explain relevant theory, Strudel syntax, audible effect, and application to the current file.
+- Cite substantive theory and Strudel claims using approved, user-openable sources.
+- Render focused interactive snippet cards with editable code, Play/Stop, and Loop.
+- Let follow-up teaching account for a user's edits to a snippet.
+- Preserve existing read-only lookup tools, memory-only conversation, local-API provider path, logging rules, and sandbox boundary.
+- Replace edit-oriented AI eval coverage with education, citation, snippet, non-mutation, and code-standard coverage.
+
+## Non-goals
+
+- Any direct, targeted, streaming, or whole-file edit by the agent.
+- Automatic or one-click Apply/Insert from a snippet into the editor.
+- AI diffs, change marks, Revert, or editor undo integration.
+- Persisted lessons, snippets, chat history, course progress, quizzes, or a fixed curriculum.
+- Agent audio listening, open-web search, new providers, model selection, or hosted/shared deployment.
+- Changes to conversion, uploads, saved tracks, API contracts, infrastructure, or the player trust model as product requirements. Engineering must propose and document any required contract or system-doc changes.
+
+## User-visible requirements
+
+1. The agent presents itself and behaves as a tutor, not an editor.
+2. Every turn uses the complete current file. The agent explains how a concept relates to that file but cannot mutate it or any editor state.
+3. Requests phrased as edits are answered with a lesson, a focused example, and application guidance; the reply never claims the file changed.
+4. Substantive theory and Strudel claims have nearby descriptive citations to approved sources. Unsupported claims are narrowed, omitted, or labelled as unsupported.
+5. A code-based lesson provides a focused interactive card containing editable Strudel code, Play/Stop, Loop, an explanation, what to listen for, application guidance, and citations.
+6. A snippet is independently playable, uses available sounds, follows applicable [Streusel formatting rules](../../docs/product-docs/features/code-standard/README.md), and never auto-plays.
+7. Playing or looping a snippet affects only that snippet. It never plays or changes the current file. Starting other audio or leaving the context ends it predictably.
+8. Editing a snippet changes only that in-memory snippet, can be heard immediately, and can be discussed in a follow-up.
+9. Clearing or ending the conversation removes its snippets. Snippet content and edits are never persisted.
+10. The experience is keyboard and screen-reader accessible, including active-playback state and citation labels.
+
+The complete, normative acceptance criteria are in the [durable product document](../../docs/product-docs/features/create-agent/educational-playground.md#acceptance-criteria).
+
+## Links
+
+- **Durable product document:** [AI Chat educational playground](../../docs/product-docs/features/create-agent/educational-playground.md)
+- **Existing feature being redefined:** [Create Agent](../../docs/product-docs/features/create-agent/README.md)
+- **Current Chat behavior:** [Create workspace § Chat tab](../../docs/product-docs/features/create-workspace/README.md#chat-tab)
+- **Related open bug, not this enhancement:** [Issue #192](https://github.com/wygarner/streusel/issues/192)
+- **System constraints:** [architecture.md](../../docs/system-docs/engineering/architecture.md), [stack.md](../../docs/system-docs/engineering/stack.md), [configuration-and-secrets.md](../../docs/system-docs/security/configuration-and-secrets.md), [player-sandbox.md](../../docs/system-docs/engineering/player-sandbox.md)
+- **Formatting:** [Streusel code standard](../../docs/product-docs/features/code-standard/README.md)
+- **Provider privacy:** [Server-managed Create AI](../../docs/product-docs/features/server-managed-create-ai/README.md)
+
+## Assumptions
+
+- Interactive snippets are isolated learning artifacts. The user manually copies or adapts anything they want in the file; this enhancement adds no Apply/Insert action.
+- A snippet is shown when code or sound materially improves the lesson, not mechanically in every reply.
+- Small teaching snippets follow the parts of the code standard that apply; they do not need full-track metadata or arrangements.
+- Existing read-only tools and visible activity lines remain useful for education.
+- The current non-blocking prompt-eval policy remains.
+
+## Decisions already made
+
+- The request is an `enhancement` because it redefines an existing AI Chat capability.
+- The agent is an educational tutor and no longer edits the current file.
+- The agent has full current-file context.
+- Explanations are cited and cover theory, syntax, audible purpose, and application.
+- Snippets are editable, playable, stoppable, and loopable, but never auto-play.
+- The operator's AI key stays on the local API, and untrusted snippets stay in the opaque-origin sandbox.
+- No existing Issue matches this scope, so the brief records `issue: null`; #192 remains a separate explanation-quality bug.
+
+## Decisions for engineering
+
+- Source acquisition, citation grounding/validation, and failure behavior after product approves the theory source set.
+- Snippet-card component structure, playback protocol details, loop coordination, and active-audio ownership.
+- Prompt/reply representation for structured snippets and edited-snippet follow-ups.
+- Exact request-budget behavior while preserving the product's full-file-context promise.
+- Prompt versioning, eval implementation, and any required system-doc or API-contract update.
+
+## Open questions
+
+1. Which attributable, licensable music-theory sources should product approve?
+2. Should a future version add an explicit user-triggered Copy or Insert action?
+3. Should future teaching remain question-led or add optional structured lessons?
+
+## Risks
+
+- Hallucinated or weakly grounded citations could make the educational experience misleading.
+- Full-file and snippet context can increase provider cost and exceed request limits.
+- A standalone snippet may not be a drop-in fit for the user's file, so application guidance must be precise.
+- Competing snippet and track playback can confuse users without clear active-audio behavior.
+- Removing direct edits changes a workflow existing users may rely on.
+
+## Source request
+
+The operator asked to redefine AI Chat as an educational playground: the agent should stop editing the file, teach music theory and its application in Streusel, provide cited explanations and editable/playable/loopable snippets that follow Streusel's formatting rules, explain how and why each snippet works, and use the complete current file as context. No sensitive input was included in this brief.
+
