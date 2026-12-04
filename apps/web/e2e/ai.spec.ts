@@ -72,7 +72,7 @@ test('chat teaches from the file without editing it and isolates examples under 
   expect(post?.path).toBe('/api/ai/messages');
   const body = JSON.parse(post!.body!) as Record<string, unknown>;
   expect(Object.keys(body).sort()).toEqual(['messages', 'promptVersion']);
-  expect(body.promptVersion).toBe('v10');
+  expect(body.promptVersion).toBe('v11');
   expect(offOrigin).toEqual([]);
   expect(cspViolations).toEqual([]);
   // Nothing about the AI is kept in browser storage.
