@@ -17,6 +17,7 @@ import { SYSTEM_V7 } from './v7/system.js';
 import { SYSTEM_V8 } from './v8/system.js';
 import { SYSTEM_V9 } from './v9/system.js';
 import { SYSTEM_V10 } from './v10/system.js';
+import { SYSTEM_V11 } from './v11/system.js';
 import { applyEdits, correctionMessage, EDIT_OPEN, splitEdits, type FileEdit } from './edits.js';
 import { exampleState, type TeachingExample } from './examples.js';
 import { TOOL_DEFINITIONS } from './tools.js';
@@ -32,15 +33,14 @@ export const CHAT_PROMPT_VERSION = 'v2' satisfies AiPromptVersion;
  * The version behind `buildAgentRequest`: the Create agent with read-only tools (#54), following the
  * Streusel code standard (#68), with coloured, labelled piano rolls (#84), targeted edits (#171),
  * Strudel-syntax explanations of each change with labelled edits (#180) and stricter explanation
- * rules (#192), and the one-object playlist layout (#221). The eval also scores v8 on the same
- * fixtures, reported separately.
+ * rules (#192), the one-object playlist layout (#221), and the standard clip form (v10).
  */
-export const AGENT_PROMPT_VERSION = 'v9' satisfies AiPromptVersion;
+export const AGENT_PROMPT_VERSION = 'v10' satisfies AiPromptVersion;
 /** The agent versions the eval scores (tools on). v3 to v7 stay servable by the API but are no longer scored. */
-export const AGENT_PROMPT_VERSIONS = ['v8', 'v9'] as const satisfies readonly AiPromptVersion[];
+export const AGENT_PROMPT_VERSIONS = ['v9', 'v10'] as const satisfies readonly AiPromptVersion[];
 export type AgentPromptVersion = (typeof AGENT_PROMPT_VERSIONS)[number];
 /** The Create web app's educational prompt. Kept separate from historical edit eval versions. */
-export const TEACHING_PROMPT_VERSION = 'v10' satisfies AiPromptVersion;
+export const TEACHING_PROMPT_VERSION = 'v11' satisfies AiPromptVersion;
 /** Model and effort live here so a change is made once and re-scored by the eval. */
 export const MODEL = 'claude-opus-5-5';
 export const EFFORT = 'medium' as const;
@@ -96,6 +96,7 @@ export { SYSTEM_V7 } from './v7/system.js';
 export { SYSTEM_V8 } from './v8/system.js';
 export { SYSTEM_V9 } from './v9/system.js';
 export { SYSTEM_V10 } from './v10/system.js';
+export { SYSTEM_V11 } from './v11/system.js';
 export * from './edits.js';
 export * from './examples.js';
 export * from './tools.js';
@@ -248,6 +249,7 @@ const PROVIDER_SETTINGS: Record<AiPromptVersion, { system: string; tools: boolea
   v8: { system: SYSTEM_V8, tools: true },
   v9: { system: SYSTEM_V9, tools: true },
   v10: { system: SYSTEM_V10, tools: true },
+  v11: { system: SYSTEM_V11, tools: true },
 };
 
 /**
@@ -291,7 +293,7 @@ export function buildChatRequest(input: ChatInput): {
 }
 
 /**
- * Agent request for one turn (v9 by default; the eval also asks for v8): the same bounded, text-only conversation as v2 (earlier turns' tool
+ * Agent request for one turn (v10 by default; the eval also asks for v9): the same bounded, text-only conversation as v2 (earlier turns' tool
  * calls and results are not re-sent, A9), tagged with the agent's prompt version. A client sends it to
  * the local API, and `runAgentTurn` extends it with this turn's lookups.
  */
@@ -307,7 +309,7 @@ export function buildAgentRequest(
   return { request: { promptVersion, messages }, trimmed };
 }
 
-/** The educational Create agent request (v10). */
+/** The educational Create agent request (v11). */
 export function buildTeachingAgentRequest(input: TeachingInput): {
   request: AiMessagesRequest;
   trimmed: boolean;

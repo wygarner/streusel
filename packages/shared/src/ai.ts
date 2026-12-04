@@ -39,19 +39,10 @@ const AI_MAX_OPAQUE_CHARS = 256 * 1024;
  * `v4` (the agent following the Streusel code standard, #68) and `v5` (v4 with coloured, labelled piano
  * rolls, #84), `v6` (v5 with targeted edits, #171) `v7` (v6 explaining each change in Strudel
  * syntax, with labelled edits, #180), `v8` (v7 with stricter explanation rules, #192), `v9`
- * (v8 with the playlist layout, #221), and `v10` (the educational playground).
+ * (v8 with the playlist layout, #221), `v10` (v9 with the standard clip form and letters), and
+ * `v11` (the educational playground).
  */
-export const AI_PROMPT_VERSIONS = [
-  'v2',
-  'v3',
-  'v4',
-  'v5',
-  'v6',
-  'v7',
-  'v8',
-  'v9',
-  'v10',
-] as const;
+export const AI_PROMPT_VERSIONS = ['v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10', 'v11'] as const;
 export const AiPromptVersion = z.enum(AI_PROMPT_VERSIONS);
 export type AiPromptVersion = z.infer<typeof AiPromptVersion>;
 
@@ -143,6 +134,7 @@ const ALLOWED_BLOCKS: Record<AiPromptVersion, ReadonlySet<string>> = {
   v8: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
   v9: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
   v10: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
+  v11: new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result']),
 };
 
 /** `POST /ai/messages` body: one provider turn. */

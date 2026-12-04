@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import type { AiMessagesRequest } from '@streusel/shared';
+import { AiMessagesRequest } from '@streusel/shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -86,7 +86,7 @@ describe('AI availability', () => {
 });
 
 describe('educational AI Chat', () => {
-  it('sends v10 with the complete current file and renders a teaching example without editing', async () => {
+  it('sends v11 with the complete current file and renders a teaching example without editing', async () => {
     const { requests } = fakeApi({ ai: aiStream([TEACHING_REPLY]) });
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const user = renderApp();
@@ -104,7 +104,8 @@ describe('educational AI Chat', () => {
     expect(setItem).not.toHaveBeenCalled();
 
     const [body] = aiBodies(requests);
-    expect(body!.promptVersion).toBe('v10');
+    expect(AiMessagesRequest.safeParse(body).success).toBe(true);
+    expect(body!.promptVersion).toBe('v11'); // the educational playground
     expect(body!.messages).toHaveLength(1);
     const latest = body!.messages[0]!.content.map((block) =>
       block.type === 'text' ? block.text : '',

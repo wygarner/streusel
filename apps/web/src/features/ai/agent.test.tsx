@@ -139,7 +139,7 @@ describe('Create agent lookups (#54)', () => {
     const last = aiBodies(requests).at(-1)!;
     const results = blocks(last).filter((b) => b.type === 'tool_result');
     expect(results.at(-1)).toMatchObject({ content: expect.stringContaining('BASS-SENTINEL') });
-    expect(last.promptVersion).toBe('v10');
+    expect(last.promptVersion).toBe('v11');
 
     // AC 9: no browser storage, no message to any player, no logging of content.
     expect(setItem).not.toHaveBeenCalled();

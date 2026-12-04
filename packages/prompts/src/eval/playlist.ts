@@ -21,6 +21,10 @@ export interface PlaylistAnalysis {
   sectionFirst: boolean;
   functionClips: boolean;
   bars: number;
+  /** Each lane's clip keys, when its `clips` is an inline object (v10, check 29). */
+  laneKeys: Record<string, string[]>;
+  /** Every lane's `clips` is an inline object. */
+  inlineClips: boolean;
 }
 
 const children = (node: SyntaxNode, name: string): SyntaxNode[] => {
@@ -82,6 +86,8 @@ export function analyzePlaylist(code: string): PlaylistAnalysis {
   const laneNames = new Set<string>();
   const clipRefs: string[] = [];
   let clipMapsAreObjects = true;
+  let inlineClips = true;
+  const laneKeys: Record<string, string[]> = {};
 
   for (const declaration of declarations) {
     const object = declaration.getChild('ObjectExpression');
@@ -99,8 +105,14 @@ export function analyzePlaylist(code: string): PlaylistAnalysis {
       if (name) laneNames.add(name);
       if (clips?.name !== 'ObjectExpression') {
         clipMapsAreObjects = false;
+        inlineClips = false;
         continue;
       }
+      if (name)
+        laneKeys[name] = children(clips, 'Property').flatMap((p) => {
+          const k = keyText(code, p);
+          return k === null ? [] : [k];
+        });
       for (const mapping of children(clips, 'Property')) {
         const value = mapping.lastChild;
         if (value?.name === 'VariableName') clipRefs.push(code.slice(value.from, value.to));
@@ -175,7 +187,28 @@ export function analyzePlaylist(code: string): PlaylistAnalysis {
       (!found.rows.some((row) => row.key === 'section') || found.rows[0]?.key === 'section'),
     functionClips,
     bars,
+    laneKeys,
+    inlineClips,
   };
+}
+
+/**
+ * Check 29 (v10): clips are written inline in every lane, with standard letters, and every lane step
+ * is `-` or one of its lane's letters.
+ */
+export function standardClips(
+  analysis: PlaylistAnalysis,
+  isLetter: (k: string) => boolean,
+): boolean {
+  if (!analysis.inlineClips || !analysis.playlist) return false;
+  const keysOk = Object.values(analysis.laneKeys).every((keys) => keys.every(isLetter));
+  const stepsOk = analysis.playlist.rows
+    .filter((row) => row.key !== 'section')
+    .every((row) => {
+      const keys = new Set(analysis.laneKeys[row.key] ?? []);
+      return row.steps.every((step) => step === '-' || keys.has(step));
+    });
+  return keysOk && stepsOk;
 }
 
 function objectInsertion(code: string, range: { from: number; to: number }, line: string): string {

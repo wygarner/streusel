@@ -76,10 +76,10 @@ describe('educational request', () => {
     currentCode: 'setcpm(124/4)\nconst hats = s("hh*8")\nhats\n',
   };
 
-  it('uses v10, keeps the complete current file and includes edited example state', () => {
+  it('uses v11, keeps the complete current file and includes edited example state', () => {
     const messages = buildTeachingMessages(input);
     const built = buildTeachingAgentRequest(input);
-    expect(built.request).toEqual({ promptVersion: 'v10', messages: messages.messages });
+    expect(built.request).toEqual({ promptVersion: 'v11', messages: messages.messages });
     expect(built.trimmed).toBe(false);
     expect(messages.messages.at(-1)?.content[0]).toMatchObject({
       type: 'text',

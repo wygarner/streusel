@@ -28,6 +28,7 @@ import {
 import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
 import {
+  CLIP_TYPES,
   AiMessagesRequest,
   INSTRUMENT_COLORS,
   INSTRUMENT_LABELS,
@@ -64,6 +65,7 @@ import {
   SYSTEM_V8,
   SYSTEM_V9,
   SYSTEM_V10,
+  SYSTEM_V11,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -358,12 +360,12 @@ describe('eval fixtures and checks', () => {
     },
   );
 
-  it('scores agent and chat fixtures against v8 and v9 separately (#192, #221)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v8', 'v9']);
+  it('scores agent and chat fixtures against v9 and v10 separately (#221, 2026-12-04)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v9', 'v10']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v8', 'v9']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v8', 'v9']);
+    expect(versionsOf(agent)).toEqual(['v9', 'v10']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v9', 'v10']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -682,7 +684,13 @@ describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
       scoreOutput(fixture, reply, { catalog: loadCatalog(), version: 'v9' });
 
     const good = await score(newTrack, referenceOf(newTrack, 'v9'));
-    expect(good.playlist).toEqual({ one: true, order: true, playable: true, targeted: null });
+    expect(good.playlist).toEqual({
+      one: true,
+      order: true,
+      playable: true,
+      targeted: null,
+      standard: null,
+    });
 
     const constClip = referenceOf(newTrack, 'v9').replace(
       'function bassLine() { return note("a1*4").s("sawtooth") }',
@@ -705,13 +713,70 @@ describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
     expect((await score(newTrack, wrongOrder)).playlist?.order).toBe(false);
 
     const uneven = referenceOf(newTrack, 'v9').replace(
-      'bass:    "- - - - b b b b"',
-      'bass:    "- - - - b b b"',
+      'bass:    "- - - - x x x x"',
+      'bass:    "- - - - x x x"',
     );
     expect((await score(newTrack, uneven)).playlist?.playable).toBe(false);
 
     const broad = `${referenceOf(edit, 'v9')}\n<edit label="clip gain">\n<old>\nfunction drumGroove() { return s("bd*4") }\n</old>\n<new>\nfunction drumGroove() { return s("bd*4").gain(0.8) }\n</new>\n</edit>`;
     expect((await score(edit, broad)).playlist?.targeted).toBe(false);
+  });
+});
+
+describe('SYSTEM_V10 (v9 with the standard clip form, 2026-12-04)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V10)).toBe(
+      '55dd250be1456fe03c075c3fc7a4bc4d634d63c8620ef4661dbde9dd2ff3077b',
+    );
+  });
+
+  it('keeps v9 outside the playlist layout, and lists the standard letters', () => {
+    const outside = (text: string) =>
+      text.replace(/\n\n# Playlist layout[\s\S]*?\n\n# Tools/, '\n\n# Tools');
+    expect(outside(SYSTEM_V10)).toBe(outside(SYSTEM_V9));
+    for (const [letter, type] of Object.entries(CLIP_TYPES))
+      expect(SYSTEM_V10).toMatch(new RegExp(`\\| \`${letter}\` \\| ${type.name}:`));
+    expect(SYSTEM_V10).toContain('Never point `clips` at a separate variable');
+    expect(SYSTEM_V10).toContain("Keep the file's clip letters");
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V10.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('check 29 needs inline clips, standard letters and single-letter steps on new playlists', async () => {
+    const fixtures = loadFixtures();
+    const newTrack = fixtures.find((f) => f.id === 'agent-playlist-new')!;
+    const edit = fixtures.find((f) => f.id === 'agent-playlist-edit')!;
+    const score = (fixture: typeof newTrack, reply: string, version = 'v10') =>
+      scoreOutput(fixture, reply, { catalog: loadCatalog(), version });
+    const ref = referenceOf(newTrack, 'v10');
+    expect((await score(newTrack, ref)).playlist?.standard).toBe(true);
+    // A non-standard letter.
+    const letter = ref
+      .replace('x: bassLine', 'q: bassLine')
+      .replace('- - - - x x x x', '- - - - q q q q');
+    expect((await score(newTrack, letter)).playlist?.standard).toBe(false);
+    expect((await score(newTrack, letter, 'v9')).playlist?.standard).toBeNull();
+    // A step that isn't one of its lane's letters.
+    const group = ref.replace('- - - - x x x x', '- - - - x x x [x x]');
+    expect((await score(newTrack, group)).playlist?.standard).toBe(false);
+    // Edits keep the file's letters: not scored.
+    expect((await score(edit, referenceOf(edit, 'v10'))).playlist?.standard).toBeNull();
+  });
+});
+
+describe('SYSTEM_V11 (the educational playground)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V11)).toBe(
+      '8267ee19cc99bf0c778f6f5a385206d4b778f0e71db784eb5459e03ce0900e99',
+    );
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V11.length + toolChars) / 4).toBeLessThan(8000);
   });
 });
 
@@ -902,20 +967,20 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v9 by default, v8 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v10 by default, v9 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v9');
+    expect(AGENT_PROMPT_VERSION).toBe('v10');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v8').request).toEqual({
-      promptVersion: 'v8',
+    expect(buildAgentRequest(input, 'v9').request).toEqual({
+      promptVersion: 'v9',
       messages: chat.messages,
     });
   });
 
-  it('v4 to v10 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v11 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
@@ -926,6 +991,7 @@ describe('agent request (v3, #54)', () => {
       ['v8', SYSTEM_V8],
       ['v9', SYSTEM_V9],
       ['v10', SYSTEM_V10],
+      ['v11', SYSTEM_V11],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -947,7 +1013,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V9, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V10, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([

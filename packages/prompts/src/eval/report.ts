@@ -57,7 +57,10 @@ export function cellQuote(q: string): string {
 }
 
 export function report(rows: Row[], dryRun: boolean): string {
-  const versions = [...new Set(rows.map((r) => r.version))].sort();
+  // By number, so v10 comes after v9.
+  const versions = [...new Set(rows.map((r) => r.version))].sort(
+    (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
+  );
   const lines = [
     `## Prompt eval${dryRun ? ' (dry run: reference outputs)' : ''}`,
     '',
@@ -100,7 +103,8 @@ function versionTable(version: string, rows: Row[]): string[] {
   const explainCol = rows.some((r) => r.score?.explain);
   if (explainCol) head.push('Explained');
   const playlistCol = rows.some((r) => r.score?.playlist);
-  if (playlistCol) head.push('One playlist', 'MARK order', 'Playable layout', 'Edit kept');
+  if (playlistCol)
+    head.push('One playlist', 'MARK order', 'Playable layout', 'Edit kept', 'Standard clips');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -180,6 +184,7 @@ function versionTable(version: string, rows: Row[]): string[] {
         p ? mark(p.order) : '–',
         p ? mark(p.playable) : '–',
         p ? mark(p.targeted) : '–',
+        p ? mark(p.standard) : '–',
       );
     }
     cells.push(notes);

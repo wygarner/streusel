@@ -92,9 +92,9 @@ export const referenceOf = (f: Fixture, version: string): string => {
 };
 
 /** Versions whose known-good reply to a targeted fixture is `editReference` (v7 falls back to it). */
-const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9'];
+const EDIT_REFERENCE_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9', 'v10'];
 /** Versions whose known-good reply to an `explain` fixture is `explainReference` (one reply for both). */
-const EXPLAIN_REFERENCE_VERSIONS: readonly string[] = ['v7', 'v8', 'v9'];
+const EXPLAIN_REFERENCE_VERSIONS: readonly string[] = ['v7', 'v8', 'v9', 'v10'];
 
 export const DEFAULT_FORBID = ['samples\\(', 'https?://'];
 
