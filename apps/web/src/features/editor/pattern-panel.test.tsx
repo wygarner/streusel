@@ -721,3 +721,57 @@ describe('auditioning a clip from the lane card (#219)', () => {
     expect(t.playButton('snareBuild')).toHaveAccessibleName('Play snareBuild');
   });
 });
+
+describe('muted lanes (2026-12-04)', () => {
+  const CODE = [
+    'const playlist = {',
+    '  kick: "x x",',
+    '  hats: "x -",',
+    '}',
+    'const lanes = {',
+    "  kick: { color: 'orange', clips: { x: kick } },",
+    "  hats: { color: 'blue', clips: { x: hats } },",
+    '}',
+    'function kick() { return s("bd") }',
+    'function hats() { return s("hh") }',
+  ].join('\n');
+
+  it('plays a muted lane as rests, and applies a mute at once while playing', async () => {
+    const user = userEvent.setup();
+    render(<PatternPanel code={CODE} onCodeChange={() => {}} />);
+    const frame = screen.getByTitle('Pattern player') as HTMLIFrameElement;
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const fromPlayer = (data: object) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { v: 1, ...data },
+            origin: 'null',
+            source: frame.contentWindow,
+          }),
+        );
+      });
+    const last = () => posted.mock.calls.at(-1)?.[0] as { type: string; code?: string };
+    fromPlayer({ type: 'ready' });
+    const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!;
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    act(() => view.dispatch({}));
+    const mute = (lane: string) =>
+      act(() => {
+        screen
+          .getByRole('button', { name: `Mute ${lane}` })
+          .dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+      });
+
+    mute('hats');
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    expect(last()).toMatchObject({
+      type: 'evaluate',
+      code: CODE.replace('hats: "x -"', 'hats: "- -"'),
+    });
+    fromPlayer({ type: 'playing', id: 'e1' });
+    // Unmuting while playing re-sends the code as it is.
+    mute('hats');
+    expect(last()).toMatchObject({ type: 'evaluate', id: 'e2', code: CODE });
+  });
+});

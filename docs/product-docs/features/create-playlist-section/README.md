@@ -127,6 +127,14 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - **Names:** where a run is wide enough to hold its name (at least the name's length plus one character), the band shows the name (`base`, `variation`, `drop`…) over its letters. The row with the cursor always shows its letters, so it can be edited *(assumption)*.
 - **Text size:** the playlist section (rows, header and scrollbars) is drawn at 15px, larger than the editor's 13px. Columns still line up with the header.
 
+### 5c. Muting lanes *(decided 2026-12-04, operator)*
+
+- Each lane row has a **speaker button** before its name, over the row's indentation, so columns don't move. It is a toggle named "Mute kick", and its pressed state says whether the lane is muted.
+- A muted lane **plays as rests**. The file doesn't change: Play, Resume and Update send the code with that row's letters turned into `-`. Its row is dimmed.
+- **While playing**, muting or unmuting applies at once, as Update does. That includes any other edits not yet applied.
+- **Session only:** mutes are kept while the track is open and cleared by Open and New. They are never saved, put in the URL or sent anywhere but the player.
+- Playback highlights and sliders keep working, because the muted code has the same length as the document.
+
 ### 6. Telling lanes apart
 
 - Lane rows in the playlist section get **alternating background tints** (zebra stripes) that run across the full scroll width. The `section` row and the header have their own distinct style.

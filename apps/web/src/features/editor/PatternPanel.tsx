@@ -23,6 +23,7 @@ import { barOf, sectionAt, type SongMap } from '../player/songMap';
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
+import { muteLanes, sameLength } from './playlist-mute';
 import { useIsDesktop } from '../workspace/useIsDesktop';
 
 export { DOWNLOAD_NAME } from '../../lib/download';
@@ -177,6 +178,27 @@ export function PatternPanel({
     wasActive.current = active;
   }, [active, stop]);
 
+  // Lanes muted in the playlist (session only): they play as rests. Play, Resume and Update send the
+  // muted code, mapped back to the document so highlights and sliders still line up.
+  const [mutes, setMutes] = useState<readonly string[]>([]);
+  const playTrack = useCallback(
+    (text: string) => {
+      const muted = muteLanes(text, mutes);
+      play(muted, muted === text ? undefined : { doc: text, toDoc: sameLength(text) });
+    },
+    [mutes, play],
+  );
+  // Muting while the track plays applies at once, as Update does.
+  const lastMutes = useRef(mutes);
+  useEffect(() => {
+    if (lastMutes.current === mutes) return;
+    lastMutes.current = mutes;
+    if (mode !== 'playing') return;
+    onPlay?.();
+    playTrack(code);
+    // Only a change of mutes re-sends the code; edits wait for Update as before.
+  }, [mutes]);
+
   // The playlist section's sections and bars (#173, #221): seeking and looping happen in its header.
   const [songMap, setSongMap] = useState<SongMap | null>(null);
   // A song map that shrinks past a held position moves it to bar 1.
@@ -280,6 +302,7 @@ export function PatternPanel({
       onMarksChange={onMarksChange}
       minimap={desktop}
       onPlaylistMap={setSongMap}
+      onMutesChange={setMutes}
       transport={{
         position,
         moving: mode === 'playing',
@@ -319,7 +342,7 @@ export function PatternPanel({
           size="sm"
           onClick={() => {
             onPlay?.();
-            play(code);
+            playTrack(code);
           }}
           disabled={
             empty || status.kind === 'loading' || status.kind === 'starting' || !!playDisabledReason

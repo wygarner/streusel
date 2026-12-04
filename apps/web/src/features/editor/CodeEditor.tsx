@@ -32,6 +32,7 @@ import { minimap as minimapExtension } from './minimap';
 import { AddLaneDialog, PlaylistMenu } from './PlaylistMenu';
 import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } from './playlist-bars';
 import { playlistScroll } from './playlist-scroll';
+import { mutedField, playlistMute } from './playlist-mute';
 import { playlistSteps } from './playlist-steps';
 import { playlistField } from './playlist-section';
 import {
@@ -160,6 +161,7 @@ export function CodeEditor({
   audition,
   transport,
   onPlaylistMap,
+  onMutesChange,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -190,6 +192,8 @@ export function CodeEditor({
   transport?: PlaylistTransport;
   /** The playlist section's sections and bars whenever they change; null without a playlist section. */
   onPlaylistMap?: (map: SongMap | null) => void;
+  /** The lanes muted with the playlist's speaker buttons, whenever they change (session only). */
+  onMutesChange?: (lanes: readonly string[]) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -250,6 +254,10 @@ export function CodeEditor({
     lastMapKey.current = key;
     onPlaylistMapRef.current?.(map);
   };
+  const onMutesRef = useRef(onMutesChange);
+  onMutesRef.current = onMutesChange;
+  const reportMutes = (state: EditorState) =>
+    onMutesRef.current?.([...(state.field(mutedField, false) ?? [])]);
   const minimapCompartment = useRef(new Compartment());
   const minimapRef = useRef(minimap);
   minimapRef.current = minimap;
@@ -343,6 +351,7 @@ export function CodeEditor({
       playlistScroll(),
       playlistBars(playlistHandlers.current),
       playlistSteps(),
+      playlistMute(),
       playlistTransport({ get: () => transportRef.current }),
       javascript(),
       hoverDocsBase(hoverHandlers),
@@ -364,6 +373,8 @@ export function CodeEditor({
           reportMarks(u.state);
         if (u.startState.field(playlistField, false) !== u.state.field(playlistField, false))
           reportPlaylistMap(u.state);
+        if (u.startState.field(mutedField, false) !== u.state.field(mutedField, false))
+          reportMutes(u.state);
       }),
       changeMarks(),
       EditorView.theme({
@@ -422,6 +433,7 @@ export function CodeEditor({
     onSelectionRef.current?.(false);
     reportMarks(v.state);
     reportPlaylistMap(v.state);
+    reportMutes(v.state);
   }, [resetKey, value]);
 
   // The transport moved, started or stopped outside the editor: redraw the playlist header (#173).
