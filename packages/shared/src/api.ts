@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AI_FAILURE_CODES } from './ai.js';
 import { JOB_ERROR_CODES, JobErrorCode, JobStage, JobStatus } from './jobs.js';
 import { ConversionResult } from './notes.js';
 
@@ -37,6 +38,15 @@ export const API_ERROR_CODES = [
   'not_found',
   'unauthorized',
   'rate_limited',
+  'invalid_name',
+  'name_taken',
+  'read_only',
+  'not_ready',
+  'already_imported',
+  'tracks_full',
+  'tracks_unavailable',
+  'conversion_not_set_up',
+  ...AI_FAILURE_CODES,
 ] as const;
 export const ApiErrorCode = z.enum(API_ERROR_CODES);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;

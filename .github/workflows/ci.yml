@@ -6,6 +6,13 @@ on:
   schedule:
     - cron: '0 6 * * 1' # weekly: catch new advisories with no code change
   workflow_dispatch:
+    inputs:
+      eval_repeat:
+        # #192: a prompt change is judged over several live runs (e.g. 3). Each run calls Anthropic once per
+        # fixture and agent version, so N multiplies the eval's cost; pushes and PRs always run it once.
+        description: 'Prompt eval runs per fixture (1–10; multiplies AI cost)'
+        type: number
+        default: 1
   # release.yml runs the full suite on the tagged commit before publishing images.
   workflow_call:
 
@@ -26,11 +33,11 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       prompts: ${{ steps.filter.outputs.prompts }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Only PRs are filtered; every other trigger (schedule, dispatch, release) runs every job.
       - id: filter
         if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
             ts:
@@ -53,6 +60,7 @@ jobs:
             prompts:
               - 'packages/prompts/**'
               - 'packages/pattern-gen/**'
+              - 'packages/strudel-docs/**'
             deploy:
               - 'deploy/**'
               - '**/Dockerfile'
@@ -81,14 +89,17 @@ jobs:
     env:
       DATABASE_URL: postgres://streusel:streusel@localhost:5432/streusel
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Builds regenerate committed files (the compiled Markdown prompts): fail if any were stale.
+      - name: Generated files are up to date
+        run: git diff --exit-code
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -142,17 +153,17 @@ jobs:
     env:
       DATABASE_URL: postgres://streusel:streusel@localhost:5432/streusel
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The worker's db tests run against the schema the API's migrations create.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @streusel/api... build
       - run: pnpm --filter @streusel/api migrate
-      - uses: astral-sh/setup-uv@v10.3.3 # no moving major tag is published
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Lint and test the worker (queue, storage, contract; ML runs in worker-image)
         working-directory: workers/convert
         run: |
@@ -167,7 +178,7 @@ jobs:
     if: needs.changes.outputs.python == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -f workers/convert/Dockerfile --target test -t streusel-worker-test .
       - run: docker run --rm streusel-worker-test pytest -q -m "not db" -p no:cacheprovider
       - name: Runtime image starts and reports its health
@@ -183,8 +194,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the arm64 runtime image and check it reports its health
         run: |
           docker buildx build --load -f workers/convert/Dockerfile \
@@ -195,9 +206,9 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - run: pnpm audit --prod --audit-level high
@@ -206,16 +217,16 @@ jobs:
   # key, so it runs only when prompts change or on manual dispatch, never on releases or the weekly run.
   prompt-eval:
     needs: changes
-    if: needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.prompts == 'true' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message, '[skip eval]') && !contains(github.event.pull_request.title, '[skip eval]')
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -226,9 +237,12 @@ jobs:
         run: echo "ANTHROPIC_API_KEY secret not available; prompt eval skipped." >> "$GITHUB_STEP_SUMMARY"
       - name: Run the prompt eval (report in the job summary)
         if: env.ANTHROPIC_API_KEY != ''
-        run: pnpm --filter @streusel/prompts eval
+        env:
+          # 1 except on a manual dispatch that asks for more (#192). run.ts rejects anything outside 1–10.
+          EVAL_REPEAT: ${{ inputs.eval_repeat || 1 }}
+        run: pnpm --filter @streusel/prompts eval -- --repeat "$EVAL_REPEAT"
 
-  # The packaged stack, as self-hosters and the hosted instance run it: build, start, convert a
+  # The packaged stack, as operators run it on localhost: build, start, convert a
   # synthesized fixture end to end, and check the uploads volume boundary.
   compose-e2e:
     needs: changes
@@ -239,13 +253,15 @@ jobs:
       POSTGRES_PASSWORD: ci-throwaway-password
       RELEASE: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Only the API and worker mount the uploads volume
         run: |
           docker compose config --format json | jq -e '
             [.services | to_entries[] | select(any(.value.volumes[]?; .source == "uploads")) | .key]
             | sort == ["api", "worker"]'
       - run: docker compose build
+      - name: Fetch test-only Demucs weights with explicit consent
+        run: docker compose run --rm worker fetch-models --accept-terms
       - run: docker compose up -d --wait
       - name: Every component reports this commit
         run: |
@@ -264,9 +280,47 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The one check the branch rules require. GitHub counts a skipped job as passing, so this job reads the
+  # results itself: path-filtered jobs may be skipped only on a PR, and only when `changes` worked.
+  # Add every new blocking job to `needs`: a job that isn't listed doesn't block merging. prompt-eval is
+  # left out on purpose (architecture.md § AI features).
+  ci-ok:
+    if: always()
+    needs:
+      - changes
+      - typescript
+      - python
+      - worker-image
+      - worker-image-arm64
+      - audit
+      - compose-e2e
+      - secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every blocking job passed or was skipped on purpose
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          report=$(jq -r --arg event "$EVENT" '
+            to_entries[] | .key as $job | .value.result as $result
+            | (if $result == "success" then true
+               elif $result != "skipped" then false
+               elif $job == "changes" or $job == "audit" then false
+               elif $job == "secret-scan" then $event == "push"
+               else $event == "pull_request" end) as $ok
+            | "\(if $ok then "ok" else "FAIL" end) \($job): \($result)"' <<< "$NEEDS")
+          echo "$report"
+          if [ -z "$report" ] || grep -q '^FAIL' <<< "$report"; then
+            echo "::error::A blocking CI job failed, was cancelled, or was skipped unexpectedly."
+            exit 1
+          fi

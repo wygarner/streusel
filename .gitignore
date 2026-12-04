@@ -10,14 +10,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
-# Hosted-instance config holding personal values (see stack.md § Public URL / tunnel)
-deploy/hosted/ngrok-policy.yml
 
 # Local upload storage (STORAGE_DIR)
 data/
-
-# Hosted deploy state (deploy.sh)
-deploy/hosted/.deployed*
+# Operator-fetched model weights (MODELS_DIR)
+models/
+# User-created track files (TRACKS_DIR)
+/tracks/
 
 # Playwright
 apps/web/test-results/

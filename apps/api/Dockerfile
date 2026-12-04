@@ -13,9 +13,11 @@ FROM node:24-slim AS runtime
 # uid 10001 matches the worker image, so both can write and delete files on the shared uploads volume.
 RUN useradd --create-home --uid 10001 api \
  && mkdir -p /data/uploads \
- && chown -R api /data
+ && mkdir -p /tracks \
+ && chown -R api /data /tracks
 ENV NODE_ENV=production \
     STORAGE_DIR=/data \
+    TRACKS_DIR=/tracks \
     TRUST_PROXY=true \
     PORT=3000
 WORKDIR /app

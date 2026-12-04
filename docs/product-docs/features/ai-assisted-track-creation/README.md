@@ -1,7 +1,9 @@
 # AI-assisted track creation with a user-provided key
 
 **Issue:** [#8](https://github.com/wygarner/streusel/issues/8)  
-**Status:** Implemented (PR for #8). Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
+**Status:** Implemented (PR for #8). The one-shot *Write with AI* form was replaced by the Create chat in #46; see [Create workspace § Chat tab](../create-workspace/README.md#chat-tab). The key, privacy and sandbox rules below still apply. Live eval runs once the `ANTHROPIC_API_KEY` CI secret is added
+
+> **Superseded in part (implemented, [#57](https://github.com/wygarner/streusel/issues/57)):** the browser-held key (entry, clearing, storage) and the browser-to-provider path described below no longer exist. One operator-managed key on the local Streusel API serves every AI request, and Streusel is localhost-only with no authentication. [Server-managed Create AI](../server-managed-create-ai/README.md) is the source of truth for the key, the request path and the privacy boundary; the rest of this document is historical.
 
 ## User problem and outcome
 

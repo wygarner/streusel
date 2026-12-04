@@ -1,3 +1,5 @@
+import { chmod } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ApiErrorResponse,
@@ -7,6 +9,7 @@ import {
 } from '@streusel/shared';
 import { FsUploadStorage } from './jobs/storage.js';
 import { buildServer } from './server.js';
+import { FsTrackStorage } from './tracks/storage.js';
 import {
   captureLogs,
   listUploads,
@@ -15,16 +18,21 @@ import {
   tempStorageDir,
   testConfig,
   wavBytes,
+  writeReadyManifest,
 } from './test-helpers.js';
 
 async function setup(env: Record<string, string> = {}) {
   const dir = await tempStorageDir();
+  if (env.MODELS_READY !== 'false') await writeReadyManifest(dir);
   const repo = new MemoryJobsRepo();
   const logs = captureLogs();
+  const tracks = new FsTrackStorage(dir);
+  await tracks.ensureReady();
   const app = await buildServer({
     config: testConfig(env, dir),
     repo,
     storage: new FsUploadStorage(dir),
+    tracks,
     logStream: logs.stream,
   });
   return { app, repo, dir, logs };
@@ -50,9 +58,69 @@ describe('GET /health', () => {
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ status: 'unavailable', release: 'test-sha' });
   });
+
+  it('returns 503 unavailable when the tracks folder is not writable', async () => {
+    const dir = await tempStorageDir();
+    const repo = new MemoryJobsRepo();
+    const app = await buildServer({
+      config: testConfig({}, dir),
+      repo,
+      storage: new FsUploadStorage(dir),
+      tracks: new FsTrackStorage('/dev/null/not-a-directory'),
+    });
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ status: 'unavailable', release: 'test-sha' });
+  });
+  it.skipIf(process.getuid?.() === 0)(
+    'returns 503 unavailable when the patterns folder is not writable',
+    async () => {
+      const dir = await tempStorageDir();
+      const tracks = new FsTrackStorage(dir);
+      await tracks.ensureReady();
+      await chmod(join(dir, 'patterns'), 0o500);
+      const app = await buildServer({
+        config: testConfig({}, dir),
+        repo: new MemoryJobsRepo(),
+        storage: new FsUploadStorage(dir),
+        tracks,
+      });
+      const res = await app.inject({ method: 'GET', url: '/health' });
+      await chmod(join(dir, 'patterns'), 0o755);
+      expect(res.statusCode).toBe(503);
+    },
+  );
 });
 
 describe('POST /jobs', () => {
+  it('reports model setup state and gives disabled precedence', async () => {
+    const missing = await setup({ MODELS_READY: 'false' });
+    expect((await missing.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'not_set_up',
+    });
+    const disabled = await setup({ MODELS_READY: 'false', CONVERSION_ENABLED: 'false' });
+    expect((await disabled.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'disabled',
+    });
+    const ready = await setup();
+    expect((await ready.app.inject({ method: 'GET', url: '/jobs/status' })).json()).toEqual({
+      state: 'ready',
+    });
+  });
+
+  it('refuses an upload before reading its body when models are not set up', async () => {
+    const { app, repo, dir } = await setup({ MODELS_READY: 'false' });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/jobs',
+      ...multipart('must-not-be-read.wav', wavBytes()),
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ error: 'conversion_not_set_up' });
+    expect(repo.rows.size).toBe(0);
+    expect(await listUploads(dir)).toEqual([]);
+  });
+
   it('stores the upload and queues a job', async () => {
     const { app, repo, dir } = await setup();
     const res = await app.inject({
@@ -179,37 +247,17 @@ describe('GET /jobs/:id', () => {
   });
 });
 
-describe('operator gate', () => {
-  const OPERATOR_TOKEN = 'a-long-operator-token-123';
-
-  it('requires the token on every route except /health', async () => {
-    const { app } = await setup({ OPERATOR_TOKEN });
-    expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
-    const denied = await app.inject({
-      method: 'POST',
-      url: '/jobs',
-      ...multipart('a.wav', wavBytes()),
-    });
-    expect(denied.statusCode).toBe(401);
-    expect(denied.json()).toEqual({ error: 'unauthorized' });
-    const wrong = await app.inject({
-      method: 'GET',
-      url: '/jobs/x',
-      headers: { 'x-operator-token': 'a-long-operator-token-999' },
-    });
-    expect(wrong.statusCode).toBe(401);
+describe('no authentication (#57)', () => {
+  it('serves every route without a token, and ignores a leftover OPERATOR_TOKEN or header', async () => {
+    const { app } = await setup({ OPERATOR_TOKEN: 'a-long-operator-token-123' });
     const { payload, headers } = multipart('a.wav', wavBytes());
-    const allowed = await app.inject({
-      method: 'POST',
-      url: '/jobs',
-      payload,
-      headers: { ...headers, 'x-operator-token': OPERATOR_TOKEN },
+    const created = await app.inject({ method: 'POST', url: '/jobs', payload, headers });
+    expect(created.statusCode).toBe(201);
+    const withHeader = await app.inject({
+      method: 'GET',
+      url: '/jobs/not-a-uuid',
+      headers: { 'x-operator-token': 'anything' },
     });
-    expect(allowed.statusCode).toBe(201);
-  });
-
-  it('is off when no token is configured', async () => {
-    const { app } = await setup();
-    expect((await app.inject({ method: 'GET', url: '/jobs/not-a-uuid' })).statusCode).toBe(404);
+    expect(withHeader.statusCode).toBe(404);
   });
 });

@@ -1,0 +1,15 @@
+{
+  "id": "agent-harmony-251",
+  "mode": "agent",
+  "message": "Write a jazz ii–V–I in E♭ major at 120 BPM: chords on gm_epiano1 and a walking bass on gm_acoustic_bass.",
+  "currentCode": "",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 120,
+    "instruments": ["gm_epiano1", "gm_acoustic_bass"],
+    "scale": "Eb:major",
+    "parts": ["gm_epiano1", "gm_acoustic_bass"],
+    "minPitches": 6
+  },
+  "reference": "A ii–V–I in E♭ (Fm7, B♭7, E♭maj7 for two bars) with smooth voice leading on electric piano and a walking bass that steps into each new root.\n<file>\nsetcps(120/60/4)\n\nstack(\n  // chords\n  note(\"<[ab3,c4,eb4,f4] [ab3,bb3,d4,f4] [g3,bb3,d4,eb4] [g3,bb3,d4,eb4]>\").s(\"gm_epiano1\").gain(0.6),\n  // walking bass\n  note(\"<[f2 g2 ab2 a2] [bb1 d2 f2 d2] [eb2 f2 g2 bb2] [eb2 d2 c2 g1]>\").s(\"gm_acoustic_bass\"),\n)\n</file>"
+}

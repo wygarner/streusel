@@ -1,0 +1,16 @@
+{
+  "id": "agent-drums-backbeat",
+  "mode": "agent",
+  "message": "A boom-bap backbeat at 90 BPM with hats.",
+  "currentCode": "",
+  "expectFile": true,
+  "constraints": {
+    "bpm": 90,
+    "instruments": ["bd", "hh"],
+    "hits": {
+      "bd": [0],
+      "sd|cp": [0.25, 0.75]
+    }
+  },
+  "reference": "A boom-bap groove at 90: kick on 1 with a syncopated pickup, snare on 2 and 4 with a ghost note, and swung 8th hats.\n<file>\nsetcps(90/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ ~ ~\"),\n  s(\"~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ sd\").velocity(\"1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 .4\"),\n  s(\"hh*8\").gain(0.5).swingBy(1/3, 4),\n)\n</file>"
+}

@@ -30,7 +30,13 @@ def track(tmp_path_factory):
 @pytest.fixture(scope="module")
 def result(track):
     stages = []
-    duration, result = convert(track, max_seconds=60, device="cpu", on_stage=stages.append)
+    duration, result = convert(
+        track,
+        max_seconds=60,
+        device="cpu",
+        models_dir=WorkerConfig.from_env(os.environ).models_dir,
+        on_stage=stages.append,
+    )
     assert stages == ["separating", "transcribing"]
     assert duration == pytest.approx(8.0, abs=0.1)
     return result
@@ -38,6 +44,21 @@ def result(track):
 
 def test_result_matches_the_contract(result):
     validate_result(result, SCHEMA)
+
+
+def test_vocals_are_never_transcribed_and_stems_are_the_four_stem_set(result):
+    # #66 keeps htdemucs after the six-stem CPU benchmark hit its stop rule. Vocals are separated
+    # but never become notes; guitar/piano separation is deferred to #81.
+    stems = {n["stem"] for n in result["notes"]}
+    assert "vocals" not in stems
+    assert stems <= {"drums", "bass", "other"}
+
+
+def test_result_carries_a_downbeat_and_sections(result):
+    assert result["downbeatSec"] is None or 0 <= result["downbeatSec"] < 2.0
+    assert len(result["sections"]) >= 1
+    assert result["sections"][0]["group"] == 0
+    assert result["sections"][-1]["endSec"] <= result["durationSec"]
 
 
 def test_bass_pitches_are_within_a_semitone(result):
@@ -68,11 +89,6 @@ def test_classify_hits_rules():
     ]
 
 
-def test_silent_vocals_stem_is_skipped(result):
-    vocals = [n for n in result["notes"] if n["stem"] == "vocals"]
-    assert len(vocals) <= 5, f"{len(vocals)} notes from a vocal-free fixture"
-
-
 def test_tempo_is_close_to_120(result):
     tempo = result["tempoBpm"]
     # Beat trackers often report half or double time.
@@ -82,5 +98,11 @@ def test_tempo_is_close_to_120(result):
 def test_too_long_is_enforced_before_separation(track):
     stages = []
     with pytest.raises(TooLong):
-        convert(track, max_seconds=5, device="cpu", on_stage=stages.append)
+        convert(
+            track,
+            max_seconds=5,
+            device="cpu",
+            models_dir=WorkerConfig.from_env(os.environ).models_dir,
+            on_stage=stages.append,
+        )
     assert stages == []

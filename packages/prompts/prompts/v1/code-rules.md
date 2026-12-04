@@ -1,0 +1,4 @@
+- The first line sets the tempo: setcps(BPM/60/4), e.g. setcps(124/60/4) for 124 BPM. One cycle is then one 4/4 bar.
+- The code must end with a single pattern expression, normally stack(...) with one line per part, each line ending with a comma.
+- Use only the functions and sounds below. Don't load samples, use URLs, fetch, timers, imports, await, the DOM, or .bank().
+- When the user asks for a tempo, use exactly that BPM. When they name an instrument, use the matching sound name below.

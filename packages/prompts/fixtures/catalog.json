@@ -1,0 +1,217 @@
+{
+  "note": "Eval fixture: a fixed subset of the player's sound catalogue (player protocol CatalogGroup shape). Repository data, not a user's catalogue.",
+  "groups": [
+    {
+      "id": "synths",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "sine"
+        },
+        {
+          "name": "triangle"
+        },
+        {
+          "name": "square"
+        },
+        {
+          "name": "sawtooth"
+        },
+        {
+          "name": "supersaw"
+        },
+        {
+          "name": "pulse"
+        }
+      ]
+    },
+    {
+      "id": "zzfx",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "z_sine"
+        },
+        {
+          "name": "z_sawtooth"
+        },
+        {
+          "name": "z_noise"
+        }
+      ]
+    },
+    {
+      "id": "drum-machines",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "RolandTR808",
+          "drums": ["bd", "cb", "cp", "cr", "hh", "ht", "lt", "mt", "oh", "perc", "rim", "sd", "sh"]
+        },
+        {
+          "name": "RolandTR909",
+          "drums": ["bd", "cp", "cr", "hh", "ht", "lt", "mt", "oh", "rd", "rim", "sd"]
+        },
+        {
+          "name": "LinnDrum",
+          "drums": ["bd", "cb", "cp", "cr", "hh", "oh", "perc", "rd", "rim", "sd", "sh", "tb"]
+        },
+        {
+          "name": "RolandTR707",
+          "drums": ["bd", "cb", "cp", "cr", "hh", "ht", "lt", "mt", "oh", "rim", "sd", "tb"]
+        }
+      ]
+    },
+    {
+      "id": "piano",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "piano",
+          "variants": 1
+        }
+      ]
+    },
+    {
+      "id": "dirt-samples",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "bd",
+          "variants": 24
+        },
+        {
+          "name": "sd",
+          "variants": 2
+        },
+        {
+          "name": "hh",
+          "variants": 13
+        },
+        {
+          "name": "oh",
+          "variants": 1
+        },
+        {
+          "name": "cp",
+          "variants": 2
+        },
+        {
+          "name": "lt",
+          "variants": 16
+        },
+        {
+          "name": "cr",
+          "variants": 6
+        },
+        {
+          "name": "rd",
+          "variants": 1
+        },
+        {
+          "name": "arpy",
+          "variants": 11
+        },
+        {
+          "name": "casio",
+          "variants": 3
+        },
+        {
+          "name": "bass",
+          "variants": 4
+        },
+        {
+          "name": "pluck",
+          "variants": 17
+        },
+        {
+          "name": "jazz",
+          "variants": 8
+        },
+        {
+          "name": "east",
+          "variants": 9
+        },
+        {
+          "name": "gtr",
+          "variants": 3
+        },
+        {
+          "name": "juno",
+          "variants": 12
+        },
+        {
+          "name": "moog",
+          "variants": 7
+        },
+        {
+          "name": "perc",
+          "variants": 6
+        },
+        {
+          "name": "tabla",
+          "variants": 26
+        },
+        {
+          "name": "stab",
+          "variants": 23
+        },
+        {
+          "name": "pad",
+          "variants": 3
+        },
+        {
+          "name": "space",
+          "variants": 18
+        },
+        {
+          "name": "noise",
+          "variants": 1
+        }
+      ]
+    },
+    {
+      "id": "gm",
+      "status": "ok",
+      "entries": [
+        {
+          "name": "gm_acoustic_bass"
+        },
+        {
+          "name": "gm_electric_bass_finger"
+        },
+        {
+          "name": "gm_synth_bass_1"
+        },
+        {
+          "name": "gm_epiano1"
+        },
+        {
+          "name": "gm_epiano2"
+        },
+        {
+          "name": "gm_acoustic_piano"
+        },
+        {
+          "name": "gm_string_ensemble_1"
+        },
+        {
+          "name": "gm_pad_warm"
+        },
+        {
+          "name": "gm_lead_2_sawtooth"
+        },
+        {
+          "name": "gm_vibraphone"
+        },
+        {
+          "name": "gm_flute"
+        }
+      ]
+    },
+    {
+      "id": "vcsl",
+      "status": "unavailable"
+    }
+  ]
+}

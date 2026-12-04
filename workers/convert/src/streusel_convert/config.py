@@ -14,6 +14,10 @@ def _repo_schema_path() -> Path:
     )
 
 
+def _repo_model_schema_path() -> Path:
+    return Path(__file__).resolve().parents[4] / "packages/shared/schema/separation-model.json"
+
+
 @dataclass(frozen=True)
 class WorkerConfig:
     database_url: str
@@ -24,6 +28,8 @@ class WorkerConfig:
     env: str
     log_level: str
     schema_path: Path
+    model_schema_path: Path
+    models_dir: Path
     lease_seconds: int = 120
     poll_seconds: float = 2.0
     sweep_seconds: int = 300
@@ -47,6 +53,10 @@ class WorkerConfig:
             schema_path=Path(env["CONVERSION_RESULT_SCHEMA"])
             if "CONVERSION_RESULT_SCHEMA" in env
             else _repo_schema_path(),
+            model_schema_path=Path(env["SEPARATION_MODEL_SCHEMA"])
+            if "SEPARATION_MODEL_SCHEMA" in env
+            else _repo_model_schema_path(),
+            models_dir=Path(env.get("MODELS_DIR", "./models")),
             lease_seconds=int(env.get("LEASE_SECONDS", "120")),
             poll_seconds=float(env.get("POLL_SECONDS", "2")),
         )

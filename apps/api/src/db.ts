@@ -18,6 +18,8 @@ export interface JobsTable {
   /** Relative storage key of the upload. Set to null once the worker or sweep deletes the file. */
   upload_key: string | null;
   result: ConversionResult | null;
+  /** Set once the browser has persisted the succeeded result as an import track. */
+  imported_at: Date | null;
 }
 
 export interface Database {

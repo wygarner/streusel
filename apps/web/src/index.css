@@ -13,6 +13,24 @@
   --destructive: #b91c1c;
   --destructive-soft: #fef2f2;
   --ring: #d97706;
+  /* AI change marks (#180): distinct from --primary, which playback highlights use. */
+  --ai-change: #0f766e;
+  /* Editor syntax colours (#197). Light keeps CodeMirror's defaults; dark is lighter for contrast. */
+  --code-comment: #994400;
+  --code-definition: #0000ff;
+  --code-local: #3300aa;
+  --code-keyword: #770088;
+  --code-number: #116644;
+  --code-string: #aa1111;
+  --code-string-special: #ee4400;
+  --code-atom: #221199;
+  --code-property: #0000cc;
+  /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
+  --code-heading: #a21caf;
+  /* The playlist header's bar number over the cursor's column: yellow, ≥ 4.5:1 on the card. */
+  --playlist-cursor-bar: #a16207;
+  /* A run of a clip that isn't its length. */
+  --playlist-warning: #ca8a04;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,6 +46,19 @@
     --destructive: #f87171;
     --destructive-soft: #2a1414;
     --ring: #f59e0b;
+    --ai-change: #2dd4bf;
+    --code-comment: #a8a29e;
+    --code-definition: #93c5fd;
+    --code-local: #a5b4fc;
+    --code-keyword: #c4b5fd;
+    --code-number: #86efac;
+    --code-string: #fca5a5;
+    --code-string-special: #fdba74;
+    --code-atom: #67e8f9;
+    --code-property: #d6d3d1;
+    --code-heading: #f0abfc;
+    --playlist-cursor-bar: #facc15;
+    --playlist-warning: #facc15;
   }
 }
 

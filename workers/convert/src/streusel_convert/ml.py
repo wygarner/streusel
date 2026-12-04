@@ -1,4 +1,4 @@
-"""The conversion pipeline: probe → separate stems → transcribe → note events.
+"""The conversion pipeline: probe → separate stems → transcribe → note events, plus song structure.
 
 Imports the ML stack lazily: it exists only in the Linux image (the `ml` extra).
 Thresholds here were tuned on synthesized fixtures only; see tests/test_ml.py.
@@ -17,7 +17,11 @@ from pathlib import Path
 
 from streusel_convert.pipeline import ConversionError, TooLong
 
-PITCHED_STEMS = ("bass", "vocals", "other")
+# Keep the production-proven four-stem model. The experimental htdemucs_6s model exceeded #66's
+# CPU stop rule by more than 5x; #81 tracks profiling it and optional GPU execution. Vocals remain
+# separated so they don't bleed into the instruments, but are never transcribed.
+SEPARATION_MODEL = "htdemucs"
+PITCHED_STEMS = ("bass", "other")
 # Stems quieter than this (RMS, dBFS) are bleed, not instruments. The benchmark's vocal-free track
 # still produced hundreds of "vocals" notes without this.
 SILENT_STEM_DBFS = -38.0
@@ -56,10 +60,11 @@ def resolve_device(device: str) -> str:
 
 
 @cache
-def _separator(device: str):
+def _separator(device: str, models_dir: Path):
     from demucs.api import Separator
 
-    return Separator(model="htdemucs", device=device, progress=False)
+    checkpoint_dir = models_dir / "demucs" / "hybrid_transformer"
+    return Separator(model=SEPARATION_MODEL, repo=checkpoint_dir, device=device, progress=False)
 
 
 @cache
@@ -86,9 +91,8 @@ def _quiet():
         root.setLevel(level)
 
 
-def warmup(device: str) -> None:
-    """Loads (and on first run downloads) every model. The image build runs this."""
-    _separator(resolve_device(device))
+def warmup() -> None:
+    """Loads the Basic Pitch model that ships inside its package; never downloads Demucs."""
     _pitch_model()
 
 
@@ -200,16 +204,24 @@ def estimate_tempo(mono, sr: int) -> float | None:
 
 
 def convert(
-    path: Path, *, max_seconds: int, device: str, on_stage: Callable[[str], None]
+    path: Path,
+    *,
+    max_seconds: int,
+    device: str,
+    models_dir: Path,
+    on_stage: Callable[[str], None],
+    on_event: Callable[[str], None] | None = None,
 ) -> tuple[float, dict]:
     import soundfile as sf
+
+    from streusel_convert.structure import detect_structure
 
     duration = probe_duration(path)
     if duration > max_seconds:
         raise TooLong(duration)
 
     on_stage("separating")
-    separator = _separator(resolve_device(device))
+    separator = _separator(resolve_device(device), models_dir)
     _origin, stems = separator.separate_audio_file(path)
     sr = separator.samplerate
     mono = {name: audio.mean(dim=0).numpy() for name, audio in stems.items()}
@@ -229,5 +241,23 @@ def convert(
     tempo_source = mono["drums"] if drums_present else sum(mono.values())
     tempo = estimate_tempo(tempo_source, sr)
 
+    # Structure (#66) is part of the transcribing stage: no new stage, so no migration (E5).
+    mix = sum(mono.values())
+    kicks = [n["startSec"] for n in notes if n["kind"] == "drum" and n["hit"] == "kick"]
+    structure = detect_structure(mix, sr, tempo, kick_times=kicks)
+    if structure.fell_back and on_event is not None:
+        on_event("structure_fallback")
+
     notes.sort(key=lambda n: n["startSec"])
-    return duration, {"durationSec": round(duration, 3), "tempoBpm": tempo, "notes": notes}
+    return duration, {
+        "durationSec": round(duration, 3),
+        "tempoBpm": tempo,
+        "notes": notes,
+        "downbeatSec": structure.downbeat_sec,
+        # Stems can run a few ms past the probed duration: clamp, so no section ends after the song.
+        "sections": [
+            {**s, "endSec": min(s["endSec"], round(duration, 3))}
+            for s in structure.sections
+            if s["startSec"] < round(duration, 3)
+        ],
+    }

@@ -5,10 +5,9 @@
 **/.pytest_cache
 **/.ruff_cache
 **/data
+**/models
+tracks/**
 .git
 **/.env
 **/.env.*
-deploy/hosted/ngrok-policy.yml
-deploy/hosted/.env
-deploy/hosted/.deployed*
 .claude

@@ -1,0 +1,18 @@
+{
+  "id": "agent-explain-replace",
+  "mode": "agent",
+  "message": "Make the bass filter move slowly instead of staying put.",
+  "currentCode": "setcps(122/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  s(\"rd*2\").gain(0.5),\n  // bass\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(800),\n)\n",
+  "expectFile": true,
+  "targeted": true,
+  "explain": true,
+  "explainFrom": "v8",
+  "constraints": {
+    "bpm": 122,
+    "instruments": ["sawtooth"],
+    "keepInstruments": ["bd", "cp", "hh", "rd", "sawtooth"]
+  },
+  "reference": "The bass filter now sweeps slowly.\n<file>\nsetcps(122/60/4)\n\nstack(\n  // drums\n  s(\"bd*4\"),\n  s(\"~ cp ~ cp\"),\n  s(\"[~ hh]*4\").gain(0.6),\n  s(\"rd*2\").gain(0.5),\n  // bass\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(sine.range(400, 2000).slow(4)),\n)\n</file>",
+  "editReference": "The bass filter now sweeps slowly.\n<edit>\n<old>\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(800),\n</old>\n<new>\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(sine.range(400, 2000).slow(4)),\n</new>\n</edit>",
+  "explainReference": "The bass filter now opens and closes slowly.\n\nReplaced the fixed `.lpf(800)` with `.lpf(sine.range(400, 2000).slow(4))`: `sine` moves smoothly between 0 and 1, `.range(400, 2000)` turns that into a cutoff in Hz, and `.slow(4)` makes one sweep last 4 cycles.\n<edit label=\"bass filter\">\n<old>\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(800),\n</old>\n<new>\n  note(\"<a1 f1>\").s(\"sawtooth\").lpf(sine.range(400, 2000).slow(4)),\n</new>\n</edit>"
+}

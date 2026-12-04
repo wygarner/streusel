@@ -1,16 +1,33 @@
-import { mkdtemp, readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { loadConfig, type ApiConfig } from './config.js';
 import type { JobRow } from './db.js';
 import type { JobsRepo, NewJob } from './jobs/repo.js';
+import { REQUIRED_SEPARATION_MODEL } from '@streusel/shared';
 
 export function testConfig(
   env: Record<string, string> = {},
   storageDir = '/nonexistent',
 ): ApiConfig {
-  return { ...loadConfig({ RELEASE: 'test-sha', ...env }), storageDir, logLevel: 'info' };
+  return {
+    ...loadConfig({ RELEASE: 'test-sha', ...env }),
+    storageDir,
+    tracksDir: storageDir,
+    modelsDir: storageDir,
+    logLevel: 'info',
+  };
+}
+
+export async function writeReadyManifest(root: string) {
+  await writeFile(
+    join(root, 'manifest.json'),
+    JSON.stringify({
+      name: REQUIRED_SEPARATION_MODEL.name,
+      files: REQUIRED_SEPARATION_MODEL.files.map(({ path, sha256 }) => ({ path, sha256 })),
+    }),
+  );
 }
 
 export async function tempStorageDir() {
@@ -45,10 +62,19 @@ export class MemoryJobsRepo implements JobsRepo {
       duration_sec: null,
       upload_key: job.uploadKey,
       result: null,
+      imported_at: null,
     });
   }
   async get(id: string) {
     return this.rows.get(id);
+  }
+  async markImported(id: string) {
+    const row = this.rows.get(id);
+    if (!row) return 'not_found' as const;
+    if (row.status !== 'succeeded') return 'not_ready' as const;
+    if (row.imported_at) return 'already_imported' as const;
+    row.imported_at = new Date();
+    return 'ok' as const;
   }
   async clearUploadKeys(keys: string[]) {
     for (const row of this.rows.values()) {

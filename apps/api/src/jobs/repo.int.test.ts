@@ -5,9 +5,17 @@ import { loadConfig } from '../config.js';
 import { createDb } from '../db.js';
 import { migrateToLatest } from '../migrate.js';
 import { buildServer } from '../server.js';
-import { listUploads, multipart, tempStorageDir, testConfig, wavBytes } from '../test-helpers.js';
+import {
+  listUploads,
+  multipart,
+  tempStorageDir,
+  testConfig,
+  wavBytes,
+  writeReadyManifest,
+} from '../test-helpers.js';
 import { claimNextJob, MAX_ATTEMPTS, PostgresJobsRepo } from './repo.js';
 import { FsUploadStorage } from './storage.js';
+import { FsTrackStorage } from '../tracks/storage.js';
 
 const db = createDb(loadConfig().databaseUrl);
 const repo = new PostgresJobsRepo(db);
@@ -50,6 +58,17 @@ describe('PostgresJobsRepo', () => {
     expect(error).toBeUndefined();
     expect(applied).toEqual([]);
   });
+
+  it('marks a succeeded job imported exactly once under concurrent calls', async () => {
+    const job = newJob();
+    await repo.create(job);
+    expect(await repo.markImported(job.id)).toBe('not_ready');
+    await sql`UPDATE jobs SET status = 'succeeded' WHERE id = ${job.id}`.execute(db);
+    const results = await Promise.all([repo.markImported(job.id), repo.markImported(job.id)]);
+    expect(results.sort()).toEqual(['already_imported', 'ok']);
+    expect((await repo.get(job.id))?.imported_at).toBeInstanceOf(Date);
+    expect(await repo.markImported(randomUUID())).toBe('not_found');
+  });
 });
 
 describe('claimNextJob', () => {
@@ -88,10 +107,12 @@ describe('claimNextJob', () => {
 describe('POST /jobs against Postgres', () => {
   it('stores the upload and the queued row', async () => {
     const dir = await tempStorageDir();
+    await writeReadyManifest(dir);
     const app = await buildServer({
       config: { ...testConfig({}, dir), logLevel: 'silent' },
       repo,
       storage: new FsUploadStorage(dir),
+      tracks: new FsTrackStorage(dir),
     });
     const res = await app.inject({
       method: 'POST',
