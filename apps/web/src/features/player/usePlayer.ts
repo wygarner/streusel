@@ -379,7 +379,8 @@ export function usePlayer() {
   }, [setMode, setHeld, sendSeek, setAudition]);
 
   const play = useCallback(
-    (code: string) => {
+    /** `map`: the code isn't the document as typed (muted lanes): how its positions map to it. */
+    (code: string, map?: CodeMap) => {
       const target = frameRef.current?.contentWindow;
       if (!target) return;
       // The track's Play ends an audition (#219): the clip's clock and one-bar loop aren't the track's.
@@ -389,7 +390,7 @@ export function usePlayer() {
       }
       setStatus({ kind: 'starting' });
       const id = `e${++seq.current}`;
-      evaluated.current = { id, code };
+      evaluated.current = map ? { id, code, map } : { id, code };
       const from = modeRef.current === 'playing' ? 0 : heldRef.current;
       const loop = modeRef.current === 'playing' ? null : loopRef.current;
       sentFrom.current = from;
