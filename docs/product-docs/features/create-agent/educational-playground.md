@@ -8,7 +8,7 @@
 
 The current AI Chat acts primarily as a code-changing agent. It can alter the open file, then explain the result. That makes it useful for producing code, but it makes the interaction less useful for someone who wants to understand music theory, hear a concept in isolation, experiment safely, and decide for themselves how the idea belongs in their track.
 
-**Outcome:** AI Chat becomes an educational playground. It teaches music theory and Strudel together, grounds the lesson in the user's current file, uses strong citations when they are available, and provides small snippets the user can edit, play, stop, and loop. It never changes the current file.
+**Outcome:** AI Chat becomes an educational playground. It teaches music theory and Strudel together, grounds the lesson and its snippets in the user's current track, uses strong citations when they are available, and provides small examples the user can edit, play, stop, and loop. It never changes the current file.
 
 ## Target user
 
@@ -37,6 +37,9 @@ A person learning music theory, Strudel, or both while working on a track in Cre
 ### Interactive snippets
 
 - When code would make a lesson clearer, the reply includes one or more **interactive snippet cards**. Each card is a small, focused example of one idea rather than a replacement track.
+- When the current file is not empty, every snippet is built from the track's actual musical and code elements. Depending on the question, it preserves and reuses the relevant tempo, sounds or banks, harmony, melody, rhythm, named parts, effects, and arrangement structure instead of substituting an unrelated generic example.
+- For a location-specific question, the agent relates both the explanation and snippet to that location. For example, “How can we increase tension leading up to the drop at measure 94?” identifies the material leading into that measure, explains why it currently creates more or less tension, and demonstrates a variation using those same track elements.
+- The reply names the part or section it used and explains what it kept versus what the teaching variation changes. If the requested measure or section cannot be mapped reliably from the file, the agent says so and asks for the missing context or clearly labels a narrow assumption; it never pretends to have located it.
 - Each card contains:
   - a short title naming the concept;
   - editable Strudel code shown as text;
@@ -45,7 +48,7 @@ A person learning music theory, Strudel, or both while working on a track in Cre
   - what the user should listen for;
   - how the concept relates to the current file and where the user could apply it; and
   - relevant citations when strong supporting sources are available.
-- A snippet is independently playable. It does not rely on hidden state from the current file, and playing it does not also play the current track.
+- A snippet is independently playable. It includes the minimum visible definitions and setup needed from the current file, does not rely on hidden state, and playing it does not also play the current track.
 - Snippets follow the [Streusel code standard](../code-standard/README.md) where it applies. A small teaching snippet does not need a full-track metadata header or arrangement, but it uses readable names, valid Strudel syntax, catalogue sounds, an explicit tempo when tempo matters, and comments only when they teach something the code does not already say.
 - A snippet never plays automatically. **Play** is always an explicit user action. **Loop** repeats only that snippet until the user turns Loop off, presses Stop, plays another snippet, starts the current track, or leaves the relevant Create context.
 - Editing a snippet changes only that snippet. The user can immediately replay or loop the edited version. The agent can discuss the edited version in a follow-up.
@@ -69,7 +72,7 @@ The agent does not force a snippet into a conceptual question where one would ad
 ### Conversation and errors
 
 - The conversation remains multi-turn and in memory only. New, opening another track, Clear chat, and reload clear the conversation and its snippets.
-- If the current file is empty, the agent still teaches with standalone snippets and explains how the user could start applying the concept.
+- If the current file is empty, the agent may use a standalone starter snippet and explains how the user could begin applying the concept. This is the exception to the track-grounding requirement.
 - If the current file is too large for the bounded AI request, the user gets a clear error; Streusel does not silently omit part of the file while claiming full context.
 - A failed citation or read-only lookup does not mutate the file or play anything. The agent continues with a clear explanation when it can do so responsibly, without inventing a source.
 
@@ -78,7 +81,7 @@ The agent does not force a snippet into a conceptual question where one would ad
 - Redefine AI Chat's purpose and prompt from code-changing agent to educational tutor.
 - Give every turn the complete current file as read-only context.
 - Provide clear music-theory and Strudel explanations, with strong citations when available.
-- Render editable, playable, stoppable, loopable snippet cards in chat.
+- Render editable, playable, stoppable, loopable snippet cards grounded in the current track's actual musical and code elements.
 - Let follow-up teaching account for user edits to a snippet.
 - Update the AI eval to measure educational quality, the validity of citations when present, file non-mutation, snippet validity, and snippet play/loop behavior.
 - Preserve the existing read-only lookup tools, provider path, conversation lifetime, logging rules, and player trust boundary.
@@ -98,20 +101,22 @@ The agent does not force a snippet into a conceptual question where one would ad
 
 1. Every AI turn receives the complete current file and the conversation required for that turn. A test with a distinctive value at the end of a long valid file proves that the agent can reference it; the product does not claim full context if any part was omitted.
 2. Sending a message, receiving a reply, editing a snippet, playing it, looping it, stopping it, or using a lookup leaves the current editor text, undo history, dirty state, cursor, selection, scroll position, and change marks unchanged.
-3. A request such as “make this bassline more syncopated” produces an explanation, a focused playable example, and instructions for applying the idea, but no file edit or claim that an edit occurred.
+3. A request such as “make this bassline more syncopated” produces an explanation and focused playable variation using the track's actual bassline, tempo, harmony, and sound where relevant, plus instructions for applying the idea, but no file edit or claim that an edit occurred.
 4. A substantive explanation makes the music-theory or Strudel idea understandable without requiring an external source. When a strong approved source directly supports it, the reply includes a nearby descriptive citation.
 5. Every displayed citation has a descriptive label, resolves to the represented source, and supports the adjacent claim. The agent never fabricates a title, source, or destination.
 6. The absence of a strong citation does not fail or block a lesson. The agent explains the idea plainly and with an example, while avoiding any claim that the explanation is sourced.
-7. An interactive snippet card shows editable code, Play/Stop, and Loop; explains the syntax, audible result, theory, and relationship to the current file; and includes relevant citations when strong sources are available.
-8. Each snippet is valid, independently playable Strudel that follows the applicable code-standard rules and uses sounds available in Streusel.
-9. Snippets never auto-play. Playing one evaluates only that snippet in an opaque-origin sandbox. It does not play or modify the current file, contact the AI provider, or grant the snippet access to app state, storage, or the local API.
-10. Loop repeats only the selected snippet. Stop, disabling Loop, playing another snippet, starting current-file playback, clearing chat, opening/New, leaving Create, and an execution error end it predictably.
-11. Editing a snippet and replaying it uses the visible edited code. A follow-up question can refer to that edited version without changing the current file.
-12. Snippet code, snippet edits, conversation content, citations selected for a turn, and the current file are never written to logs, browser storage, server storage, track files, or URLs. They remain in memory only, except for the provider request the user initiates.
-13. The provider key remains on the operator's local API and never reaches the browser, snippet, player, response text, or logs. The browser never calls the AI provider directly.
-14. Uploaded audio remains temporary and is never available to the chat or a snippet. Imports exposed through a read-only tool contain generated code only.
-15. The prompt eval includes representative theory questions, current-file-specific teaching, requests phrased as edits, useful explanations without citations, citation correctness when citations are present, standalone snippet validity, and preservation of existing code-standard constraints. Quality remains non-blocking in CI as today.
-16. Keyboard and screen-reader users can edit, play, stop, and toggle Loop for each snippet, distinguish which snippet is active, and access any displayed citation labels and destinations.
+7. With a non-empty current file, every snippet reuses the relevant track elements and identifies them. A generic substitute with unrelated tempo, sounds, harmony, rhythm, or structure fails this criterion unless the user explicitly asks for a contrasting example.
+8. Asked how to build tension before a drop at measure 94, the agent identifies the corresponding location and material from a fixture track, explains what it kept and changed, and produces a snippet using those elements. If the location cannot be derived, it says so rather than inventing a mapping.
+9. An interactive snippet card shows editable code, Play/Stop, and Loop; explains the syntax, audible result, theory, and relationship to the current file; and includes relevant citations when strong sources are available.
+10. Each snippet is valid, independently playable Strudel that visibly includes the minimum required setup and definitions from the track, follows the applicable code-standard rules, and uses sounds available in Streusel.
+11. Snippets never auto-play. Playing one evaluates only that snippet in an opaque-origin sandbox. It does not play or modify the current file, contact the AI provider, or grant the snippet access to app state, storage, or the local API.
+12. Loop repeats only the selected snippet. Stop, disabling Loop, playing another snippet, starting current-file playback, clearing chat, opening/New, leaving Create, and an execution error end it predictably.
+13. Editing a snippet and replaying it uses the visible edited code. A follow-up question can refer to that edited version without changing the current file.
+14. Snippet code, snippet edits, conversation content, citations selected for a turn, and the current file are never written to logs, browser storage, server storage, track files, or URLs. They remain in memory only, except for the provider request the user initiates.
+15. The provider key remains on the operator's local API and never reaches the browser, snippet, player, response text, or logs. The browser never calls the AI provider directly.
+16. Uploaded audio remains temporary and is never available to the chat or a snippet. Imports exposed through a read-only tool contain generated code only.
+17. The prompt eval includes representative theory questions, current-file-specific and location-specific teaching, requests phrased as edits, preservation and reuse of fixture-track elements, useful explanations without citations, citation correctness when citations are present, snippet validity, and preservation of existing code-standard constraints. Quality remains non-blocking in CI as today.
+18. Keyboard and screen-reader users can edit, play, stop, and toggle Loop for each snippet, distinguish which snippet is active, and access any displayed citation labels and destinations.
 
 ## Privacy and security implications
 
@@ -129,6 +134,7 @@ The agent does not force a snippet into a conceptual question where one would ad
 - **Operator, 2026-12-04:** teaching uses strong citations when available, but the absence of one must not prevent a clear explanation. Interactive snippets remain editable, playable, and loopable.
 - **Operator, 2026-12-04:** explanations cover how snippets work, what they accomplish, and the music theory behind them, while following Streusel's formatting rules.
 - **Operator, 2026-12-04:** the agent has the full current file as context.
+- **Operator, 2026-12-04:** snippets relate to the user's track and use its elements. Location-specific questions, including a measure before a drop, are answered from the track's actual material.
 - **Product assumption:** snippets are isolated and copy/adapt-only; there is no Insert/Apply action in this enhancement.
 - **Carried constraints:** Anthropic through the local API, memory-only conversation, read-only tools, no auto-play, no audio access, and opaque-origin execution.
 
@@ -137,6 +143,7 @@ The agent does not force a snippet into a conceptual question where one would ad
 - If additional music-theory sources are added, select and approve them with licensing, versioning, and removal/update policy. The existing Strudel docs remain the preferred syntax source.
 - Define how citations are validated when present and how unavailable sources are omitted without blocking the explanation or producing fabricated fallback citations.
 - Design snippet execution and loop coordination so it preserves the existing opaque-origin boundary and one-sound-at-a-time behavior.
+- Determine how measure, section, and named-part references are mapped to the file's structure while preserving the requirement to report uncertainty instead of inventing a location.
 - Define the bounded representation of edited snippet state in follow-up turns while meeting the product requirement that the agent can discuss what the user edited.
 - Replace edit-oriented prompt/eval contracts without changing the local API's key, logging, or retention boundaries. Any API-contract change is an engineering decision and must be documented separately.
 
@@ -150,7 +157,7 @@ The agent does not force a snippet into a conceptual question where one would ad
 
 - Citations can be plausible but wrong, stale, or unrelated to the adjacent claim; optional citations still need a higher bar than link-shaped output.
 - Full-file context plus edited snippets can increase provider cost and may hit request limits on large files.
-- Users may mistake an isolated snippet for a drop-in change even when their file has different names, tempo, or structure.
+- Extracting a focused, independently playable example from a complex track can omit a dependency or misidentify the requested measure or section.
 - Multiple playable snippets can create confusing audio ownership unless Play, Stop, Loop, and current-track playback coordinate clearly.
 - Replacing direct edits may frustrate users who relied on the agent as an automation tool; the UI must state the educational purpose plainly.
 
