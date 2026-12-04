@@ -504,11 +504,12 @@ class LaneCard implements TooltipView {
         here.textContent = label;
       } else crumbs.append(this.button(label, () => this.toDepth(i)));
     });
-    // On a clip's own level, Play for that clip (§10).
-    const level = this.level;
-    if (level.kind === 'def' && level.clipKey !== undefined && this.path.length === 2) {
-      const clip = this.currentClips()?.find((c) => c.key === level.clipKey);
-      if (clip) header.append(this.playButton(clip));
+    // Play at every level (2026-12-04): the clip this path started from, so an instrument is heard in
+    // its clip. At the lane list: the hovered letter's clip, else the lane's first.
+    const clip = this.headerClip();
+    if (clip) {
+      const play = header.appendChild(this.playButton(clip));
+      play.classList.add('cm-laneCard-headerPlay');
     }
     const loop = header.appendChild(
       this.button('Loop', () => {
@@ -520,6 +521,20 @@ class LaneCard implements TooltipView {
     loop.title = 'Loop the clip when it plays';
     loop.setAttribute('aria-pressed', String(this.audition.loop));
     return header;
+  }
+
+  /** The clip the header's Play auditions, or null when the lane's clips can't be listed. */
+  private headerClip(): Clip | null {
+    const clips = this.currentClips();
+    if (!clips?.length) return null;
+    const root = this.path[1];
+    const key =
+      root?.kind === 'def' && root.clipKey !== undefined
+        ? root.clipKey
+        : this.step.onLane
+          ? undefined
+          : this.step.word;
+    return clips.find((c) => c.key === key) ?? (this.path.length === 1 ? clips[0]! : null);
   }
 
   /** The lane's clips listed again, when the card's own clip is gone but the lane may not be. */
