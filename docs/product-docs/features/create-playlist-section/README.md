@@ -135,6 +135,14 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - **Session only:** mutes are kept while the track is open and cleared by Open and New. They are never saved, put in the URL or sent anywhere but the player.
 - Playback highlights and sliders keep working, because the muted code has the same length as the document.
 
+### 5d. The standard clip form *(decided 2026-12-04, operator)*
+
+- Each lanes-table entry spells its clips out inline: `fills: { color: 'orange', clips: { t: tomFill, x: fillBase } }`, not `keysHigh: { color: 'violet', clips: keysHighClips }`.
+- The editor **flags** what doesn't follow it, without stopping it from playing:
+  - `clips: keysHighClips` is underlined in yellow, with an **Inline** button after it. Inline moves the object into the entry and removes `const keysHighClips = …` when nothing else uses it, as one undo step.
+  - A clip key that isn't one of the standard letters (§5b) is underlined, and its tooltip lists them.
+- The Create agent writes the standard form and letters (see [Create agent](../create-agent/README.md)).
+
 ### 6. Telling lanes apart
 
 - Lane rows in the playlist section get **alternating background tints** (zebra stripes) that run across the full scroll width. The `section` row and the header have their own distinct style.

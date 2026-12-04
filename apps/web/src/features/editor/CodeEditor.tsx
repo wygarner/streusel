@@ -34,6 +34,7 @@ import { playlistBars, type PlaylistBarsHandlers, type PlaylistMenuRequest } fro
 import { playlistScroll } from './playlist-scroll';
 import { mutedField, playlistMute } from './playlist-mute';
 import { playlistSteps } from './playlist-steps';
+import { laneStandard } from './lane-standard';
 import { playlistField } from './playlist-section';
 import {
   mapKey,
@@ -352,6 +353,7 @@ export function CodeEditor({
       playlistBars(playlistHandlers.current),
       playlistSteps(),
       playlistMute(),
+      laneStandard(),
       playlistTransport({ get: () => transportRef.current }),
       javascript(),
       hoverDocsBase(hoverHandlers),
