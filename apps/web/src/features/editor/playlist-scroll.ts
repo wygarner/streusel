@@ -33,6 +33,8 @@ import { pinnedLine } from './sticky-definition';
 
 /** Zebra tints: percent of the text colour mixed over the editor background (spec §6). */
 export const ZEBRA = { even: 0, odd: 5 } as const;
+/** Room after the last bar for the + bars button, in characters. */
+export const TRAIL = 10;
 /** Bar guides: percent of the text colour. */
 export const GUIDE = 18;
 
@@ -140,7 +142,7 @@ function scrollbar(view: EditorView, layout: PlaylistLayout, where: 'top' | 'bot
   bar.tabIndex = -1;
   const spacer = bar.appendChild(document.createElement('div'));
   spacer.className = 'cm-playlistScrollbar-spacer';
-  spacer.style.width = `${layout.contentWidth}ch`;
+  spacer.style.width = `${layout.contentWidth + TRAIL}ch`;
   scrollOf(view).attach(bar);
   return bar;
 }
@@ -182,7 +184,7 @@ class HeaderWidget extends WidgetType {
     rows.style.marginLeft = `${layout.keyWidth}ch`;
     const track = rows.appendChild(document.createElement('div'));
     track.className = 'cm-playlistHeader-track';
-    track.style.width = `${layout.contentWidth}ch`;
+    track.style.width = `${layout.contentWidth + TRAIL}ch`;
 
     // The section row is also the seek strip (#173): filled and labelled by the transport plugin.
     const sections = track.appendChild(document.createElement('div'));
@@ -244,6 +246,15 @@ class HeaderWidget extends WidgetType {
     const live = dom.appendChild(document.createElement('span'));
     live.className = 'cm-playlistAnnounce';
     live.setAttribute('aria-live', 'polite');
+
+    // After the last bar: make the song longer (handled by the playlist bars extension).
+    const more = numbers.appendChild(document.createElement('button'));
+    more.type = 'button';
+    more.className = 'cm-playlistAddBars';
+    more.dataset.action = 'add-bars';
+    more.textContent = '+4 bars';
+    more.title = 'Add 4 bars to the end';
+    more.style.left = `${layout.contentWidth + 1}ch`;
 
     // Add lane (spec §5): handled by the playlist bars extension.
     const add = dom.appendChild(document.createElement('button'));
@@ -637,7 +648,22 @@ export function playlistScroll(): Extension {
         lineHeight: '1.4',
         cursor: 'pointer',
       },
-      '.cm-playlistAddLane:hover': { backgroundColor: 'var(--muted)' },
+      '.cm-playlistAddLane:hover, .cm-playlistAddBars:hover': { backgroundColor: 'var(--muted)' },
+      '.cm-playlistAddBars': {
+        position: 'absolute',
+        top: '1px',
+        padding: '0 4px',
+        border: '1px solid var(--border)',
+        borderRadius: '4px',
+        backgroundColor: 'var(--card)',
+        color: 'var(--foreground)',
+        font: 'inherit',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      },
+      '.cm-playlistAddBars:focus-visible': { outline: '2px solid var(--ring)' },
       '.cm-playlistAddLane:focus-visible': { outline: '2px solid var(--ring)' },
       '.cm-playlistFooter': { padding: '0 2px 0 6px' },
       '.cm-playlistScrollbar': {

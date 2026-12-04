@@ -27,6 +27,10 @@
   --code-property: #0000cc;
   /* `// MARK:` section headings: distinct from --primary, --ai-change and comments. */
   --code-heading: #a21caf;
+  /* The playlist header's bar number over the cursor's column: yellow, ≥ 4.5:1 on the card. */
+  --playlist-cursor-bar: #a16207;
+  /* A run of a clip that isn't its length. */
+  --playlist-warning: #ca8a04;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -53,6 +57,8 @@
     --code-atom: #67e8f9;
     --code-property: #d6d3d1;
     --code-heading: #f0abfc;
+    --playlist-cursor-bar: #facc15;
+    --playlist-warning: #facc15;
   }
 }
 

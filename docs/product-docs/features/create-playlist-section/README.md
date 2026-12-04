@@ -99,6 +99,26 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - The new lane is silent until the user gives it clips and steps. Adding a lane doesn't play anything, and it must not stop a playing track or make it fail. *(The engine is expected to tolerate empty lanes. Engineering confirms.)*
 - If there is no lanes table, Add lane is disabled.
 
+### 5a. Editing lanes by bar
+
+*Decided 2026-12-03 (operator, ad-hoc). Assumptions are engineering's and marked.*
+
+- **The rule:** a lane row is a string of steps separated by single spaces. Each step is `-` (a rest) or one of **that lane's clip keys** (a single letter from its `clips` in the lanes table). The editor keeps rows that way. The `section` row is not a lane and is still edited as text.
+- **Typing in a lane edits bars, not characters:**
+  - a clip key or `-` **sets the bar right of the cursor**, and the cursor moves to the next bar;
+  - with bars selected, the key typed **fills every selected bar** *(assumption)*;
+  - **Backspace** puts a rest in the bar before the cursor, **Delete** in the bar at it (with a selection: in every selected bar);
+  - **←/→** move a bar at a time, and Shift extends the selection;
+  - spaces, brackets, operators and other characters are ignored. A letter that isn't one of the lane's clips is refused, with a short note listing what the lane plays.
+- **Other edits** (paste, cut, drag, word deletion) that would leave a lane row breaking the rule are refused. Deleting whole rows, undo and redo, the AI and the editor's own commands (paste bars, Add lane) are not affected. A row that already breaks the rule (for example `[i i]` from an older track) stays editable, and the offending steps are underlined in red.
+- **Clip lengths:** a clip whose code starts with `arrange([n, …], [m, …], …)` (through a `function` that returns it, a `const`, an arrow function, and any method chain after it) is **n + m + … bars** long. Placing its key **fills that many bars** from the cursor, overwriting what is there and extending the song when needed. A run of the key whose length isn't a multiple of the clip's length is underlined in yellow, for example "stabsTease is 17 bars; this run is 12". Other clips are 1 bar.
+- **Making the song longer:**
+  - typing a key after a row's last bar adds bars to **every** row (rests in the others) up to and including it;
+  - a **+4 bars** button after the last bar number in the header adds four rest bars to every row.
+  - Each is one undo step.
+- **Selected bars:** while text in playlist rows is selected, a small label at the selection shows how many bars it covers and which ones, for example **4 bars · 5–8**.
+- **Cursor column:** the header's bar number above the cursor's bar is **bold and yellow** (≥ 4.5:1 in both themes).
+
 ### 6. Telling lanes apart
 
 - Lane rows in the playlist section get **alternating background tints** (zebra stripes) that run across the full scroll width. The `section` row and the header have their own distinct style.
