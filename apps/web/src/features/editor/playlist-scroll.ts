@@ -15,6 +15,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+import { CLIP_TINT, CLIP_TYPES, isClipLetter } from './clip-types';
 import { playlistField, sectionSpans, type PlaylistSection } from './playlist-section';
 import { pinnedLine } from './sticky-definition';
 
@@ -33,6 +34,8 @@ import { pinnedLine } from './sticky-definition';
 
 /** Zebra tints: percent of the text colour mixed over the editor background (spec §6). */
 export const ZEBRA = { even: 0, odd: 5 } as const;
+/** The playlist's text size (2026-12-04): larger than the rest of the editor's 13px. */
+export const PLAYLIST_FONT = '15px';
 /** Room after the last bar for the + bars button, in characters. */
 export const TRAIL = 10;
 /** Bar guides: percent of the text colour. */
@@ -248,13 +251,16 @@ class HeaderWidget extends WidgetType {
     live.setAttribute('aria-live', 'polite');
 
     // After the last bar: make the song longer (handled by the playlist bars extension).
-    const more = numbers.appendChild(document.createElement('button'));
+    // Placed by a wrapper in the header's font: `ch` on the smaller button itself would be narrower.
+    const slot = numbers.appendChild(document.createElement('span'));
+    slot.className = 'cm-playlistAddBars-slot';
+    slot.style.left = `${layout.contentWidth + 1}ch`;
+    const more = slot.appendChild(document.createElement('button'));
     more.type = 'button';
     more.className = 'cm-playlistAddBars';
     more.dataset.action = 'add-bars';
     more.textContent = '+4 bars';
     more.title = 'Add 4 bars to the end';
-    more.style.left = `${layout.contentWidth + 1}ch`;
 
     // Add lane (spec §5): handled by the playlist bars extension.
     const add = dom.appendChild(document.createElement('button'));
@@ -336,6 +342,25 @@ function buildDecorations(state: EditorState, layout: PlaylistLayout | null) {
       }).range(row.str.from, line.to),
     );
     main.push(Decoration.mark({ class: 'cm-playlistSteps' }).range(row.str.from, line.to));
+    // Runs of a standard clip letter: a band in its colour, named where the run has room.
+    if (row.key !== 'section')
+      for (let i = 0; i < row.steps.length;) {
+        const key = row.steps[i]!.text;
+        let j = i;
+        while (j + 1 < row.steps.length && row.steps[j + 1]!.text === key) j++;
+        if (isClipLetter(key)) {
+          const from = row.steps[i]!.from;
+          const to = row.steps[j]!.to;
+          const name = CLIP_TYPES[key].name;
+          main.push(
+            Decoration.mark({
+              class: `cm-clipRun cm-clip-${key}`,
+              attributes: to - from >= name.length + 1 ? { 'data-name': name } : {},
+            }).range(from, to),
+          );
+        }
+        i = j + 1;
+      }
     row.steps.forEach((step, i) => {
       const w = section.widths[i] ?? 1;
       const padded = w > step.text.length;
@@ -544,7 +569,42 @@ export function playlistScroll(): Extension {
       ]),
     ),
     EditorView.theme({
-      '.cm-playlistLine': { whiteSpace: 'pre' },
+      '.cm-playlistLine': { whiteSpace: 'pre', fontSize: PLAYLIST_FONT },
+      '.cm-clipRun': { display: 'inline-block', position: 'relative', verticalAlign: 'top' },
+      ...Object.fromEntries(
+        Object.entries(CLIP_TYPES).map(([k, t]) => [
+          `.cm-clip-${k}`,
+          { backgroundColor: `color-mix(in srgb, ${t.hue} ${CLIP_TINT}%, transparent)` },
+        ]),
+      ),
+      ...Object.fromEntries(
+        Object.entries(CLIP_TYPES).map(([k, t]) => [
+          `.cm-clip-${k}[data-name]::after`,
+          {
+            background: `linear-gradient(color-mix(in srgb, ${t.hue} ${CLIP_TINT}%, transparent), color-mix(in srgb, ${t.hue} ${CLIP_TINT}%, transparent)), var(--card)`,
+            borderLeftColor: t.hue,
+          },
+        ]),
+      ),
+      // The run's name over its letters; the row being edited shows its letters.
+      '.cm-clipRun[data-name]::after': {
+        content: 'attr(data-name)',
+        position: 'absolute',
+        inset: '0',
+        paddingLeft: '0.3ch',
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
+        textOverflow: 'ellipsis',
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '0.85em',
+        lineHeight: 'inherit',
+        color: 'var(--foreground)',
+        borderLeftWidth: '2px',
+        borderLeftStyle: 'solid',
+        boxSizing: 'border-box',
+        pointerEvents: 'none',
+      },
+      '.cm-playlistCursorRow .cm-clipRun[data-name]::after': { display: 'none' },
       '.cm-playlistKey': {
         display: 'inline-block',
         verticalAlign: 'top',
@@ -594,6 +654,7 @@ export function playlistScroll(): Extension {
       },
       '.cm-playlistSectionRow': { fontStyle: 'italic', opacity: '0.8' },
       '.cm-playlistHeader': {
+        fontSize: PLAYLIST_FONT,
         position: 'sticky',
         top: '0',
         zIndex: '4',
@@ -649,9 +710,8 @@ export function playlistScroll(): Extension {
         cursor: 'pointer',
       },
       '.cm-playlistAddLane:hover, .cm-playlistAddBars:hover': { backgroundColor: 'var(--muted)' },
+      '.cm-playlistAddBars-slot': { position: 'absolute', top: '1px' },
       '.cm-playlistAddBars': {
-        position: 'absolute',
-        top: '1px',
         padding: '0 4px',
         border: '1px solid var(--border)',
         borderRadius: '4px',
@@ -665,7 +725,7 @@ export function playlistScroll(): Extension {
       },
       '.cm-playlistAddBars:focus-visible': { outline: '2px solid var(--ring)' },
       '.cm-playlistAddLane:focus-visible': { outline: '2px solid var(--ring)' },
-      '.cm-playlistFooter': { padding: '0 2px 0 6px' },
+      '.cm-playlistFooter': { padding: '0 2px 0 6px', fontSize: PLAYLIST_FONT },
       '.cm-playlistScrollbar': {
         contain: 'inline-size',
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',

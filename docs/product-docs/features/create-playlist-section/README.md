@@ -120,6 +120,13 @@ The **playlist section** is the playlist object in a track that has exactly one 
 - **Selected bars:** while text in playlist rows is selected, a small label at the selection shows how many bars it covers and which ones, for example **4 bars · 5–8**.
 - **Cursor column:** the header's bar number above the cursor's bar is **bold and yellow** (≥ 4.5:1 in both themes).
 
+### 5b. Clip types *(decided 2026-12-04, operator)*
+
+- **Standard letters:** lane clips use these keys: `x` base, `v` variation, `e` ease, `f` fade, `b` build, `d` drop, `k` break, `t` fill.
+- **Colours:** each standard letter has its own background colour in lane rows. A run of one letter is one continuous band, spaces between its bars included. Text keeps ≥ 4.5:1 contrast in both themes. Non-standard letters keep the plain row tint.
+- **Names:** where a run is wide enough to hold its name (at least the name's length plus one character), the band shows the name (`base`, `variation`, `drop`…) over its letters. The row with the cursor always shows its letters, so it can be edited *(assumption)*.
+- **Text size:** the playlist section (rows, header and scrollbars) is drawn at 15px, larger than the editor's 13px. Columns still line up with the header.
+
 ### 6. Telling lanes apart
 
 - Lane rows in the playlist section get **alternating background tints** (zebra stripes) that run across the full scroll width. The `section` row and the header have their own distinct style.
