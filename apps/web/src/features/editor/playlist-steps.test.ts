@@ -178,6 +178,10 @@ describe('typing in a lane', () => {
       { from: close, to: close + 1 }, // the closing quote
       { from: open, to: close + 1, insert: '"x"' }, // the whole string
       { from: s, to: s + 7, insert: 'part' }, // the section key
+      { from: close + 1, to: close + 2 }, // the comma
+      { from: close + 1, insert: 'z' }, // between the quote and the comma
+      { from: close + 1, to: close + 2, insert: ';' }, // the comma, replaced
+      { from: doc.indexOf('  kick:'), to: close + 1 }, // a row without its comma
     ]) {
       v.dispatch({ changes: change, userEvent: 'input.type' });
       expect(v.state.doc.toString()).toBe(doc);
