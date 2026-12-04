@@ -1,4 +1,5 @@
 export * from './ai.js';
+export * from './clip-types.js';
 export * from './code-standard.js';
 export * from './api.js';
 export * from './jobs.js';

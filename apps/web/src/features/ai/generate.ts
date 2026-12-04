@@ -1,8 +1,9 @@
 import {
   AgentAborted,
-  buildAgentRequest,
+  buildTeachingAgentRequest,
   runAgentTurn,
-  type ChatInput,
+  teachingCorrection,
+  type TeachingInput,
   type ToolExecutors,
   type ToolFailure,
   type ToolInput,
@@ -12,7 +13,15 @@ import { AiAborted, streamAiMessages, type AiTurn } from '../../api/ai';
 import { ApiError } from '../../api/client';
 
 export type GenerationFailure =
-  'not_configured' | 'auth' | 'rate_limit' | 'network' | 'offline' | 'refusal' | 'aborted' | 'api';
+  | 'not_configured'
+  | 'auth'
+  | 'rate_limit'
+  | 'network'
+  | 'offline'
+  | 'refusal'
+  | 'aborted'
+  | 'invalid_reply'
+  | 'api';
 
 /** Plain copy for each failure: never the provider's own text. Never asks for a key in the browser. */
 export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
@@ -24,6 +33,7 @@ export const GENERATION_MESSAGES: Record<GenerationFailure, string> = {
   offline: 'Couldn’t reach the Streusel server. Check that it’s running.',
   refusal: 'The model declined this request. Try rewording it.',
   aborted: 'Stopped.',
+  invalid_reply: 'The AI reply could not be shown safely. Try asking again.',
   api: 'The AI request failed. Try again.',
 };
 
@@ -67,7 +77,7 @@ export function aiStream(
 }
 
 export interface ChatResult {
-  /** The whole reply text (message and any <file> block). */
+  /** The whole reply text (message and any <edit> or <file> blocks). */
   text: string;
   /** True when the model hit its output limit: a file may be cut off. */
   truncated: boolean;
@@ -83,20 +93,24 @@ export type TurnEvent =
   | { type: 'lookup-failed'; id: string; tool: AiToolName; kind: ToolFailure };
 
 /**
- * One Create agent turn (#54, prompt v5: the code standard, #68, with labelled piano rolls, #84): the shared tool loop, streamed
+ * One Create agent turn (#54, prompt v6: the code standard, #68, labelled piano rolls, #84, targeted edits, #171): the shared tool loop, streamed
  * through the local Streusel API, which holds the key and calls Anthropic (#57). The executors are
  * read-only and nothing here touches the player. `text` events carry the whole reply so far; the caller
- * splits it with `parseChatReply`.
+ * splits it with `parseChatReply`. Edits that don't match `currentFile()` are sent back for correction once.
  */
 export async function streamAgentTurn(
-  input: ChatInput,
+  input: TeachingInput,
   {
     executors,
     onEvent,
     signal,
-  }: { executors: ToolExecutors; onEvent: (event: TurnEvent) => void; signal?: AbortSignal },
+  }: {
+    executors: ToolExecutors;
+    onEvent: (event: TurnEvent) => void;
+    signal?: AbortSignal;
+  },
 ): Promise<ChatResult> {
-  const { request, trimmed } = buildAgentRequest(input);
+  const { request, trimmed } = buildTeachingAgentRequest(input);
   let text = '';
   try {
     const turn = await runAgentTurn({
@@ -104,9 +118,13 @@ export async function streamAgentTurn(
       stream: aiStream,
       executors,
       signal,
+      check: teachingCorrection,
       onEvent: (event) => {
         if (event.type === 'text') {
           text += event.text;
+          onEvent({ type: 'text', text });
+        } else if (event.type === 'restart') {
+          text = '';
           onEvent({ type: 'text', text });
         } else if (event.type === 'lookup-done') onEvent({ type: 'lookup-done', id: event.id });
         else onEvent(event);

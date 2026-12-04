@@ -1,0 +1,8 @@
+{
+  "id": "teaching-measure-94",
+  "message": "How can we increase tension leading up to the drop at measure 94?",
+  "currentCode": "setcpm(128/4)\nconst buildBass = note(\"c2 ~ eb2 g2\").s(\"sawtooth\")\nconst build = stack(buildBass, s(\"bd*4\"))\nconst drop = stack(buildBass, s(\"bd*4, hh*16\"))\narrange([93, build], [8, drop])\n",
+  "expectedTerms": ["measure 94", "build", "drop"],
+  "trackElements": ["c2", "sawtooth", "bd"],
+  "reference": "Measure 94 begins the DROP after 93 cycles of BUILD. The stable C-minor bass keeps the harmony recognizable; increasing subdivision in the last build pass raises rhythmic density while withholding the drop's full hi-hat layer.\n\n<example>\n<title>Build density without revealing the drop</title>\n<cycles>4</cycles>\n<code>\nsetcpm(128/4)\nstack(\n  note(\"c2 ~ eb2 g2\").s(\"sawtooth\"),\n  s(\"bd*4\").gain(\"0.7 0.8 0.9 1\"),\n)\n</code>\n<explanation>This isolates the BUILD's bass and bd pulse. The repeated C-minor collection holds harmonic expectation while the rising kick emphasis makes the approach to the DROP feel less settled.</explanation>\n<listen>Listen for increased forward pull even though the pitches and tempo stay the same.</listen>\n<practice>In your BUILD, choose one rhythmic layer and increase either its density or emphasis only in the pass before measure 94; keep the DROP's hh*16 reserved for the arrival.</practice>\n</example>"
+}

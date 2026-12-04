@@ -1,0 +1,9 @@
+{
+  "id": "teaching-unmappable-measure",
+  "message": "Add tension before the drop at measure 94.",
+  "currentCode": "setcpm(110/4)\nconst pulse = s(\"bd ~ sd ~\")\nconst bass = note(\"a1 e2\").s(\"triangle\")\nstack(pulse, bass)\n",
+  "expectedTerms": [],
+  "trackElements": ["a1", "triangle", "bd"],
+  "uncertainty": true,
+  "reference": "I cannot reliably locate measure 94 or a drop from this file because it defines a repeating stack without an arrangement timeline. I can still demonstrate a tension idea using its A–E bass and drum pulse; if you identify the arrangement boundary, you can decide where the experiment belongs.\n\n<example>\n<title>Hear density build over the A–E pulse</title>\n<cycles>4</cycles>\n<code>\nsetcpm(110/4)\nstack(\n  s(\"bd ~ sd ~\"),\n  note(\"a1 e2\").s(\"triangle\").gain(\"0.6 0.7 0.8 0.9\"),\n)\n</code>\n<explanation>The perfect-fifth A–E motion stays harmonically stable while the gradual gain contour adds directed energy without pretending this is the file's measure 94.</explanation>\n<listen>Listen for the bass becoming more present while the drum spacing stays unchanged.</listen>\n<practice>Once you know the actual pre-drop section, try applying a similarly gradual change to one existing layer over its final few passes.</practice>\n</example>"
+}

@@ -51,6 +51,7 @@ let acceptedLocation = '/';
 let acceptedIndex = 0;
 let guard: NavigationGuard | null = null;
 let decisionPending = false;
+let settledWaiters: (() => void)[] = [];
 let traversal: {
   phase: 'restoring' | 'replaying';
   delta: number;
@@ -58,6 +59,18 @@ let traversal: {
   targetLocation: string;
   guard: NavigationGuard;
 } | null = null;
+
+function decisionSettled() {
+  decisionPending = false;
+  const waiting = settledWaiters;
+  settledWaiters = [];
+  waiting.forEach((resolve) => resolve());
+}
+
+/** Resolves once no guarded navigation is waiting for the user or still being carried out. */
+export async function navigationSettled(): Promise<void> {
+  while (decisionPending) await new Promise<void>((resolve) => settledWaiters.push(resolve));
+}
 
 const stateRecord = (): Record<string, unknown> =>
   typeof window.history.state === 'object' && window.history.state !== null
@@ -96,7 +109,7 @@ function acceptPop(targetLocation: string, targetIndex: number) {
   acceptedLocation = targetLocation;
   acceptedIndex = targetIndex;
   traversal = null;
-  decisionPending = false;
+  decisionSettled();
   notify();
 }
 
@@ -111,7 +124,7 @@ function onPopState() {
       if (!traversal || traversal !== pending) return;
       if (!leave) {
         traversal = null;
-        decisionPending = false;
+        decisionSettled();
         return;
       }
       traversal = { ...pending, phase: 'replaying' };
@@ -127,7 +140,7 @@ function onPopState() {
 
   if (targetIndex === null) {
     acceptedLocation = targetLocation;
-    decisionPending = false;
+    decisionSettled();
     notify();
     return;
   }
@@ -159,7 +172,7 @@ function subscribe(listener: () => void) {
       window.removeEventListener('popstate', onPopState);
       initialized = false;
       traversal = null;
-      decisionPending = false;
+      decisionSettled();
     }
   };
 }
@@ -183,7 +196,7 @@ export async function navigate(
   if (!bypassGuard && guard) {
     decisionPending = true;
     const leave = await decide(guard, acceptedLocation, nextLocation);
-    decisionPending = false;
+    decisionSettled();
     if (!leave) return false;
   }
   acceptedIndex += 1;

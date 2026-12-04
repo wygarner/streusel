@@ -10,5 +10,9 @@
     "instruments": ["oh"],
     "keepInstruments": ["bd", "sd", "sawtooth"]
   },
-  "reference": "Added open hats on every offbeat and kept the rest as it was.\n<file>\nsetcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  s(\"[~ oh]*4\").gain(0.5),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n)\n</file>"
+  "reference": "Added open hats on every offbeat and kept the rest as it was.\n<file>\nsetcps(120/60/4)\n\nstack(\n  // drums\n  s(\"bd ~ bd ~\"),\n  s(\"~ sd ~ sd\"),\n  s(\"[~ oh]*4\").gain(0.5),\n  // bass\n  note(\"<c2 g1>\").s(\"sawtooth\"),\n)\n</file>",
+  "targeted": true,
+  "editReference": "Added open hats on every offbeat and kept the rest as it was.\n<edit>\n<old>\n  s(\"~ sd ~ sd\"),\n</old>\n<new>\n  s(\"~ sd ~ sd\"),\n  s(\"[~ oh]*4\").gain(0.5),\n</new>\n</edit>",
+  "explain": true,
+  "explainReference": "Added open hats on every offbeat and kept the rest as it was.\n\n`s(\"[~ oh]*4\")` — `[~ oh]` splits a beat into a rest and an open hat, and `*4` repeats it four times a bar, so the hat lands on each offbeat. `.gain(0.5)` keeps it under the snare.\n<edit label=\"open hats\">\n<old>\n  s(\"~ sd ~ sd\"),\n</old>\n<new>\n  s(\"~ sd ~ sd\"),\n  s(\"[~ oh]*4\").gain(0.5),\n</new>\n</edit>"
 }

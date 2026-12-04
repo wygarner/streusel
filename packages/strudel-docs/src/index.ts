@@ -32,6 +32,7 @@ export {
 export { SearchIndex, tokenize, type SearchDoc, type SearchField } from './search.js';
 export {
   listFunctions,
+  lookupFunction,
   OTHER_TOPIC,
   REFERENCE_SEARCH_LIMIT,
   resolveFunction,

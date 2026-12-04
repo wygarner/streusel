@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
+    "@lezer/javascript": "1.5.6",
     "@streusel/pattern-gen": "workspace:*",
     "@streusel/shared": "workspace:*",
     "@streusel/strudel-docs": "workspace:*",

@@ -273,7 +273,8 @@ export function aiStream(
     ...chunks.map((text): AiStreamEvent => ({ type: 'text_delta', text })),
     finalMessage(chunks.join(''), stopReason),
   ]);
-  return () => rawStream(body, { split });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  return (_init?: RequestInit) => rawStream(body, { split });
 }
 
 /** A response whose body is exactly `body`, optionally delivered in `split`-byte pieces. */

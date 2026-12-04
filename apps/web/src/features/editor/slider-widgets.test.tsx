@@ -1,4 +1,4 @@
-import { EditorState } from '@codemirror/state';
+import { ChangeSet, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,6 +33,21 @@ describe('placeSliders', () => {
     expect(placeSliders(state('s("bd")'), CODE, [SPEC])).toEqual([]);
     const notNumber = { ...SPEC, from: 3, to: 5 };
     expect(placeSliders(state(CODE), CODE, [notNumber])).toEqual([]);
+  });
+
+  it('maps positions through toDoc when the code is part of the document (#219)', () => {
+    // The document has a line the code left out; `toDoc` puts it back.
+    const doc = `const page = {}\n${CODE}`;
+    const skipped = 'const page = {}\n'.length;
+    const toDoc = ChangeSet.of({ from: 0, insert: doc.slice(0, skipped) }, CODE.length).desc;
+    expect(placeSliders(state(doc), CODE, [SPEC], toDoc)).toEqual([
+      { spec: SPEC, from: 23 + skipped, to: 26 + skipped },
+    ]);
+    // A slider whose literal sits at a seam of the map is dropped.
+    const seam = ChangeSet.of({ from: 23, insert: 'x' }, CODE.length).desc;
+    expect(placeSliders(state(CODE), CODE, [SPEC], seam)).toEqual([]);
+    // A map for different code is ignored.
+    expect(placeSliders(state(doc), CODE, [SPEC], ChangeSet.empty(3).desc)).toEqual([]);
   });
 });
 
@@ -174,19 +189,5 @@ describe('slider controls in the editor', () => {
     });
     expect(input()).toBe(before);
     expect(input().value).toBe('0.25');
-  });
-
-  it('is disabled while an AI change is streaming', () => {
-    const { handle, view, input, onSlider } = setup();
-    act(() => handle.current.beginAi());
-    expect(input().disabled).toBe(true);
-    act(() => {
-      fireEvent.pointerDown(input());
-      fireEvent.input(input(), { target: { value: '0.1' } });
-    });
-    expect(view.state.doc.toString()).toBe(CODE);
-    expect(onSlider).not.toHaveBeenCalled();
-    act(() => handle.current.cancelAi());
-    expect(input().disabled).toBe(false);
   });
 });

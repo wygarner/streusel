@@ -15,6 +15,9 @@ const PREVIEW_STATE: Record<PlayerStatus['kind'], PreviewState> = {
   starting: 'loading',
   audio_blocked: 'loading',
   playing: 'playing',
+  paused: 'idle',
+  // Only Create's player auditions clips (#219).
+  audition: 'idle',
   error: 'failed',
 };
 

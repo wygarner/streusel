@@ -1,6 +1,8 @@
 # Create Agent: tools, Markdown prompts and deeper expertise
 
-> **Status:** Implemented ([#54](https://github.com/wygarner/streusel/issues/54)): Markdown prompts (#55), the Strudel docs pack (#56), the agent loop and eval (#65), and the web client (`enhancement/54-create-agent-web`). The app uses prompt v4, which adds the [Streusel code standard](../code-standard/README.md) (#68). Task brief: [tasks/create-agent-tools/task-brief.md](../../../../tasks/create-agent-tools/task-brief.md)
+> **Implemented successor (2026-12-04):** [AI Chat educational playground](educational-playground.md) redefines the agent as a music-theory and Strudel tutor with interactive examples and strong citations when available. It supersedes this document's direct-edit behavior; this document remains the historical record and the source for the retained read-only tools and music/Strudel expertise.
+>
+> **Status:** Implemented ([#54](https://github.com/wygarner/streusel/issues/54)): Markdown prompts (#55), the Strudel docs pack (#56), the agent loop and eval (#65), and the web client (`enhancement/54-create-agent-web`). The app uses prompt v10 for the editing agent and v11 for the educational playground: v10 includes the [Streusel code standard](../code-standard/README.md) (#68), labelled and stricter change explanations (#180, #192), the playlist layout contract (#221), and the standard clip form (2026-12-04). v11 replaces the editing agent in Chat with the educational playground (interactive teaching examples, no file mutations). Task brief: [tasks/create-agent-tools/task-brief.md](../../../../tasks/create-agent-tools/task-brief.md)
 > **Brief:** [tasks/create-agent-tools/product-brief.md](../../../../tasks/create-agent-tools/product-brief.md)
 > **Builds on:** [Create workspace](../create-workspace/README.md) (#46, the Chat tab), [AI-assisted track creation](../ai-assisted-track-creation/README.md) (#8), [Sounds page](../strudel-sound-parity/README.md) (#41), [Saved tracks](../saved-tracks/README.md) (#40)
 
@@ -110,7 +112,7 @@ How it shows:
   - melodies that fit the chords and have a recognizable motif;
   - drums that match the genre, with accents and a fill or variation every few bars.
 - *(Assumption)* Replies stay short by default (one to three sentences, as today).
-- When the user asks *why* or *how*, the agent explains the theory or the Strudel concept plainly, with a small example. Teaching happens on request, not in every reply.
+- When the user asks *why* or *how*, the agent explains the theory or the Strudel concept plainly, with a small example. Teaching happens on request, not in every reply. *(Superseded for replies that change the file by [#180](../create-chat-change-explain/README.md#4-explaining-the-change-in-strudel-syntax): those always explain the change in Strudel syntax.)*
 - When the user asks about Strudel, the agent answers from the documentation and can link the matching strudel.cc page.
 
 ### Prompts in Markdown

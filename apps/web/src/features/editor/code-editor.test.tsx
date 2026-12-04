@@ -1,4 +1,3 @@
-import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -97,53 +96,6 @@ describe('EditorHandle', () => {
     expect(handle.current.getSelection()).toBe('');
   });
 
-  it('an AI stream of many chunks is a single undo step back to the start', async () => {
-    const { handle, view, doc, undo, typeAtEnd } = setup('start');
-    typeAtEnd('!'); // an earlier user edit, which must survive the AI undo
-    act(() => handle.current.beginAi());
-    expect(view.state.facet(EditorState.readOnly)).toBe(true);
-    let streamed = '';
-    for (let i = 0; i < 20; i++) {
-      streamed += `chunk${i} `;
-      act(() => handle.current.streamAi(streamed));
-    }
-    expect(doc()).toBe(streamed);
-    act(() => handle.current.commitAi('final code'));
-    expect(doc()).toBe('final code');
-    expect(view.state.facet(EditorState.readOnly)).toBe(false);
-    await undo();
-    expect(doc()).toBe('start!');
-    await undo();
-    expect(doc()).toBe('start');
-  });
-
-  it('cancelAi restores the start and adds no history', async () => {
-    const { handle, view, doc, undo } = setup('start');
-    act(() => handle.current.beginAi());
-    act(() => handle.current.streamAi('half writ'));
-    act(() => handle.current.cancelAi());
-    expect(doc()).toBe('start');
-    expect(view.state.facet(EditorState.readOnly)).toBe(false);
-    await undo();
-    expect(doc()).toBe('start');
-  });
-
-  it('editedSinceLastAi flips on a user edit after a committed AI change', () => {
-    const { handle, typeAtEnd } = setup('a');
-    act(() => handle.current.beginAi());
-    act(() => handle.current.commitAi('b'));
-    expect(handle.current.editedSinceLastAi()).toBe(false);
-    typeAtEnd('c');
-    expect(handle.current.editedSinceLastAi()).toBe(true);
-  });
-
-  it('ignores inserts while an AI change is in progress', () => {
-    const { handle, doc } = setup('a');
-    act(() => handle.current.beginAi());
-    act(() => handle.current.insert('x'));
-    expect(doc()).toBe('a');
-  });
-
   it('loading a new document (resetKey) clears undo history', async () => {
     const { doc, undo, typeAtEnd, load } = setup('old track');
     typeAtEnd(' edited');
@@ -151,5 +103,18 @@ describe('EditorHandle', () => {
     expect(doc()).toBe('new track');
     await undo();
     expect(doc()).toBe('new track');
+  });
+});
+
+describe('CodeEditor minimap prop (#197)', () => {
+  it('shows the minimap by default, and removes and restores it with the prop', () => {
+    const props = { value: '// MARK: CLIPS\nconst a = 1', onChange: () => {}, label: 'Code' };
+    const { container, rerender } = render(<CodeEditor {...props} />);
+    expect(container.querySelector('.cm-minimap')).not.toBeNull();
+    rerender(<CodeEditor {...props} minimap={false} />);
+    expect(container.querySelector('.cm-minimap')).toBeNull();
+    expect(container.querySelector('.cm-hasMinimap')).toBeNull();
+    rerender(<CodeEditor {...props} minimap />);
+    expect(container.querySelector('.cm-minimap')).not.toBeNull();
   });
 });

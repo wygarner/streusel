@@ -22,6 +22,8 @@ declare module '@strudel/draw' {
     drawTime: number[];
     /** The events the drawer keeps for the current window (including ones from the previous pattern). */
     visibleHaps: unknown[];
+    /** The last frame's time; null makes the next frame start afresh. */
+    lastFrame: number | null;
     start(scheduler: unknown): void;
     stop(): void;
     invalidate(scheduler?: unknown): void;
@@ -62,6 +64,8 @@ declare module '@strudel/webaudio' {
     onEvalError?: (err: unknown) => void;
     afterEval?: (result: { meta?: { widgets?: unknown[] } }) => void;
     onToggle?: (started: boolean) => void;
+    /** Wraps each evaluated pattern before it plays. */
+    editPattern?: (pattern: import('@strudel/core').Pattern) => import('@strudel/core').Pattern;
   }): Repl;
   export function getAudioContext(): AudioContext;
   export function initAudio(options?: unknown): Promise<void>;

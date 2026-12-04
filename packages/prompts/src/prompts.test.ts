@@ -17,10 +17,18 @@ import {
 } from '../scripts/compile-prompts.mjs';
 import { loadCatalog } from './eval/catalog.js';
 import { checkOutput, noteToMidi, passed, scalePitchClasses } from './eval/checks.js';
-import { isAgent, isChat, isConversation, LIBRARY_DIR, loadFixtures } from './eval/fixtures.js';
+import {
+  isAgent,
+  isChat,
+  isConversation,
+  LIBRARY_DIR,
+  loadFixtures,
+  referenceOf,
+} from './eval/fixtures.js';
 import { report, type Row } from './eval/report.js';
 import { scoreOutput, scorePassed } from './eval/score.js';
 import {
+  CLIP_TYPES,
   AiMessagesRequest,
   INSTRUMENT_COLORS,
   INSTRUMENT_LABELS,
@@ -36,6 +44,8 @@ import {
   MAX_TOKENS,
   buildRequest,
   CHANGED_FILE_MARK,
+  EDIT_CLOSE,
+  EDIT_OPEN,
   CHAT_CONTEXT_BUDGET,
   DRUM_SOUNDS,
   EXTRA_SAMPLES,
@@ -50,6 +60,12 @@ import {
   SYSTEM_V3,
   SYSTEM_V4,
   SYSTEM_V5,
+  SYSTEM_V6,
+  SYSTEM_V7,
+  SYSTEM_V8,
+  SYSTEM_V9,
+  SYSTEM_V10,
+  SYSTEM_V11,
   AGENT_PROMPT_VERSION,
   AGENT_PROMPT_VERSIONS,
   buildAgentRequest,
@@ -335,18 +351,21 @@ describe('eval fixtures and checks', () => {
     '%s: the reference output passes every check (the dry run)',
     async (_id, f) => {
       for (const version of versionsOf(f)) {
-        const score = await scoreOutput(f, f.reference, { catalog: loadCatalog(), version });
+        const score = await scoreOutput(f, referenceOf(f, version), {
+          catalog: loadCatalog(),
+          version,
+        });
         expect(score, `${version} ${JSON.stringify(score)}`).toSatisfy(scorePassed);
       }
     },
   );
 
-  it('scores agent and chat fixtures against v4 and v5 separately (#68, #84)', () => {
-    expect(AGENT_PROMPT_VERSIONS).toEqual(['v4', 'v5']);
+  it('scores agent and chat fixtures against v9 and v10 separately (#221, 2026-12-04)', () => {
+    expect(AGENT_PROMPT_VERSIONS).toEqual(['v9', 'v10']);
     const agent = fixtures.find(isAgent)!;
     const chat = fixtures.find(isChat)!;
-    expect(versionsOf(agent)).toEqual(['v4', 'v5']);
-    expect(versionsOf(chat)).toEqual(['v2', 'v4', 'v5']);
+    expect(versionsOf(agent)).toEqual(['v9', 'v10']);
+    expect(versionsOf(chat)).toEqual(['v2', 'v9', 'v10']);
   });
 
   describe('checks 15–19: the code standard (v4+; labels v5)', () => {
@@ -500,6 +519,264 @@ describe('eval fixtures and checks', () => {
     expect(wrong).toMatchObject({ tempo: false, instruments: false, missingInstruments: ['hh'] });
     expect(passed(wrong)).toBe(false);
     expect((await checkOutput('setcps(1)\nsilence', {})).hasEvents).toBe(false);
+  });
+});
+
+describe('SYSTEM_V6 (v5 with targeted edits, #171)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V6)).toBe(
+      '692f9590e0da6c220ed1cc8638cc598664eebb41beac7469b4b3797825062264',
+    );
+  });
+
+  it('asks for edits to an existing file and uses the tags the parser reads', () => {
+    for (const tag of [
+      EDIT_OPEN,
+      EDIT_CLOSE,
+      '<old>',
+      '</old>',
+      '<new>',
+      '</new>',
+      FILE_OPEN,
+      FILE_CLOSE,
+    ])
+      expect(SYSTEM_V6).toContain(tag);
+    expect(SYSTEM_V6).not.toContain('The block replaces the whole file');
+    expect(SYSTEM_V6).not.toContain('only the <file> block changes');
+    // The same music and code sections as v5.
+    const sections = (t: string) =>
+      t.split('\n').filter((l) => /^# (?!How to reply|Tools)/.test(l));
+    expect(sections(SYSTEM_V6)).toEqual(sections(SYSTEM_V5));
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V6.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('check 20: a small change must come as edits that apply, from v6', async () => {
+    const f = loadFixtures().find((x) => x.id === 'chat-add-part')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    const whole = await score(f.reference, 'v6');
+    expect([whole.targeted, scorePassed(whole)]).toEqual([false, false]);
+    expect((await score(f.reference, 'v5')).targeted).toBeNull();
+    expect((await score(referenceOf(f, 'v6'), 'v6')).targeted).toBe(true);
+    const missed = await score('Ok.\n<edit><old>nope</old><new>s("bd")</new></edit>', 'v6');
+    expect([missed.file, scorePassed(missed)]).toEqual([false, false]);
+  });
+});
+
+describe('SYSTEM_V7 (v6 explaining each change in Strudel syntax, #180)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V7)).toBe(
+      '7a1e620cb25eac68f3e37bbf85363d937ad1f714bfdff0284dc74c6d21967cc0',
+    );
+  });
+
+  it('asks for labelled edits and an explanation that quotes the new code', () => {
+    for (const tag of ['<edit label="', EDIT_CLOSE, '<old>', '</new>', FILE_OPEN, FILE_CLOSE])
+      expect(SYSTEM_V7).toContain(tag);
+    expect(SYSTEM_V7).toContain('Quote only code that is in the file after your change');
+    expect(SYSTEM_V7).not.toContain("otherwise don't teach");
+    // The same music, code and tools sections as v6.
+    const sections = (t: string) => t.split('\n').filter((l) => /^# (?!How to reply)/.test(l));
+    expect(sections(SYSTEM_V7)).toEqual(sections(SYSTEM_V6));
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V7.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('checks 21–24 score the explanation on v7 only', async () => {
+    const f = loadFixtures().find((x) => x.id === 'chat-add-part')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    expect((await score(referenceOf(f, 'v6'), 'v6')).explain).toBeNull();
+    const good = await score(referenceOf(f, 'v7'), 'v7');
+    expect([good.explain?.quotesReal, good.explain?.eachExplained, scorePassed(good)]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // v6's reply (no quotes) fails check 22 on v7.
+    const bare = await score(referenceOf(f, 'v6'), 'v7');
+    expect([bare.explain?.eachExplained, scorePassed(bare)]).toEqual([false, false]);
+    // A quote of code that isn't in the file fails check 21.
+    const fake = await score(referenceOf(f, 'v7').replace('Added', 'Added `.lpf(9999)` and'), 'v7');
+    expect([fake.explain?.quotesReal, scorePassed(fake)]).toEqual([false, false]);
+  });
+});
+
+describe('SYSTEM_V8 (v7 with stricter explanation rules, #192)', () => {
+  it('is pinned: a change to it is a new version', () => {
+    expect(sha256(SYSTEM_V8)).toBe(
+      '0c2585c34bac28efa6447ddc1be6872bc8a3f05dea3e8c03c02173772a214a06',
+    );
+  });
+
+  it('changes only the reply rules, and asks for each #192 rule', () => {
+    const sections = (t: string) => t.split('\n').filter((l) => /^# (?!How to reply)/.test(l));
+    expect(sections(SYSTEM_V8)).toEqual(sections(SYSTEM_V7));
+    const afterRules = (t: string) => t.slice(t.indexOf('# Code rules'));
+    expect(afterRules(SYSTEM_V8)).toBe(afterRules(SYSTEM_V7));
+    for (const rule of [
+      'Copy every quote of new code exactly from your <new> or <file> blocks',
+      '"removed", "replaced" or "instead of"',
+      'name every other part',
+      'mention it in one short clause',
+      'under 120 words',
+      'under 160',
+    ])
+      expect(SYSTEM_V8).toContain(rule);
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V8.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('scores labelled replacement quotes on v8 only; v7 is scored as it shipped', async () => {
+    const f = loadFixtures().find((x) => x.id === 'agent-explain-replace')!;
+    const score = (reply: string, version: string) =>
+      scoreOutput(f, reply, { catalog: loadCatalog(), version });
+    expect((await score(referenceOf(f, 'v7'), 'v7')).explain).toBeNull(); // explainFrom: v8
+    const good = await score(referenceOf(f, 'v8'), 'v8');
+    expect([good.explain?.quotesReal, scorePassed(good)]).toEqual([true, true]);
+    const unlabelled = await score(referenceOf(f, 'v8').replace('Replaced', 'Swung'), 'v8');
+    expect([unlabelled.explain?.quotesReal, scorePassed(unlabelled)]).toEqual([false, false]);
+  });
+});
+
+describe('SYSTEM_V9 (v8 with the playlist layout, #221)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V9)).toBe(
+      '7cb1e73fa84a227eb6b54ab77da4bb66cbebfe95b0f0186107adfaa75ecd10a2',
+    );
+  });
+
+  it('keeps v8 and adds the arranged-track playlist contract', () => {
+    expect(SYSTEM_V9.replace(/\n\n# Playlist layout[\s\S]*?\n\n# Tools/, '\n\n# Tools')).toBe(
+      SYSTEM_V8,
+    );
+    for (const rule of [
+      'PLAYLIST`: exactly one playlist object',
+      'PLAYLIST → LANES → CLIPS → ENGINE',
+      'hoisted `function` declaration',
+      '`clips[cell]()`',
+      'Do not merge a multi-page playlist',
+      'Write every row in double quotes',
+    ])
+      expect(SYSTEM_V9).toContain(rule);
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V9.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('checks 25–28 reject the wrong shape, const clips and an over-broad edit', async () => {
+    const fixtures = loadFixtures();
+    const newTrack = fixtures.find((f) => f.id === 'agent-playlist-new')!;
+    const edit = fixtures.find((f) => f.id === 'agent-playlist-edit')!;
+    const score = (fixture: typeof newTrack, reply: string) =>
+      scoreOutput(fixture, reply, { catalog: loadCatalog(), version: 'v9' });
+
+    const good = await score(newTrack, referenceOf(newTrack, 'v9'));
+    expect(good.playlist).toEqual({
+      one: true,
+      order: true,
+      playable: true,
+      targeted: null,
+      standard: null,
+    });
+
+    const constClip = referenceOf(newTrack, 'v9').replace(
+      'function bassLine() { return note("a1*4").s("sawtooth") }',
+      'const bassLine = () => note("a1*4").s("sawtooth")',
+    );
+    expect((await score(newTrack, constClip)).playlist?.playable).toBe(false);
+
+    // Single-quoted rows aren't mini-notation, so the engine can't count their steps (#229 review).
+    const singleQuoted = referenceOf(newTrack, 'v9').replace(
+      /^(\s+\w+:\s+)"([^"]*)",$/gm,
+      "$1'$2',",
+    );
+    expect(singleQuoted).toContain("drums:   'x x x x x x x x',");
+    expect((await score(newTrack, singleQuoted)).playlist?.playable).toBe(false);
+
+    const wrongOrder = referenceOf(newTrack, 'v9')
+      .replace('// MARK: LANES', '// MARK: TEMP')
+      .replace('// MARK: CLIPS', '// MARK: LANES')
+      .replace('// MARK: TEMP', '// MARK: CLIPS');
+    expect((await score(newTrack, wrongOrder)).playlist?.order).toBe(false);
+
+    const uneven = referenceOf(newTrack, 'v9').replace(
+      'bass:    "- - - - x x x x"',
+      'bass:    "- - - - x x x"',
+    );
+    expect((await score(newTrack, uneven)).playlist?.playable).toBe(false);
+
+    const broad = `${referenceOf(edit, 'v9')}\n<edit label="clip gain">\n<old>\nfunction drumGroove() { return s("bd*4") }\n</old>\n<new>\nfunction drumGroove() { return s("bd*4").gain(0.8) }\n</new>\n</edit>`;
+    expect((await score(edit, broad)).playlist?.targeted).toBe(false);
+  });
+});
+
+describe('SYSTEM_V10 (v9 with the standard clip form, 2026-12-04)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V10)).toBe(
+      '55dd250be1456fe03c075c3fc7a4bc4d634d63c8620ef4661dbde9dd2ff3077b',
+    );
+  });
+
+  it('keeps v9 outside the playlist layout, and lists the standard letters', () => {
+    const outside = (text: string) =>
+      text.replace(/\n\n# Playlist layout[\s\S]*?\n\n# Tools/, '\n\n# Tools');
+    expect(outside(SYSTEM_V10)).toBe(outside(SYSTEM_V9));
+    for (const [letter, type] of Object.entries(CLIP_TYPES))
+      expect(SYSTEM_V10).toMatch(new RegExp(`\\| \`${letter}\` \\| ${type.name}:`));
+    expect(SYSTEM_V10).toContain('Never point `clips` at a separate variable');
+    expect(SYSTEM_V10).toContain("Keep the file's clip letters");
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V10.length + toolChars) / 4).toBeLessThan(8000);
+  });
+
+  it('check 29 needs inline clips, standard letters and single-letter steps on new playlists', async () => {
+    const fixtures = loadFixtures();
+    const newTrack = fixtures.find((f) => f.id === 'agent-playlist-new')!;
+    const edit = fixtures.find((f) => f.id === 'agent-playlist-edit')!;
+    const score = (fixture: typeof newTrack, reply: string, version = 'v10') =>
+      scoreOutput(fixture, reply, { catalog: loadCatalog(), version });
+    const ref = referenceOf(newTrack, 'v10');
+    expect((await score(newTrack, ref)).playlist?.standard).toBe(true);
+    // A non-standard letter.
+    const letter = ref
+      .replace('x: bassLine', 'q: bassLine')
+      .replace('- - - - x x x x', '- - - - q q q q');
+    expect((await score(newTrack, letter)).playlist?.standard).toBe(false);
+    expect((await score(newTrack, letter, 'v9')).playlist?.standard).toBeNull();
+    // A step that isn't one of its lane's letters.
+    const group = ref.replace('- - - - x x x x', '- - - - x x x [x x]');
+    expect((await score(newTrack, group)).playlist?.standard).toBe(false);
+    // Edits keep the file's letters: not scored.
+    expect((await score(edit, referenceOf(edit, 'v10'))).playlist?.standard).toBeNull();
+  });
+});
+
+describe('SYSTEM_V11 (the educational playground)', () => {
+  it('is pinned: any change needs a new version', () => {
+    expect(sha256(SYSTEM_V11)).toBe(
+      '8267ee19cc99bf0c778f6f5a385206d4b778f0e71db784eb5459e03ce0900e99',
+    );
+  });
+
+  it('stays under the prompt budget with the tools', () => {
+    const toolChars = JSON.stringify(TOOL_DEFINITIONS).length;
+    expect((SYSTEM_V11.length + toolChars) / 4).toBeLessThan(8000);
   });
 });
 
@@ -690,25 +967,31 @@ describe('agent request (v3, #54)', () => {
     currentCode: 's("bd*4")',
   };
 
-  it('uses the v2 conversation messages with the agent version (v5 by default, v4 on request)', () => {
+  it('uses the v2 conversation messages with the agent version (v10 by default, v9 on request)', () => {
     const { request, trimmed } = buildAgentRequest(input);
     const chat = buildChatMessages(input);
-    expect(AGENT_PROMPT_VERSION).toBe('v5');
+    expect(AGENT_PROMPT_VERSION).toBe('v10');
     expect(request).toEqual({ promptVersion: AGENT_PROMPT_VERSION, messages: chat.messages });
     expect(trimmed).toBe(chat.trimmed);
     expect(AiMessagesRequest.parse(request)).toEqual(request);
-    expect(buildAgentRequest(input, 'v4').request).toEqual({
-      promptVersion: 'v4',
+    expect(buildAgentRequest(input, 'v9').request).toEqual({
+      promptVersion: 'v9',
       messages: chat.messages,
     });
   });
 
-  it('v4 and v5 get the same tools, model and limits as v3, each with its own system prompt', () => {
+  it('v4 to v11 get the same tools, model and limits as v3, each with its own system prompt', () => {
     const { request } = buildAgentRequest(input);
     const v3 = buildProviderRequest({ ...request, promptVersion: 'v3' });
     for (const [version, text] of [
       ['v4', SYSTEM_V4],
       ['v5', SYSTEM_V5],
+      ['v6', SYSTEM_V6],
+      ['v7', SYSTEM_V7],
+      ['v8', SYSTEM_V8],
+      ['v9', SYSTEM_V9],
+      ['v10', SYSTEM_V10],
+      ['v11', SYSTEM_V11],
     ] as const) {
       const provider = buildProviderRequest({ ...request, promptVersion: version });
       expect({ ...provider, system: null }).toEqual({ ...v3, system: null });
@@ -730,7 +1013,7 @@ describe('agent request (v3, #54)', () => {
       fallbacks: 'default',
       tools: TOOL_DEFINITIONS,
       tool_choice: { type: 'auto' },
-      system: [{ type: 'text', text: SYSTEM_V5, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: SYSTEM_V10, cache_control: { type: 'ephemeral' } }],
       messages: request.messages,
     });
     expect(buildProviderRequest({ ...request, promptVersion: 'v3' }).system).toEqual([
@@ -764,9 +1047,16 @@ describe('agent eval fixtures and checks (#54, A19)', () => {
       'agent-docs-question',
       'agent-drums-backbeat',
       'agent-drums-house',
+      'agent-explain-no-repeat',
+      'agent-explain-question-then-change',
+      'agent-explain-removal',
+      'agent-explain-replace',
       'agent-harmony-251',
       'agent-keep-sounds',
       'agent-melody-over-chords',
+      'agent-playlist-edit',
+      'agent-playlist-merge',
+      'agent-playlist-new',
       'agent-reuse-track',
       'agent-song-adapt',
       'agent-standard-add-pianoroll',
@@ -939,5 +1229,16 @@ describe('eval report', () => {
     expect(md).toContain('| Tools | Credit | Clean | Catalogue | Key | Groove |');
     expect(md).toContain('2 lookups');
     expect(md).toContain(`| ${f.id} #2 |`);
+  });
+
+  it('shows failing check-21 quotes in the Explained cell (#192 Q8)', async () => {
+    const f = loadFixtures().find((x) => x.id === 'agent-explain-replace')!;
+    const reply = referenceOf(f, 'v8').replace('Replaced', 'Swung');
+    const score = await scoreOutput(f, reply, { catalog: loadCatalog(), version: 'v8' });
+    const quotes = score.explain!.failingQuotes;
+    expect(quotes.length).toBeGreaterThan(0);
+    const md = report([{ fixture: f, version: 'v8', score, stopReason: null, seconds: 0 }], true);
+    const row = md.split('\n').find((l) => l.startsWith(`| ${f.id} |`))!;
+    expect(row).toContain(`quote(s) not in the file: «${quotes[0]}»`);
   });
 });

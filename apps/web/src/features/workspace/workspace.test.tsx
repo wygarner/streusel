@@ -561,6 +561,63 @@ describe('Reference tab (#88)', () => {
   });
 });
 
+describe('Hover docs (#178)', () => {
+  // Ctrl held through both keys: jsdom's modifier keydowns carry no keyCode, which CodeMirror's chord
+  // prefix needs to skip them. In a browser, releasing Ctrl between the keys works too.
+  const chordAt = async (user: ReturnType<typeof userEvent.setup>, pos: number) => {
+    act(() => view().dispatch({ selection: { anchor: pos } }));
+    view().focus();
+    await user.keyboard('{Control>}ki{/Control}');
+  };
+
+  it('has a toolbar toggle, on by default and remembered, that leaves the file alone', async () => {
+    fakeApi({});
+    const user = renderApp();
+    setDoc('note("c")');
+    const toggle = screen.getByRole('button', { name: 'Hover docs' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem(STORAGE_KEYS.hoverDocs)).toBe('0');
+    expect(doc()).toBe('note("c")');
+    // The keyboard shortcut still shows the card with the toggle off.
+    await chordAt(user, 1);
+    expect(
+      await screen.findByRole('dialog', { name: 'note documentation' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await user.click(toggle);
+    expect(localStorage.getItem(STORAGE_KEYS.hoverDocs)).toBe('1');
+    localStorage.removeItem(STORAGE_KEYS.hoverDocs);
+  });
+
+  it('Open in Reference shows the hidden panel at the function, and Back returns', async () => {
+    fakeApi({});
+    const user = renderApp();
+    await user.click(screen.getByRole('button', { name: 'Side panel' }));
+    expect(screen.getByRole('button', { name: 'Side panel' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    setDoc('s("bd").lpf(800)');
+    await chordAt(user, 9);
+    await user.click(
+      await screen.findByRole('button', { name: 'Open in Reference' }, { timeout: 5000 }),
+    );
+    expect(screen.getByRole('button', { name: 'Side panel' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(tab('Reference')).toHaveAttribute('aria-selected', 'true');
+    expect(
+      await within(panel()).findByRole('heading', { name: 'lpf', level: 3 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('hover-docs')).not.toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Back' }));
+    expect(within(panel()).getByLabelText('Search functions')).toBeInTheDocument();
+    localStorage.removeItem(STORAGE_KEYS.createPanelOpen);
+  });
+});
+
 describe('Keys drawer (#100)', () => {
   const toggle = () => screen.getByRole('button', { name: 'Keys' });
 

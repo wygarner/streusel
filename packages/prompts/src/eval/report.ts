@@ -10,6 +10,7 @@ import {
 } from '../index.js';
 import { EVAL_CYCLES } from './checks.js';
 import { isAgent, isChat, isConversation, type Fixture } from './fixtures.js';
+import { explanationPassed } from './explain.js';
 import { scorePassed, type Score } from './score.js';
 
 export interface Row {
@@ -29,8 +30,8 @@ export interface Row {
 const mark = (v: boolean | null) => (v === null ? '–' : v ? '✅' : '❌');
 
 /**
- * The prompt versions a fixture is scored against: v1 for new/edit; v2 and every agent version (v3,
- * v4) for chat fixtures; the agent versions for agent fixtures, so v4 is compared with v3 (#68).
+ * The prompt versions a fixture is scored against: v1 for new/edit; v2 and every agent version
+ * for chat fixtures; the agent versions for agent fixtures, so the last two are compared.
  */
 export const versionsOf = (f: Fixture): string[] =>
   isAgent(f)
@@ -43,8 +44,23 @@ export const versionsOf = (f: Fixture): string[] =>
  * One section per prompt version, each with its own pass rate, so versions are never averaged
  * together (task brief A19). Versions appear in order (v1, v2, v3).
  */
+/** Max characters of a failing quote shown in the report (#192 Q8). */
+export const QUOTE_CELL_MAX = 60;
+
+/**
+ * A failing check-21 quote as a table-safe cell fragment (#192 Q8): truncated to 60 characters, with
+ * `|`, backticks and line breaks escaped. Eval report only; fixtures are synthetic.
+ */
+export function cellQuote(q: string): string {
+  const cut = q.length > QUOTE_CELL_MAX ? `${q.slice(0, QUOTE_CELL_MAX)}…` : q;
+  return `«${cut.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/`/g, '\\`').replace(/\r?\n/g, '\\n')}»`;
+}
+
 export function report(rows: Row[], dryRun: boolean): string {
-  const versions = [...new Set(rows.map((r) => r.version))].sort();
+  // By number, so v10 comes after v9.
+  const versions = [...new Set(rows.map((r) => r.version))].sort(
+    (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
+  );
   const lines = [
     `## Prompt eval${dryRun ? ' (dry run: reference outputs)' : ''}`,
     '',
@@ -82,6 +98,13 @@ function versionTable(version: string, rows: Row[]): string[] {
   if (standardCols) head.push('Standard', 'Colours', 'Sliders', 'Style kept');
   const rollCol = rows.some((r) => r.score?.check && r.score.check.labelledRoll !== null);
   if (rollCol) head.push('Labelled roll');
+  const editCol = rows.some((r) => r.score && r.score.targeted !== null);
+  if (editCol) head.push('Targeted');
+  const explainCol = rows.some((r) => r.score?.explain);
+  if (explainCol) head.push('Explained');
+  const playlistCol = rows.some((r) => r.score?.playlist);
+  if (playlistCol)
+    head.push('One playlist', 'MARK order', 'Playable layout', 'Edit kept', 'Standard clips');
   head.push('Notes');
   lines.push(`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`);
   for (const r of rows) {
@@ -105,10 +128,13 @@ function versionTable(version: string, rows: Row[]): string[] {
       c?.missingHits.length ? `missing hits ${c.missingHits.join(', ')}` : '',
       c?.standardFailures.length ? `standard: ${c.standardFailures.join(', ')}` : '',
       c?.sliderCount ? `${c.sliderCount} sliders` : '',
+      r.score?.playlist?.outside?.length
+        ? `changed outside the playlist: ${r.score.playlist.outside.join(', ')}`
+        : '',
       r.score?.file === false
         ? isConversation(r.fixture) && r.fixture.expectFile
-          ? 'no file block'
-          : 'unexpected file block'
+          ? 'no file change'
+          : 'unexpected file change'
         : '',
       (r.error ?? c?.error ?? '').slice(0, 120).replace(/\|/g, '\\|').replace(/\n/g, ' '),
       `${r.seconds}s`,
@@ -140,6 +166,27 @@ function versionTable(version: string, rows: Row[]): string[] {
     if (standardCols)
       cells.push(opt(c?.standard), opt(c?.colors), opt(c?.sliders), opt(c?.keptStyle));
     if (rollCol) cells.push(opt(c?.labelledRoll));
+    if (editCol) cells.push(mark(r.score?.targeted ?? null));
+    if (explainCol) {
+      const e = r.score?.explain;
+      cells.push(
+        e
+          ? `${mark(explanationPassed(e))}${e.failures.length ? ` ${e.failures.join(', ')}` : ''}${
+              e.failingQuotes.length ? `: ${e.failingQuotes.map(cellQuote).join(' · ')}` : ''
+            }`
+          : '–',
+      );
+    }
+    if (playlistCol) {
+      const p = r.score?.playlist;
+      cells.push(
+        p ? mark(p.one) : '–',
+        p ? mark(p.order) : '–',
+        p ? mark(p.playable) : '–',
+        p ? mark(p.targeted) : '–',
+        p ? mark(p.standard) : '–',
+      );
+    }
     cells.push(notes);
     lines.push(`| ${cells.join(' | ')} |`);
   }

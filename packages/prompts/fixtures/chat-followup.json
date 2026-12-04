@@ -20,5 +20,9 @@
     "instruments": ["hh"],
     "keepInstruments": ["bd", "cp"]
   },
-  "reference": "Doubled the hi-hats to sixteenths with some accents, and left the kick and your clap untouched.\n<file>\nsetcps(128/60/4)\n\nstack(\n  s(\"bd*4\"),\n  // my clap\n  s(\"~ cp\").gain(0.7),\n  s(\"hh*16\").gain(\"0.4 0.6\"),\n)\n</file>"
+  "reference": "Doubled the hi-hats to sixteenths with some accents, and left the kick and your clap untouched.\n<file>\nsetcps(128/60/4)\n\nstack(\n  s(\"bd*4\"),\n  // my clap\n  s(\"~ cp\").gain(0.7),\n  s(\"hh*16\").gain(\"0.4 0.6\"),\n)\n</file>",
+  "targeted": true,
+  "editReference": "Doubled the hi-hats to sixteenths with some accents, and left the kick and your clap untouched.\n<edit>\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"hh*16\").gain(\"0.4 0.6\"),\n</new>\n</edit>",
+  "explain": true,
+  "explainReference": "Doubled the hi-hats to sixteenths with accents, and left the kick and your clap untouched.\n\n`s(\"hh*16\")` — `*16` repeats the hat 16 times per cycle. `.gain(\"0.4 0.6\")` — a pattern as an argument: the gain alternates quiet and loud, which accents every other hat.\n<edit label=\"hi-hats\">\n<old>\n  s(\"[~ hh]*4\").gain(0.6),\n</old>\n<new>\n  s(\"hh*16\").gain(\"0.4 0.6\"),\n</new>\n</edit>"
 }

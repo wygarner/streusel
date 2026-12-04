@@ -17,6 +17,8 @@ export const STORAGE_KEYS = {
    * UI preferences only: never notes, takes or code (#100).
    */
   keysSettings: 'streusel.keysSettings',
+  /** Create's editor hover docs on ('1') or off ('0'); anything else is on. A UI preference (#178). */
+  hoverDocs: 'streusel.hoverDocs',
 } as const;
 
 /**

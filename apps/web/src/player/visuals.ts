@@ -6,6 +6,7 @@ import * as core from '@strudel/core';
 import * as draw from '@strudel/draw';
 import { registerWidgetType } from '@strudel/transpiler';
 import { STRUDEL_VISUALS } from '@streusel/shared';
+import { looped } from './loop';
 import { MAX_SLIDERS, SliderSpec, type SliderId } from '../protocol/player';
 
 /** The most inline (`._pianoroll()`) visuals drawn at once; each gets an equal-height row. */
@@ -25,6 +26,33 @@ let inlineRows: string[] = [];
 let warnedRows = false;
 const sliderValues = new Map<string, number>();
 const knownSliders = new Set<string>();
+/** The evaluation's `.draw()` calls by animation id, to re-run after a seek (#173). */
+const draws = new Map<unknown, () => void>();
+
+/** Records each `.draw()` (piano rolls and scopes use it), then calls through. */
+function recordDraws(): void {
+  const original = proto.draw;
+  if (typeof original !== 'function') return;
+  proto.draw = function (this: core.Pattern, ...args: unknown[]) {
+    const id = (args[1] as { id?: unknown } | undefined)?.id ?? 1;
+    // It queries the pattern itself, so it needs the loop too. Returns the pattern as it was.
+    const view = looped(this);
+    const run = () => void original.apply(view, args);
+    run();
+    draws.set(id, run);
+    return this;
+  };
+}
+
+/** Pause: stops animations and keeps the last frame on screen. */
+export function freezeVisuals(): void {
+  draw.cleanupDraw(false);
+}
+
+/** After the position jumped: each visual drops what was ahead and fetches what is ahead now. */
+export function redrawVisuals(): void {
+  for (const run of draws.values()) run();
+}
 
 /** Marks that the code being evaluated draws something, then calls through. */
 function track(name: string): void {
@@ -107,6 +135,7 @@ export function sliderWithID(id: unknown, value: unknown): unknown {
 
 /** Called once at startup, before `evalScope`. */
 export function setupVisuals(): Record<string, unknown> {
+  recordDraws();
   for (const name of [...STRUDEL_VISUALS, 'draw', 'onPaint', 'wordfall', 'fscope', 'tscope'])
     track(name);
   for (const name of STRUDEL_VISUALS) {
@@ -143,6 +172,7 @@ export function createDrawer(onFrame?: (haps: unknown[], time: number) => void):
 /** Before each evaluation: stop animations but keep the last frame, so an error leaves it frozen. */
 export function beforeEvaluate(): void {
   visualUsed = false;
+  draws.clear();
   draw.cleanupDraw(false);
   removeRows();
 }
@@ -180,6 +210,7 @@ export function setSlider(sliderId: SliderId, value: number): void {
 }
 
 export function clearVisuals(): void {
+  draws.clear();
   draw.cleanupDraw(true);
   removeRows();
 }

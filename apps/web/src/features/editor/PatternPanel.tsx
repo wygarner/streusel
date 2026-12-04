@@ -1,5 +1,6 @@
 import type { TrackClock } from '@streusel/pattern-gen';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -18,9 +19,12 @@ import {
 } from '../../components/ui/resizable';
 import { downloadCode } from '../../lib/download';
 import { PlayerFrame } from '../player/PlayerFrame';
+import { barOf, sectionAt, type SongMap } from '../player/songMap';
 import { useDockRect } from '../player/useDockRect';
 import { usePlayer } from '../player/usePlayer';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
+import { muteLanes, sameLength } from './playlist-mute';
+import { useIsDesktop } from '../workspace/useIsDesktop';
 
 export { DOWNLOAD_NAME } from '../../lib/download';
 
@@ -48,6 +52,8 @@ export function PatternPanel({
   playDisabledReason,
   onVisualChange,
   visualSlot = null,
+  hoverDocs,
+  onOpenReference,
 }: {
   code: string;
   onCodeChange: (code: string) => void;
@@ -91,6 +97,10 @@ export function PatternPanel({
   };
   /** Shown under the editor (and drawer), above this player: e.g. another player's frame. */
   below?: ReactNode;
+  /** Pointer hover docs in the editor (#178); the keyboard shortcut works either way. */
+  hoverDocs?: boolean;
+  /** Opens a function in the Reference tab, from a hover docs card (#178). */
+  onOpenReference?: (name: string) => void;
   /** When set, Play is disabled and this says why (e.g. while Keys records, #100). */
   playDisabledReason?: string;
   /** Told whether a visual is showing (it isn't while the frame asks for a click to start audio). */
@@ -102,13 +112,27 @@ export function PatternPanel({
     frameRef,
     status,
     play,
+    pause,
+    seek,
+    setLoop,
+    position,
+    mode,
+    held,
     stop,
     visual,
     sliders,
     setSlider,
     subscribeHighlights,
     trackClock,
+    audition,
+    auditionError,
+    playAudition,
+    pauseAudition,
+    setAuditionLoop,
+    stopAudition,
   } = usePlayer();
+  // The lane card's Loop (#219): off at first, kept while Create is open, never stored.
+  const [auditionLoop, setAuditionLoopState] = useState(false);
   const showingVisual = visual && status.kind !== 'audio_blocked';
   useLayoutEffect(() => onVisualChange?.(showingVisual), [showingVisual, onVisualChange]);
   const dock = useDockRect(visualSlot);
@@ -151,6 +175,83 @@ export function PatternPanel({
     wasActive.current = active;
   }, [active, stop]);
 
+  // Lanes muted in the playlist (session only): they play as rests. Play, Resume and Update send the
+  // muted code, mapped back to the document so highlights and sliders still line up.
+  const [mutes, setMutes] = useState<readonly string[]>([]);
+  const playTrack = useCallback(
+    (text: string) => {
+      const muted = muteLanes(text, mutes);
+      play(muted, muted === text ? undefined : { doc: text, toDoc: sameLength(text) });
+    },
+    [mutes, play],
+  );
+  // Muting while the track plays applies at once, as Update does.
+  const lastMutes = useRef(mutes);
+  useEffect(() => {
+    if (lastMutes.current === mutes) return;
+    lastMutes.current = mutes;
+    if (mode !== 'playing') return;
+    onPlay?.();
+    playTrack(code);
+    // Only a change of mutes re-sends the code; edits wait for Update as before.
+  }, [mutes]);
+
+  // The playlist section's sections and bars (#173, #221): seeking and looping happen in its header.
+  const [songMap, setSongMap] = useState<SongMap | null>(null);
+  // A song map that shrinks past a held position moves it to bar 1.
+  const mapBars = songMap?.bars ?? null;
+  const lastMapBars = useRef(mapBars);
+  useEffect(() => {
+    const before = lastMapBars.current;
+    lastMapBars.current = mapBars;
+    if (mapBars === null || mapBars === before || mode === 'playing') return;
+    const bar = before === null ? barOf(held) : barOf(held) % before;
+    if (bar >= mapBars) seek(0);
+  }, [mapBars, mode, held, seek]);
+  // Looping is the user's choice; the range is whichever section the track is in.
+  const [looping, setLooping] = useState(false);
+  const loopFor = useCallback((map: SongMap | null, bar: number) => {
+    const s = map ? sectionAt(map, bar) : undefined;
+    return s ? { start: s.start, end: s.start + s.bars } : null;
+  }, []);
+  const seekBar = (bar: number) => seek(bar, looping ? loopFor(songMap, bar) : null);
+  /** Loops the section the track is in. Past the map's last bar, it first returns to the first pass. */
+  const loopHere = useCallback(
+    (map: SongMap) => {
+      const at = barOf(position().cycle);
+      const range = loopFor(map, at % map.bars);
+      if (at < map.bars) setLoop(range);
+      else seek(at % map.bars, range);
+    },
+    [loopFor, position, seek, setLoop],
+  );
+  const toggleLoop = () => {
+    if (looping || !songMap) setLoop(null);
+    else loopHere(songMap);
+    setLooping(!looping);
+  };
+  // The sections changed under the loop (an edit while not playing, or Update). After the effect above.
+  const loopingRef = useRef(looping);
+  loopingRef.current = looping;
+  useEffect(() => {
+    if (!loopingRef.current) return;
+    if (songMap) loopHere(songMap);
+    else setLoop(null);
+  }, [songMap, loopHere, setLoop]);
+  // Open and New end a pause, a loop and a chosen start; a playing track plays on.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const loaded = useRef(resetKey);
+  useEffect(() => {
+    if (loaded.current === resetKey) return;
+    loaded.current = resetKey;
+    setLooping(false);
+    loopingRef.current = false;
+    setLoop(null);
+    if (modeRef.current === 'paused') stop();
+    else if (modeRef.current === 'stopped') seek(0);
+  }, [resetKey, stop, seek, setLoop]);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -160,15 +261,24 @@ export function PatternPanel({
     }
   };
 
-  const statusText: Record<typeof status.kind, string> = {
+  const statusText: Record<Exclude<typeof status.kind, 'audition'>, string> = {
     loading: 'Loading the player…',
     ready: 'Ready',
     starting: 'Starting…',
     playing: 'Playing',
+    paused: 'Paused',
     audio_blocked: 'Your browser needs a click inside the player to start audio.',
     error: 'The pattern has an error.',
   };
+  const statusLine =
+    status.kind === 'audition'
+      ? `${status.paused ? 'Paused' : 'Playing'} clip ${status.name}`
+      : statusText[status.kind];
+  // Where Create's Play is disabled, so is the lane card's (#219), with the same reason.
+  const auditionDisabled =
+    status.kind === 'loading' ? 'The player is loading.' : (playDisabledReason ?? null);
 
+  const desktop = useIsDesktop();
   const editor = (
     <CodeEditor
       ref={editorRef}
@@ -184,6 +294,41 @@ export function PatternPanel({
       sliders={sliders}
       onSlider={setSlider}
       highlights={subscribeHighlights}
+      hoverDocs={hoverDocs}
+      onOpenReference={onOpenReference}
+      minimap={desktop}
+      onPlaylistMap={setSongMap}
+      onMutesChange={setMutes}
+      transport={{
+        position,
+        moving: mode === 'playing',
+        looping,
+        seek: seekBar,
+        toggleLoop,
+        revision: `${resetKey ?? 0}:${mode}:${held}`,
+      }}
+      audition={{
+        state: audition,
+        error: auditionError,
+        loop: auditionLoop,
+        disabled: auditionDisabled,
+        play: (req) => {
+          onPlay?.();
+          playAudition({
+            key: req.key,
+            name: req.name,
+            code: req.code,
+            map: { toDoc: req.toDoc, doc: req.doc },
+            loop: auditionLoop,
+          });
+        },
+        pause: pauseAudition,
+        stop: stopAudition,
+        setLoop: (on) => {
+          setAuditionLoopState(on);
+          setAuditionLoop(on);
+        },
+      }}
     />
   );
 
@@ -199,15 +344,24 @@ export function PatternPanel({
           size="sm"
           onClick={() => {
             onPlay?.();
-            play(code);
+            playTrack(code);
           }}
           disabled={
             empty || status.kind === 'loading' || status.kind === 'starting' || !!playDisabledReason
           }
           title={playDisabledReason}
         >
-          {status.kind === 'playing' ? 'Update' : 'Play'}
+          {mode === 'paused'
+            ? 'Resume'
+            : mode === 'playing' || status.kind === 'playing'
+              ? 'Update'
+              : 'Play'}
         </Button>
+        {mode === 'playing' && (
+          <Button size="sm" variant="outline" onClick={pause}>
+            Pause
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={stop} disabled={status.kind === 'loading'}>
           Stop
         </Button>
@@ -221,7 +375,7 @@ export function PatternPanel({
         </Button>
         {trailing}
         <span className="ml-auto text-sm text-muted-foreground" role="status">
-          {notice ?? statusText[status.kind]}
+          {notice ?? statusLine}
         </span>
       </div>
 

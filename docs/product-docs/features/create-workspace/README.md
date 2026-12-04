@@ -1,6 +1,6 @@
 # Create workspace: full-screen editor with a side panel
 
-> **Superseded in part (implemented, [#57](https://github.com/wygarner/streusel/issues/57)):** Chat no longer uses a browser-held key or calls Anthropic from the browser: each turn goes through the local Streusel API, which holds the operator's key ([Server-managed Create AI](../server-managed-create-ai/README.md)). Streusel is localhost-only with no authentication, so statements below about the hosted instance, the operator token or a key in the browser are historical. Layout and editing behavior are unchanged.
+> **Superseded in part:** AI Chat is now the [educational playground](../create-agent/educational-playground.md). It teaches from the complete current file and offers isolated playable examples; it no longer edits the file. The direct-edit, Revert, change-mark and read-only-while-streaming requirements below are historical. The local-API key boundary from [Server-managed Create AI](../server-managed-create-ai/README.md) remains current. Layout and non-AI workspace behavior are unchanged.
 
 **Issue:** [#46](https://github.com/wygarner/streusel/issues/46)  
 **Status:** Implemented: patterns API ([#48](https://github.com/wygarner/streusel/pull/48)), chat prompt ([#49](https://github.com/wygarner/streusel/pull/49)), workspace layout and browse tabs ([#51](https://github.com/wygarner/streusel/pull/51)), the chat ([#52](https://github.com/wygarner/streusel/pull/52)), and the Sounds tab (committed to `develop`). Since #54 the chat is the Create agent with read-only lookups ([Create Agent](../create-agent/README.md)). The live prompt eval has not run yet: the repo has no `ANTHROPIC_API_KEY` secret. Product brief: [tasks/create-workspace/product-brief.md](../../../../tasks/create-workspace/product-brief.md)  
@@ -33,10 +33,11 @@ The operator writing Strudel tracks on their own local Streusel instance. They u
   - *(Assumption)* If the user expands the navigation while on Create, it stays expanded until they leave Create. The next visit to Create collapses it again.
   - At phone width the navigation already starts hidden. Nothing changes there.
 - **Editor plus panel fill the content area.** There is no page heading card and no surrounding cards. The editor and panel take all the width and height next to the navigation rail, and the page itself never scrolls. The editor and the panel each scroll on their own.
+- **Editor navigation** (#197). Comments and variable names use readable colours, `// MARK:` section headings are bold and coloured, the first line of a long definition stays pinned at the top while scrolling, and a minimap on the right (hidden at phone width) labels the headings. See [Create editor navigation](../create-editor-navigation/README.md).
   - The page still has a title for assistive technology, such as a visually hidden "Create" heading, and the document title names the page.
 - **Editor toolbar.** A compact toolbar sits above the editor. It holds every control Create has after saved tracks ship:
   - the current track's name and whether it has unsaved changes ("Untitled" when it was never saved, and "copy of an import" when that applies);
-  - **Play** and **Stop**, plus the player status;
+  - **Play** and **Stop**, plus the player status (and **Pause** and **Resume**, see [Seek bar](#seek-bar));
   - **New**, **Save**, **Copy** and **Download**;
   - **Save as pattern** (see [Patterns tab](#patterns-tab)).
 
@@ -50,6 +51,7 @@ The operator writing Strudel tracks on their own local Streusel instance. They u
 - **Tabs.**
   - The panel has four tabs in this order: **Chat, Tracks, Patterns, Imports**. They are keyboard accessible, with one tab selected at a time.
   - Switching tabs keeps each tab's state: a chat in progress, a search box's text, scroll position.
+  - In Chat, only the conversation scrolls; the message box stays below it. Sending a message and a reply finishing scroll the conversation to the bottom. It follows a reply as it streams unless the user scrolls up (#169).
   - All tabs are always visible without scrolling (#91). They share the tab bar's width and show their labels when the panel is wide enough. When it is narrower, they show icons, keeping the label as the tab's accessible name and tooltip.
   - *(Assumption)* The selected tab is kept while the app is open but is not saved across reloads.
 - **Phone width.** The editor takes the full width. The panel opens as a full-screen sheet from a toolbar control and can be dismissed. Nothing scrolls sideways.
@@ -96,6 +98,8 @@ These rules apply to the Tracks, Patterns and Imports tabs.
 
 ### Chat tab
 
+> **Proposed successor (2026-12-04):** [AI Chat educational playground](../create-agent/educational-playground.md) replaces direct file editing with clear teaching, strong citations when available, and editable, playable, loopable snippets. The behavior below records the currently implemented chat until that enhancement ships.
+
 Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own Anthropic key and the same privacy boundary ([AI-assisted track creation](../ai-assisted-track-creation/README.md)).
 
 - **Key.** With no key saved, the Chat tab explains what's needed and offers the existing add-key control. With a key saved, a clear-key control stays reachable from the tab. The key rules are unchanged.
@@ -104,7 +108,10 @@ Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own
   - With every message, the agent gets the conversation so far plus the **current contents of the file**, including any edits the user made by hand since the last turn.
   - It gets nothing else: no other tracks, patterns or imports, no track names, and no sound list beyond what the versioned prompts already contain.
 - **The agent edits the file directly.**
-  - When a reply changes the code, the new code streams into the editor as it does today, and the reply says briefly what changed.
+  - **Changes to an existing file are targeted** (#171): the agent edits only the places it needs to, and everything else, including the cursor and scroll position, stays as it is. A reply's edits apply together when it finishes, or not at all. The reply says briefly what changed.
+  - The agent writes the whole file only when it is empty, or when the user asks to start over, for a different track, or for a rework of all of it. That code streams into the editor.
+  - If the edits don't match the file, the agent gets one automatic chance to correct them. If they still don't match, or the reply is cut off, the file is unchanged and the chat says so.
+  - Where a change landed is marked in the editor and explained in Strudel syntax in the reply (#180, see [Create chat change marks and explanations](../create-chat-change-explain/README.md)).
   - The agent can also reply without changing the code, for example to answer a question about the pattern. The file is then left untouched.
 - **Starting from an empty file.** If the file is empty, the agent writes a new track. This replaces today's "new track" and "edit current pattern" modes: the user no longer picks a mode.
 - **Undo.**
@@ -207,6 +214,18 @@ Patterns are a new kind of saved item: reusable snippets of Strudel code that th
 - A track without a visual shows nothing extra, and Stop gives the space back.
 
 Brief: [tasks/visual-below-side-panel](../../../../tasks/visual-below-side-panel/product-brief.md).
+
+### Seek bar
+
+*Added 2026-12-01 (Wyatt), [#173](https://github.com/wygarner/streusel/issues/173).* A row between the toolbar and the editor shows the playing position and any named sections, and the user can seek, pause and resume. Spec: [Create seek bar](../create-seek-bar/README.md).
+
+### Hover docs
+
+*Added 2026-12-01 (Wyatt), [#178](https://github.com/wygarner/streusel/issues/178).* Resting the pointer on a Strudel function name in the editor, or pressing Ctrl/Cmd+K Ctrl/Cmd+I, shows its reference entry in a card, with a link to open it in the Reference tab. A **Hover docs** toggle in the toolbar turns pointer cards off. Spec: [Editor hover docs](../editor-hover-docs/README.md).
+
+### Find and replace
+
+*Added 2026-12-01 (Wyatt), [#187](https://github.com/wygarner/streusel/issues/187).* Cmd/Ctrl+F opens a compact find and replace widget at the top right of the editor, laid out like VS Code's. Spec: [Editor find widget](../editor-find-widget/README.md).
 
 ## Non-goals
 

@@ -307,6 +307,56 @@ describe('runAgentTurn', () => {
     expect(AiMessagesRequest.safeParse(requests[1]).success).toBe(true);
   });
 
+  describe('check (#171)', () => {
+    const final = (t: string, stop: AiStopReason = 'end_turn') => ({
+      text: t,
+      content: [text(t)],
+      stop,
+    });
+    const run = async (
+      responses: Parameters<typeof scripted>[0],
+      check: (t: string) => string | null,
+    ) => {
+      const { stream, requests } = scripted(responses);
+      const events: AgentEvent[] = [];
+      const result = await runAgentTurn({
+        request: request(),
+        stream,
+        executors: executors(),
+        check,
+        onEvent: (e) => events.push(e),
+      });
+      return { requests, events, result };
+    };
+
+    it('sends a rejected reply back once; the new reply replaces it', async () => {
+      const { requests, events, result } = await run([final('bad'), final('good')], (t) =>
+        t === 'bad' ? 'try again' : null,
+      );
+      expect(requests).toHaveLength(2);
+      expect(requests[1]!.messages.slice(-2)).toEqual([
+        { role: 'assistant', content: [text('bad')] },
+        { role: 'user', content: [text('try again')] },
+      ]);
+      expect(AiMessagesRequest.safeParse(requests[1]).success).toBe(true);
+      expect(events.map((e) => e.type)).toEqual(['text', 'restart', 'text']);
+      expect(result).toMatchObject({ text: 'good', requests: 2, usage: { outputTokens: 10 } });
+    });
+
+    it('gives up after one correction', async () => {
+      const { requests, result } = await run([final('bad'), final('worse')], () => 'try again');
+      expect(requests).toHaveLength(2);
+      expect(result.text).toBe('worse');
+    });
+
+    it('does not correct a refusal or a cut-off reply', async () => {
+      for (const stop of ['refusal', 'max_tokens'] as const) {
+        const { requests } = await run([final('bad', stop)], () => 'try again');
+        expect(requests).toHaveLength(1);
+      }
+    });
+  });
+
   it('never re-sends earlier turns’ lookups: history is text only (A9)', () => {
     const { request: r } = buildAgentRequest({
       turns: [
@@ -316,7 +366,7 @@ describe('runAgentTurn', () => {
       message: 'louder',
       currentCode: '',
     });
-    expect(r.promptVersion).toBe('v5');
+    expect(r.promptVersion).toBe('v10');
     expect(r.messages.flatMap((m: AiMessage) => m.content.map((b) => b.type))).toEqual([
       'text',
       'text',

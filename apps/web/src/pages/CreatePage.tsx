@@ -1,5 +1,5 @@
 import type { TrackClock } from '@streusel/pattern-gen';
-import { PanelRightClose, PanelRightOpen, Piano } from 'lucide-react';
+import { BookOpenText, PanelRightClose, PanelRightOpen, Piano } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/button';
 import {
@@ -23,7 +23,8 @@ import { PlayerFrame, VISUAL_HEIGHT } from '../features/player/PlayerFrame';
 import { SoundCatalogProvider, useSoundCatalog } from '../features/sounds/useSoundCatalog';
 import type { Tracks } from '../features/tracks/useTracks';
 import { PanelSheet } from '../features/workspace/PanelSheet';
-import { SidePanel } from '../features/workspace/SidePanel';
+import { SidePanel, type SidePanelHandle } from '../features/workspace/SidePanel';
+import { useHoverDocsPref } from '../features/workspace/useHoverDocsPref';
 import { useIsDesktop } from '../features/workspace/useIsDesktop';
 import { PANEL_MAX, usePanelPrefs } from '../features/workspace/usePanelPrefs';
 import { useConfirm } from '../features/tracks/useConfirm';
@@ -127,6 +128,19 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   const getCode = useCallback(() => codeRef.current, []);
   const sounds = useSoundCatalog();
   const { waitForCatalog, markNeeded } = sounds;
+  // Create's track, panel previews and teaching examples own separate opaque-origin players. These
+  // refs coordinate them so a user action starts only one source at a time.
+  const stopCreateRef = useRef<(() => void) | null>(null);
+  const stopSoundsRef = useRef<(() => void) | null>(null);
+  const stopExamplesRef = useRef<(() => void) | null>(null);
+  const stopTrackAndExamples = useCallback(() => {
+    stopCreateRef.current?.();
+    stopExamplesRef.current?.();
+  }, []);
+  const beforeExamplePlay = useCallback(() => {
+    stopCreateRef.current?.();
+    stopSoundsRef.current?.();
+  }, []);
   // The Keys drawer (#100) plays through the preview-only sound player, so opening it mounts that.
   const keysPrefs = useKeysPrefs();
   const [keysPendingClip, setKeysPendingClip] = useState(false);
@@ -150,30 +164,41 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
   useEffect(() => {
     if (keysPrefs.open) markNeeded();
   }, [keysPrefs.open, markNeeded]);
-  const conversation = useChat({ editor, getCode, catalog: waitForCatalog });
+  const conversation = useChat({ getCode, catalog: waitForCatalog });
   const clearChat = conversation.clear;
   const firstLoad = useRef(tracks.loadId);
   useEffect(() => {
     if (tracks.loadId !== firstLoad.current) clearChat();
   }, [tracks.loadId, clearChat]);
 
-  const chat = <ChatTab chat={conversation} active={active} />;
-
-  // One sound at a time between Create's player and the Sounds tab's preview player.
-  const stopCreateRef = useRef<(() => void) | null>(null);
-  const stopSoundsRef = useRef<(() => void) | null>(null);
-  const stopCreate = useCallback(() => stopCreateRef.current?.(), []);
+  const chat = (
+    <ChatTab
+      chat={conversation}
+      active={active}
+      beforeExamplePlay={beforeExamplePlay}
+      stopRef={stopExamplesRef}
+    />
+  );
   // Where Create's playing track is, for Keys' clip alignment (#119).
   const createClockRef = useRef<(() => TrackClock | null) | null>(null);
   const trackClock = useCallback(() => createClockRef.current?.() ?? null, []);
+  // Editor hover docs (#178): the toolbar toggle, and Open in Reference from a card.
+  const hoverDocs = useHoverDocsPref();
+  const sidePanelRef = useRef<SidePanelHandle>(null);
+  const openReference = (name: string) => {
+    if (desktop) prefs.setOpen(true);
+    else setSheetOpen(true);
+    sidePanelRef.current?.showReference(name);
+  };
   const sidePanel = (
     <SidePanel
+      ref={sidePanelRef}
       tracks={tracks}
       editor={editor}
       visible={active && panelShown}
       hasSelection={hasSelection}
       chat={chat}
-      stopCreate={stopCreate}
+      stopCreate={stopTrackAndExamples}
       stopSounds={stopSoundsRef}
     />
   );
@@ -186,11 +211,16 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
       editorRef={editor}
       resetKey={tracks.loadId}
       onSelectionChange={setHasSelection}
-      onPlay={() => stopSoundsRef.current?.()}
+      onPlay={() => {
+        stopSoundsRef.current?.();
+        stopExamplesRef.current?.();
+      }}
       stopRef={stopCreateRef}
       clockRef={createClockRef}
       onVisualChange={setVisual}
       visualSlot={visualSlot}
+      hoverDocs={hoverDocs.on}
+      onOpenReference={openReference}
       drawer={{
         id: KEYS_ID,
         label: 'Keys drawer',
@@ -211,7 +241,7 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               active={active && keysPrefs.open}
               code={code}
               insert={(text) => editor.current?.insert(text)}
-              stopCreate={stopCreate}
+              stopCreate={stopTrackAndExamples}
               savePattern={tracks.savePattern}
               trackClock={trackClock}
               onPendingClip={setKeysPendingClip}
@@ -277,6 +307,17 @@ function CreateWorkspace({ active, tracks }: { active: boolean; tracks: Tracks }
               ? 'Saves the selected code to Patterns.'
               : 'Select code in the editor first.'}
           </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={cn('size-8 px-0', hoverDocs.on && 'bg-muted')}
+            aria-label="Hover docs"
+            aria-pressed={hoverDocs.on}
+            title={hoverDocs.on ? 'Hover docs: on' : 'Hover docs: off'}
+            onClick={() => hoverDocs.setOn(!hoverDocs.on)}
+          >
+            <BookOpenText className="size-5" aria-hidden />
+          </Button>
           <Button
             size="sm"
             variant={keysPrefs.open ? 'default' : 'outline'}

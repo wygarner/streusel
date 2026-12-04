@@ -344,3 +344,49 @@ describe('Keys clip messages (#119)', () => {
     expect(PlayerToParent.parse({ ...clock, code: 'evil()' })).not.toHaveProperty('code');
   });
 });
+
+describe('transport messages (#173)', () => {
+  const ok = (m: object) => ParentToPlayer.safeParse({ v: 1, ...m }).success;
+  it('bounds cycles', () => {
+    expect(ok({ type: 'pause' })).toBe(true);
+    expect(ok({ type: 'seek', cycle: 60, loop: null })).toBe(true);
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', from: 1.5 })).toBe(true);
+    for (const cycle of [-1, NaN, Infinity, MAX_CLOCK_CYCLE + 1, '4']) {
+      expect(ok({ type: 'seek', cycle, loop: null })).toBe(false);
+      expect(ok({ type: 'evaluate', id: 'e1', code: '', from: cycle })).toBe(false);
+      expect(PlayerToParent.safeParse({ v: 1, type: 'paused', id: 'e1', cycle }).success).toBe(
+        false,
+      );
+    }
+    expect(PlayerToParent.safeParse({ v: 1, type: 'paused', id: 'e1', cycle: 2.5 }).success).toBe(
+      true,
+    );
+  });
+  it('bounds until (#219), on evaluate and on loop, where null clears it', () => {
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', from: 0.5, until: 1 })).toBe(true);
+    expect(ok({ type: 'loop', loop: { start: 0, end: 1 }, until: 3 })).toBe(true);
+    expect(ok({ type: 'loop', loop: { start: 0, end: 1 }, until: null })).toBe(true);
+    expect(ok({ type: 'loop', loop: null })).toBe(true);
+    expect(ok({ type: 'evaluate', id: 'e1', code: '', until: null })).toBe(false);
+    for (const until of [-1, NaN, Infinity, MAX_CLOCK_CYCLE + 1, '1']) {
+      expect(ok({ type: 'evaluate', id: 'e1', code: '', until })).toBe(false);
+      expect(ok({ type: 'loop', loop: null, until })).toBe(false);
+    }
+  });
+  it('bounds loops', () => {
+    for (const type of ['loop', 'seek'] as const) {
+      const send = (loop: unknown) => ok({ type, loop, cycle: 0 });
+      expect(send(null)).toBe(true);
+      expect(send({ start: 60, end: 80 })).toBe(true);
+      for (const bad of [
+        undefined,
+        { start: 4, end: 4 },
+        { start: 8, end: 4 },
+        { start: -1, end: 4 },
+        { start: 0.5, end: 4 },
+        { start: 0, end: MAX_CLOCK_CYCLE + 1 },
+      ])
+        expect(send(bad)).toBe(false);
+    }
+  });
+});

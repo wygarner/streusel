@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   listFunctions,
+  lookupFunction,
   OTHER_TOPIC,
   resolveFunction,
   searchFunctions,
@@ -62,5 +63,26 @@ describe('searchFunctions', () => {
     expect(hits.length).toBe(REFERENCE_SEARCH_LIMIT);
     expect(new Set(hits).size).toBe(hits.length);
     expect(hits.every((n) => resolveFunction(n) === n)).toBe(true);
+  });
+});
+
+describe('lookupFunction (#178)', () => {
+  it('finds the visible function for a name, with no synonym', () => {
+    expect(lookupFunction('lpf')).toMatchObject({ fn: { name: 'lpf' }, synonym: null });
+    expect(lookupFunction('.LPF')).toMatchObject({ fn: { name: 'lpf' }, synonym: null });
+  });
+
+  it('reports a synonym as written and returns the main function', () => {
+    expect(lookupFunction('cutoff')).toMatchObject({ fn: { name: 'lpf' }, synonym: 'cutoff' });
+  });
+
+  it('returns null for unknown words and hidden or internal entries', () => {
+    expect(lookupFunction('myBeat')).toBeNull();
+    expect(lookupFunction('_euclidRot')).toBeNull();
+    expect(lookupFunction('')).toBeNull();
+  });
+
+  it("prefers a real name over another function's synonym", () => {
+    for (const f of listFunctions()) expect(lookupFunction(f.name)!.fn.name).toBe(f.name);
   });
 });

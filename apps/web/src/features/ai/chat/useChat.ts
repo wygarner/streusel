@@ -1,56 +1,47 @@
-import { parseChatReply, type ChatTurn, type ToolInput } from '@streusel/prompts';
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import {
+  parseTeachingReply,
+  type TeachingExample,
+  type TeachingTurn,
+  type ToolInput,
+} from '@streusel/prompts';
+import { useCallback, useRef, useState } from 'react';
 import type { CatalogGroup } from '../../../protocol/player';
-import type { EditorHandle } from '../../editor/CodeEditor';
 import { activityLabel, failureLabel, type Activity } from '../agent/activity';
 import { createExecutors } from '../agent/executors';
 import { GenerationError, streamAgentTurn, type GenerationFailure } from '../generate';
+
+export interface ChatExample extends TeachingExample {
+  /** Stable only for this in-memory conversation; never sent to the provider. */
+  id: string;
+}
 
 export interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
   text: string;
-  /** Assistant only: the reply replaced the file. */
-  changedFile: boolean;
-  /** Assistant only: still streaming. */
+  examples?: ChatExample[];
   streaming?: boolean;
-  /** Assistant only: the output limit cut the reply (and maybe the file) off. */
-  truncated?: boolean;
-  /** Assistant only: the user pressed Stop; the file was put back. Not sent as context. */
   stopped?: boolean;
-  /** Assistant only: one line per lookup (#54 A17). Shown only; never sent back or stored. */
+  /** Shown only; never sent back or stored. */
   activity?: Activity[];
 }
 
-/** The latest AI change: what Revert puts back. */
-interface LastChange {
-  messageId: number;
-  before: string;
-}
-
 /**
- * The Create chat (#46, task brief C14–C16). The conversation lives only in this hook's memory: it
- * is never stored and is cleared by New, Open, Clear chat or a reload. Each turn sends the conversation
- * and the editor's current file through the local Streusel API to Anthropic (#57); the API keeps
- * nothing after the request. A reply with a <file> block streams into the editor (read-only meanwhile)
- * and lands as one undo step; it never plays. The agent can look things up with read-only tools
- * (#54): sounds, saved files, the Strudel docs and example songs; each lookup shows an activity line.
+ * Create's educational AI conversation. It and its editable examples live only in React memory.
+ * Every turn sends a read-only snapshot of the complete current file through the local API; no AI
+ * output has an editor handle or any other route to mutate the track.
  */
 export function useChat({
-  editor,
   getCode,
   catalog,
 }: {
-  editor: RefObject<EditorHandle | null>;
   getCode: () => string;
-  /** The trusted sound catalogue, from the preview-only player (A10). */
   catalog: (signal?: AbortSignal) => Promise<readonly CatalogGroup[]>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<GenerationFailure | null>(null);
   const [trimmed, setTrimmed] = useState(false);
-  const [lastChange, setLastChange] = useState<LastChange | null>(null);
   const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
   const nextId = useRef(1);
@@ -58,25 +49,32 @@ export function useChat({
   messagesRef.current = messages;
 
   const update = (id: number, patch: Partial<ChatMessage>) =>
-    setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    setMessages((list) =>
+      list.map((message) => (message.id === id ? { ...message, ...patch } : message)),
+    );
 
   const send = useCallback(
     async (text: string) => {
       const message = text.trim();
       if (!message || abort.current) return;
-      const turns: ChatTurn[] = messagesRef.current
-        .filter((m) => !m.stopped && !m.streaming)
-        .map((m) =>
-          m.role === 'user'
-            ? { role: 'user', text: m.text }
-            : { role: 'assistant', text: m.text, changedFile: m.changedFile },
+      const turns: TeachingTurn[] = messagesRef.current
+        .filter((turn) => !turn.stopped && !turn.streaming)
+        .map((turn) =>
+          turn.role === 'user'
+            ? { role: 'user', text: turn.text }
+            : {
+                role: 'assistant',
+                text: turn.text,
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                examples: (turn.examples ?? []).map(({ id: _id, ...example }) => example),
+              },
         );
       const userId = nextId.current++;
       const replyId = nextId.current++;
       setMessages((list) => [
         ...list,
-        { id: userId, role: 'user', text: message, changedFile: false },
-        { id: replyId, role: 'assistant', text: '', changedFile: false, streaming: true },
+        { id: userId, role: 'user', text: message },
+        { id: replyId, role: 'assistant', text: '', examples: [], streaming: true },
       ]);
       setError(null);
       setBusy(true);
@@ -84,40 +82,26 @@ export function useChat({
       const alive = () => run.current === id;
       const controller = new AbortController();
       abort.current = controller;
-      const before = getCode();
-      let began = false;
 
       const activity: Activity[] = [];
       const inputs = new Map<string, ToolInput>();
-      const setActivity = (id: string, patch: Partial<Activity>) => {
-        const i = activity.findIndex((a) => a.id === id);
-        if (i >= 0) activity[i] = { ...activity[i]!, ...patch };
+      const setActivity = (activityId: string, patch: Partial<Activity>) => {
+        const index = activity.findIndex((item) => item.id === activityId);
+        if (index >= 0) activity[index] = { ...activity[index]!, ...patch };
         update(replyId, { activity: [...activity] });
-      };
-
-      const onText = (full: string) => {
-        if (!alive()) return;
-        const reply = parseChatReply(full);
-        update(replyId, { text: reply.message });
-        if (reply.file) {
-          if (!began) {
-            editor.current?.beginAi();
-            began = true;
-          }
-          editor.current?.streamAi(reply.file.code);
-        }
       };
 
       try {
         const result = await streamAgentTurn(
-          { turns, message, currentCode: before },
+          { turns, message, currentCode: getCode() },
           {
             executors: createExecutors({ catalog }),
             signal: controller.signal,
             onEvent: (event) => {
               if (!alive()) return;
-              if (event.type === 'text') onText(event.text);
-              else if (event.type === 'lookup-start') {
+              if (event.type === 'text') {
+                update(replyId, { text: parseTeachingReply(event.text).message });
+              } else if (event.type === 'lookup-start') {
                 inputs.set(event.id, event.input);
                 activity.push({
                   id: event.id,
@@ -126,9 +110,9 @@ export function useChat({
                   status: 'running',
                 });
                 update(replyId, { activity: [...activity] });
-              } else if (event.type === 'lookup-done') setActivity(event.id, { status: 'done' });
-              else {
-                // Category only: never the input, name, query, path or result.
+              } else if (event.type === 'lookup-done') {
+                setActivity(event.id, { status: 'done' });
+              } else {
                 console.warn('[streusel] AI lookup failed', { tool: event.tool, kind: event.kind });
                 setActivity(event.id, {
                   status: 'failed',
@@ -139,32 +123,25 @@ export function useChat({
           },
         );
         if (!alive()) return;
-        const reply = parseChatReply(result.text);
-        const code = reply.file?.code ?? '';
-        const changed = began && code.trim() !== '' && code !== before;
-        if (changed) {
-          editor.current?.commitAi(code);
-          setLastChange({ messageId: replyId, before });
-        } else if (began) {
-          editor.current?.cancelAi();
-        }
+        const reply = parseTeachingReply(result.text, true);
+        if (reply.invalid || reply.incomplete || result.truncated)
+          throw new GenerationError('invalid_reply');
         update(replyId, {
           text: reply.message,
-          changedFile: changed,
+          examples: reply.examples.map((example, index) => ({
+            ...example,
+            id: `example-${replyId}-${index + 1}`,
+          })),
           streaming: false,
-          truncated: result.truncated,
         });
         setTrimmed(result.trimmed);
-      } catch (e) {
+      } catch (caught) {
         if (!alive()) return;
-        if (began) editor.current?.cancelAi();
-        const kind = e instanceof GenerationError ? e.kind : 'api';
+        const kind = caught instanceof GenerationError ? caught.kind : 'api';
         if (kind === 'aborted') {
           update(replyId, { streaming: false, stopped: true });
         } else {
-          // The failed turn's question stays; its reply is dropped. The file is unchanged.
-          setMessages((list) => list.filter((m) => m.id !== replyId));
-          // Category only: never the message, reply, code or response body.
+          setMessages((list) => list.filter((turn) => turn.id !== replyId));
           console.warn('[streusel] AI chat failed', { kind });
           setError(kind);
         }
@@ -175,38 +152,40 @@ export function useChat({
         }
       }
     },
-    [editor, getCode, catalog],
+    [getCode, catalog],
   );
 
   const stop = useCallback(() => abort.current?.abort(), []);
 
-  /** Puts the file back to before the latest AI change, as its own undo step. */
-  const revert = useCallback(() => {
-    if (!lastChange || editor.current?.editedSinceLastAi()) return;
-    editor.current?.replace(lastChange.before);
-    setLastChange(null);
-  }, [editor, lastChange]);
-
-  /** Ends the conversation: stops a reply in progress (its partial change is undone) and forgets it. */
+  /** Ends the conversation and forgets all examples and edits. */
   const clear = useCallback(() => {
     run.current++;
     if (abort.current) {
       abort.current.abort();
       abort.current = null;
-      editor.current?.cancelAi();
     }
     setMessages([]);
     setBusy(false);
     setError(null);
     setTrimmed(false);
-    setLastChange(null);
-  }, [editor]);
+  }, []);
 
-  /** Revert is offered only for the latest AI change, and only until the user edits by hand. */
-  const canRevert = (messageId: number) =>
-    !busy && lastChange?.messageId === messageId && !editor.current?.editedSinceLastAi();
+  const updateExample = useCallback((messageId: number, exampleId: string, code: string) => {
+    setMessages((list) =>
+      list.map((message) =>
+        message.id === messageId
+          ? {
+              ...message,
+              examples: message.examples?.map((example) =>
+                example.id === exampleId ? { ...example, code } : example,
+              ),
+            }
+          : message,
+      ),
+    );
+  }, []);
 
-  return { messages, busy, error, trimmed, send, stop, revert, clear, canRevert };
+  return { messages, busy, error, trimmed, send, stop, clear, updateExample };
 }
 
 export type Chat = ReturnType<typeof useChat>;

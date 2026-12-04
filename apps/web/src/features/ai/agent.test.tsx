@@ -19,8 +19,8 @@ import {
 
 const MESSAGE = 'MESSAGE-SENTINEL use the bassline from my track Night drive';
 const BASS = 'note("<BASS-SENTINEL a1 e2>").s("sawtooth")';
-const FILE = `setcps(120/60/4)\n\nstack(\n  ${BASS},\n)\n`;
-const FINAL = `REPLY-SENTINEL Added the bassline from Night drive.\n<file>\n${FILE}</file>`;
+const FINAL =
+  'REPLY-SENTINEL The Night drive bassline outlines a repeating root-and-fifth motion. Listen for how its stable register anchors the track, then try adapting that contour in your own phrase.';
 
 function renderApp() {
   window.history.replaceState(null, '', '/create');
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe('Create agent lookups (#54)', () => {
-  it('reads a saved track with only the GETs the panel makes, and applies the reply (AC 2, 8–10)', async () => {
+  it('reads a saved track with only the GETs the panel makes and teaches without editing (AC 2, 8–10)', async () => {
     const tracks = new FakeTracks({ library: [{ name: 'Night drive', code: BASS }] });
     const { requests } = fakeApi({
       tracks,
@@ -100,9 +100,11 @@ describe('Create agent lookups (#54)', () => {
     const frames = [...document.querySelectorAll('iframe')];
     const posts = frames.map((f) => vi.spyOn(f.contentWindow!, 'postMessage'));
     const before = requests.length;
+    const codeBefore = doc();
 
     await send(user);
-    await waitFor(() => expect(doc()).toBe(FILE));
+    await screen.findByText(/REPLY-SENTINEL/);
+    expect(doc()).toBe(codeBefore);
 
     // Activity lines, as text, under the reply.
     const lines = within(lookups()!)
@@ -137,7 +139,7 @@ describe('Create agent lookups (#54)', () => {
     const last = aiBodies(requests).at(-1)!;
     const results = blocks(last).filter((b) => b.type === 'tool_result');
     expect(results.at(-1)).toMatchObject({ content: expect.stringContaining('BASS-SENTINEL') });
-    expect(last.promptVersion).toBe('v5');
+    expect(last.promptVersion).toBe('v11');
 
     // AC 9: no browser storage, no message to any player, no logging of content.
     expect(setItem).not.toHaveBeenCalled();
@@ -172,8 +174,10 @@ describe('Create agent lookups (#54)', () => {
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const user = renderApp();
+    const codeBefore = doc();
     await send(user, 'MESSAGE-SENTINEL write something like E-V-1');
-    await waitFor(() => expect(doc()).toBe(FILE));
+    await screen.findByText(/REPLY-SENTINEL/);
+    expect(doc()).toBe(codeBefore);
     const line = within(lookups()!).getByRole('listitem');
     expect(line).toHaveTextContent('Couldn’t reach the example songs');
     expect(line).toHaveAttribute('data-status', 'failed');
@@ -212,7 +216,7 @@ describe('Create agent lookups (#54)', () => {
     await screen.findByText(/Read track: Night drive/);
     const aiCount = aiBodies(requests).length;
     await user.click(screen.getByRole('button', { name: 'Stop reply' }));
-    await screen.findByText('Stopped. The file is unchanged.');
+    await screen.findByText('Stopped. Your track is unchanged.');
     expect(doc()).toBe(start);
     expect(aiBodies(requests)).toHaveLength(aiCount);
   });
