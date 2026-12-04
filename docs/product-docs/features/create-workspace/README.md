@@ -98,7 +98,7 @@ These rules apply to the Tracks, Patterns and Imports tabs.
 
 ### Chat tab
 
-> **Proposed successor (2026-12-04):** [AI Chat educational playground](../create-agent/educational-playground.md) replaces direct file editing with cited teaching and editable, playable, loopable snippets. The behavior below records the currently implemented chat until that enhancement ships.
+> **Proposed successor (2026-12-04):** [AI Chat educational playground](../create-agent/educational-playground.md) replaces direct file editing with clear teaching, strong citations when available, and editable, playable, loopable snippets. The behavior below records the currently implemented chat until that enhancement ships.
 
 Chat replaces the one-shot *Write with AI* form. It uses the same bring-your-own Anthropic key and the same privacy boundary ([AI-assisted track creation](../ai-assisted-track-creation/README.md)).
 

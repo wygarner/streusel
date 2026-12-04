@@ -11,18 +11,18 @@ status: ready for engineering
 
 AI Chat currently acts primarily as a code-changing agent. Users can receive working code without learning the music theory or Strudel concepts behind it, and the agent's direct edits make experimentation part of the user's file rather than a safe learning space.
 
-**Outcome:** AI Chat becomes an educational playground. It uses the complete current file as read-only context, teaches music theory and how to apply it in Streusel, cites its explanations, and provides small snippets the user can edit, play, stop, and loop. It never changes the current file.
+**Outcome:** AI Chat becomes an educational playground. It uses the complete current file as read-only context, teaches music theory and how to apply it in Streusel, uses strong citations when available, and provides small snippets the user can edit, play, stop, and loop. It never changes the current file.
 
 ## Scope
 
 - Reorient the agent's prompt and UI around teaching rather than file mutation.
 - Include the complete current file as read-only context on each turn.
 - Explain relevant theory, Strudel syntax, audible effect, and application to the current file.
-- Cite substantive theory and Strudel claims using approved, user-openable sources.
+- Use approved, user-openable citations when strong sources directly support an explanation; do not block an otherwise useful lesson when they do not.
 - Render focused interactive snippet cards with editable code, Play/Stop, and Loop.
 - Let follow-up teaching account for a user's edits to a snippet.
 - Preserve existing read-only lookup tools, memory-only conversation, local-API provider path, logging rules, and sandbox boundary.
-- Replace edit-oriented AI eval coverage with education, citation, snippet, non-mutation, and code-standard coverage.
+- Replace edit-oriented AI eval coverage with education, optional-citation validity, snippet, non-mutation, and code-standard coverage.
 
 ## Non-goals
 
@@ -38,13 +38,13 @@ AI Chat currently acts primarily as a code-changing agent. Users can receive wor
 1. The agent presents itself and behaves as a tutor, not an editor.
 2. Every turn uses the complete current file. The agent explains how a concept relates to that file but cannot mutate it or any editor state.
 3. Requests phrased as edits are answered with a lesson, a focused example, and application guidance; the reply never claims the file changed.
-4. Substantive theory and Strudel claims have nearby descriptive citations to approved sources. Unsupported claims are narrowed, omitted, or labelled as unsupported.
-5. A code-based lesson provides a focused interactive card containing editable Strudel code, Play/Stop, Loop, an explanation, what to listen for, application guidance, and citations.
+4. Theory and Strudel ideas are explained clearly in the agent's own words. Strong, directly relevant citations are included when available; their absence does not block the explanation, and sources are never fabricated.
+5. A code-based lesson provides a focused interactive card containing editable Strudel code, Play/Stop, Loop, an explanation, what to listen for, application guidance, and relevant citations when available.
 6. A snippet is independently playable, uses available sounds, follows applicable [Streusel formatting rules](../../docs/product-docs/features/code-standard/README.md), and never auto-plays.
 7. Playing or looping a snippet affects only that snippet. It never plays or changes the current file. Starting other audio or leaving the context ends it predictably.
 8. Editing a snippet changes only that in-memory snippet, can be heard immediately, and can be discussed in a follow-up.
 9. Clearing or ending the conversation removes its snippets. Snippet content and edits are never persisted.
-10. The experience is keyboard and screen-reader accessible, including active-playback state and citation labels.
+10. The experience is keyboard and screen-reader accessible, including active-playback state and any displayed citation labels.
 
 The complete, normative acceptance criteria are in the [durable product document](../../docs/product-docs/features/create-agent/educational-playground.md#acceptance-criteria).
 
@@ -71,14 +71,14 @@ The complete, normative acceptance criteria are in the [durable product document
 - The request is an `enhancement` because it redefines an existing AI Chat capability.
 - The agent is an educational tutor and no longer edits the current file.
 - The agent has full current-file context.
-- Explanations are cited and cover theory, syntax, audible purpose, and application.
+- Explanations cover theory, syntax, audible purpose, and application, with strong citations when available.
 - Snippets are editable, playable, stoppable, and loopable, but never auto-play.
 - The operator's AI key stays on the local API, and untrusted snippets stay in the opaque-origin sandbox.
 - No existing Issue matches this scope, so the brief records `issue: null`; #192 remains a separate explanation-quality bug.
 
 ## Decisions for engineering
 
-- Source acquisition, citation grounding/validation, and failure behavior after product approves the theory source set.
+- Validation of citations when present, and optional acquisition of additional theory sources without making them a prerequisite for teaching.
 - Snippet-card component structure, playback protocol details, loop coordination, and active-audio ownership.
 - Prompt/reply representation for structured snippets and edited-snippet follow-ups.
 - Exact request-budget behavior while preserving the product's full-file-context promise.
@@ -86,7 +86,7 @@ The complete, normative acceptance criteria are in the [durable product document
 
 ## Open questions
 
-1. Which attributable, licensable music-theory sources should product approve?
+1. Should product approve an additional music-theory source set to improve citation coverage?
 2. Should a future version add an explicit user-triggered Copy or Insert action?
 3. Should future teaching remain question-led or add optional structured lessons?
 
@@ -100,5 +100,5 @@ The complete, normative acceptance criteria are in the [durable product document
 
 ## Source request
 
-The operator asked to redefine AI Chat as an educational playground: the agent should stop editing the file, teach music theory and its application in Streusel, provide cited explanations and editable/playable/loopable snippets that follow Streusel's formatting rules, explain how and why each snippet works, and use the complete current file as context. No sensitive input was included in this brief.
+The operator asked to redefine AI Chat as an educational playground: the agent should stop editing the file, teach music theory and its application in Streusel, provide explanations with strong citations when available and editable/playable/loopable snippets that follow Streusel's formatting rules, explain how and why each snippet works, and use the complete current file as context. A follow-up clarified that missing strong citations must not block a clear explanation. No sensitive input was included in this brief.
 
