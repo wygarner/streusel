@@ -22,11 +22,15 @@ Streusel's source is now public. Check out `v0.2.0` and build it: see [Getting a
 
 - **Create workspace:** a full-screen editor with a side panel for Chat, Tracks, Patterns, Imports, Sounds and Reference.
 - **Saved tracks and patterns:** kept as plain files on your machine. Conversions are saved to Imports. Tracks have their own URLs, and Create warns before you lose unsaved changes.
-- **Keys:** a virtual keyboard to play, capture and record notes and chords as patterns.
-- **A better AI assistant:** it can look up sounds, your saved work, the Strudel docs and example songs, and it writes commented, organized code.
+- **Keys:** a virtual keyboard to play, capture and record notes and chords as patterns, with 30-second always-on capture and trimmable clips.
+- **AI educational playground:** the Create AI chat now teaches by example — it sends runnable code snippets you can play, edit and compare against your track, without touching your file.
+- **AI tools and code quality:** the agent can look up sounds, your saved work, the Strudel docs and example songs, and it writes commented, organized code with targeted edits and change marks.
+- **Seek bar:** pause, resume and loop a section from the bar above the editor.
+- **Editor improvements:** VS Code-style find widget (Cmd+F), hover docs for Strudel functions, go-to-definition, minimap with section headings, readable colours in dark mode.
+- **Playlist section:** a scrollable, bar-aware view to arrange lanes; edit lanes by bar, audit clips in a lane card, audition and loop clips, and mute lanes.
 - **Sounds and Reference:** browse and preview Strudel's default sounds, and search its function reference.
 - **Better conversions:** chord names, song sections and instrument parts.
 - **Playback:** highlighted notes, Strudel visuals and sliders.
 - **Navigation:** Library, Imports and Create in a side bar that collapses.
 
-Fixes: scrolling in Create, the Keys sound list, slider dragging, and the size of inline visuals after an error.
+Fixes: scrolling in Create, the Keys sound list, slider dragging, the size of inline visuals after an error, slow-open races, and chat scrolling.

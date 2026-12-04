@@ -27,11 +27,32 @@ Issues completed since 0.1.2, and changes without an Issue.
 - #128 Create: show the visual below the side panel
 - Create: track URLs and unsaved-change warnings (PR #139)
 
+## Enhancements (continued, merged after the initial release draft)
+- #171 Create agent makes targeted edits instead of rewriting the whole file
+- #173 Create: seek bar with pause and resume
+- #176 Create: loop a section from the seek bar
+- #178 Create: show Strudel function docs on hover in the editor
+- #180 Create chat: show where the AI changed the code and explain it in Strudel syntax
+- #187 Editor: VS Code-style find widget (Cmd+F / Ctrl+F)
+- #192 Create chat: AI-powered educational playground — teaching examples instead of direct edits
+- #197 Create editor: lighter comments and names, pinned definition line, minimap with section headings
+- #202 Create editor: readable keyword and number colours in dark mode
+- #204 Create editor: readable string and true/null colours in dark mode
+- #206 Create editor: minimap instead of scrollbar, variable hover, go-to-definition, definition labels, playlist lane jump
+- #213 Create editor: hover a step letter in a playlist row to browse the lane's clips and their instruments
+- #219 Create editor: lane card on lane names; edit, slide, audition and loop a clip from it
+- #221 Create editor: one playlist object with a scrollable, bar-aware playlist section
+
 ## Bug fixes
 - #86 Create: tab bar and page container scroll when they shouldn't
 - #107 Keys: the sound list is clipped by the drawer; show the sound selector in a modal
 - #109 Create: slider drags stop, jump, or show the wrong position when there are many sliders
 - #131 Create: an inline visual's canvas is the wrong size after a runtime error
+- #163 Flaky tracks e2e: tests acted before Open finished
+- #165 A slow Open replaced edits made in Create without asking
+- #167 A slow track URL load replaced later edits without asking
+- #169 Create chat grew the page and didn't follow new messages
+- #181 Subtler active-line highlight in the editor
 
 ## Technical improvements
 - #76 Don't distribute Demucs weights: operators fetch them in an explicit setup step
