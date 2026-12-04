@@ -4,7 +4,8 @@ import type { EvalCatalog } from './catalog.js';
 import { checkOutput, passed, type CheckOptions, type CheckResult } from './checks.js';
 import { checkExplanation, explanationPassed, type ExplainResult } from './explain.js';
 import { DEFAULT_FORBID, isAgent, isConversation, type Fixture } from './fixtures.js';
-import { analyzePlaylist, playlistEditScope, withEmptyLane } from './playlist.js';
+import { isClipLetter } from '@streusel/shared';
+import { analyzePlaylist, playlistEditScope, standardClips, withEmptyLane } from './playlist.js';
 
 export interface PlaylistScore {
   /** Check 25: exactly one playlist object. */
@@ -17,6 +18,8 @@ export interface PlaylistScore {
   targeted: boolean | null;
   /** Check 28's failing regions (fixed names such as `ENGINE`), for the report. */
   outside?: string[];
+  /** Check 29 (v10, new and merged playlists): inline clips, standard letters, single-letter steps. */
+  standard: boolean | null;
 }
 
 export interface Score {
@@ -61,16 +64,18 @@ function agentOptions(f: Fixture, ctx: ScoreContext): CheckOptions {
 }
 
 /** The prompt versions that are asked to follow the Streusel code standard (#68). */
-export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7', 'v8', 'v9'];
+export const STANDARD_VERSIONS: readonly string[] = ['v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'];
 /** The prompt versions whose piano rolls are coloured and labelled (#84). */
-export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7', 'v8', 'v9'];
+export const LABEL_VERSIONS: readonly string[] = ['v5', 'v6', 'v7', 'v8', 'v9', 'v10'];
 /** The prompt versions that change an existing file with targeted edits (#171). */
-export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9'];
+export const EDIT_VERSIONS: readonly string[] = ['v6', 'v7', 'v8', 'v9', 'v10'];
 /** The prompt versions that explain each change in Strudel syntax (#180). */
-export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8', 'v9'];
+export const EXPLAIN_VERSIONS: readonly string[] = ['v7', 'v8', 'v9', 'v10'];
 
 /** The prompt versions that write the one-object playlist layout (#221), scored by checks 25–28. */
-export const PLAYLIST_VERSIONS: readonly string[] = ['v9'];
+export const PLAYLIST_VERSIONS: readonly string[] = ['v9', 'v10'];
+/** The prompt versions that write the standard clip letters (2026-12-04), scored by check 29. */
+export const CLIP_STANDARD_VERSIONS: readonly string[] = ['v10'];
 
 /** Whether a fixture's explanation checks apply to `version`, from its `explainFrom` on (#192). */
 const explainsFor = (from: string | undefined, version: string) =>
@@ -165,6 +170,10 @@ export async function scoreOutput(
         !!empty.hasEvents,
       targeted: outside ? outside.length === 0 : null,
       ...(outside?.length ? { outside } : {}),
+      standard:
+        CLIP_STANDARD_VERSIONS.includes(ctx.version ?? '') && f.playlist !== 'edit'
+          ? standardClips(analysis, isClipLetter)
+          : null,
     };
   }
   return { check, file, tools, missingTools, targeted, explain, playlist };
@@ -175,6 +184,10 @@ export const scorePassed = (s: Score): boolean =>
   s.tools !== false &&
   s.targeted !== false &&
   (s.playlist === null ||
-    (s.playlist.one && s.playlist.order && s.playlist.playable && s.playlist.targeted !== false)) &&
+    (s.playlist.one &&
+      s.playlist.order &&
+      s.playlist.playable &&
+      s.playlist.targeted !== false &&
+      s.playlist.standard !== false)) &&
   (s.explain === null || explanationPassed(s.explain)) &&
   (s.check ? passed(s.check) : s.file === true);
