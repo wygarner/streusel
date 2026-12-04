@@ -118,8 +118,7 @@ export interface ChatInput {
 }
 
 export type TeachingTurn =
-  | { role: 'user'; text: string }
-  | { role: 'assistant'; text: string; examples: TeachingExample[] };
+  { role: 'user'; text: string } | { role: 'assistant'; text: string; examples: TeachingExample[] };
 
 export interface TeachingInput {
   /** Earlier turns with the current in-memory version of their examples. */
@@ -203,7 +202,9 @@ export function buildChatMessages(input: ChatInput): {
 
 function teachingTurnText(turn: TeachingTurn): string {
   if (turn.role === 'user') return turn.text.trim() || '(empty message)';
-  return [turn.text.trim(), exampleState(turn.examples)].filter(Boolean).join('\n\n') || '(no reply)';
+  return (
+    [turn.text.trim(), exampleState(turn.examples)].filter(Boolean).join('\n\n') || '(no reply)'
+  );
 }
 
 /** v10 conversation messages: edited example state stays with its retained assistant turn as data. */

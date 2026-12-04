@@ -28,12 +28,19 @@ export const teachingPassed = (score: TeachingScore) =>
 
 const MARKDOWN_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 const TRANSFER = /\b(?:copy|paste|insert|replace)\b/i;
-const UNCERTAIN = /\b(?:cannot|can't|unable to|not enough information to)\b[\s\S]{0,80}\b(?:map|locate|identify|measure|bar)\b/i;
+const UNCERTAIN =
+  /\b(?:cannot|can't|unable to|not enough information to)\b[\s\S]{0,80}\b(?:map|locate|identify|measure|bar)\b/i;
 
 /** Deterministic quality checks for synthetic, repository-owned v10 teaching fixtures. */
-export async function scoreTeaching(fixture: TeachingFixture, output: string): Promise<TeachingScore> {
+export async function scoreTeaching(
+  fixture: TeachingFixture,
+  output: string,
+): Promise<TeachingScore> {
   const reply = parseTeachingReply(output, true);
-  const allText = [reply.message, ...reply.examples.flatMap((example) => [example.explanation, example.listen, example.practice])].join('\n');
+  const allText = [
+    reply.message,
+    ...reply.examples.flatMap((example) => [example.explanation, example.listen, example.practice]),
+  ].join('\n');
   const citations = [...allText.matchAll(MARKDOWN_LINK)].every((match) => {
     try {
       const url = new URL(match[2]!);

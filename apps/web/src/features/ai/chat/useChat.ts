@@ -49,7 +49,9 @@ export function useChat({
   messagesRef.current = messages;
 
   const update = (id: number, patch: Partial<ChatMessage>) =>
-    setMessages((list) => list.map((message) => (message.id === id ? { ...message, ...patch } : message)));
+    setMessages((list) =>
+      list.map((message) => (message.id === id ? { ...message, ...patch } : message)),
+    );
 
   const send = useCallback(
     async (text: string) => {

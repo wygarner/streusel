@@ -29,7 +29,10 @@ export function TeachingExampleCard({
 }) {
   const codeId = `${example.id}-code`;
   return (
-    <section className="mt-3 space-y-3 rounded-md border border-border bg-card p-3" aria-labelledby={`${example.id}-title`}>
+    <section
+      className="mt-3 space-y-3 rounded-md border border-border bg-card p-3"
+      aria-labelledby={`${example.id}-title`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 id={`${example.id}-title`} className="font-medium">
@@ -93,9 +96,21 @@ export function TeachingExampleCard({
         </div>
       </div>
 
-      {starting && <p className="text-xs text-muted-foreground" role="status">Starting example…</p>}
-      {active && <p className="text-xs text-muted-foreground" role="status">Playing {loop ? 'on loop' : 'once'}.</p>}
-      {error && <p className="font-mono text-xs text-destructive" role="alert">{error}</p>}
+      {starting && (
+        <p className="text-xs text-muted-foreground" role="status">
+          Starting example…
+        </p>
+      )}
+      {active && (
+        <p className="text-xs text-muted-foreground" role="status">
+          Playing {loop ? 'on loop' : 'once'}.
+        </p>
+      )}
+      {error && (
+        <p className="font-mono text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

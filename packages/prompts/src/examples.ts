@@ -24,7 +24,8 @@ export interface TeachingReply {
 }
 
 const FORBIDDEN = /<(?:file|edit)(?:\s|>)/i;
-const BLOCK = /^<example>\s*<title>([\s\S]*?)<\/title>\s*<cycles>([\s\S]*?)<\/cycles>\s*<code>([\s\S]*?)<\/code>\s*<explanation>([\s\S]*?)<\/explanation>\s*<listen>([\s\S]*?)<\/listen>\s*<practice>([\s\S]*?)<\/practice>\s*<\/example>$/;
+const BLOCK =
+  /^<example>\s*<title>([\s\S]*?)<\/title>\s*<cycles>([\s\S]*?)<\/cycles>\s*<code>([\s\S]*?)<\/code>\s*<explanation>([\s\S]*?)<\/explanation>\s*<listen>([\s\S]*?)<\/listen>\s*<practice>([\s\S]*?)<\/practice>\s*<\/example>$/;
 const RESERVED = /<\/?(?:example|title|cycles|code|explanation|listen|practice|file|edit)(?:\s|>)/i;
 
 function normalizeMessage(parts: string[]): string {

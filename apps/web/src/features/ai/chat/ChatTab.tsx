@@ -110,7 +110,11 @@ export function ChatTab({
   };
 
   if (status === 'checking')
-    return <p className="text-sm text-muted-foreground" role="status">Checking whether AI is set up…</p>;
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        Checking whether AI is set up…
+      </p>
+    );
 
   if (status === 'not_configured' || status === 'unavailable') {
     return (
@@ -118,12 +122,17 @@ export function ChatTab({
         <p className="text-sm text-muted-foreground">{INTRO}</p>
         <Alert>
           {status === 'not_configured' ? (
-            <>AI isn’t set up on this Streusel server. Set <code>ANTHROPIC_API_KEY</code> in the server environment, then restart Streusel. The key stays on the server.</>
+            <>
+              AI isn’t set up on this Streusel server. Set <code>ANTHROPIC_API_KEY</code> in the
+              server environment, then restart Streusel. The key stays on the server.
+            </>
           ) : (
             'Couldn’t check whether AI is set up on the Streusel server.'
           )}
         </Alert>
-        <Button size="sm" variant="outline" onClick={retry}>{status === 'not_configured' ? 'Check again' : 'Try again'}</Button>
+        <Button size="sm" variant="outline" onClick={retry}>
+          {status === 'not_configured' ? 'Check again' : 'Try again'}
+        </Button>
       </div>
     );
   }
@@ -131,8 +140,18 @@ export function ChatTab({
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Your messages and complete current file go through your Streusel server to Anthropic. Streusel saves none of it.</span>
-        <Button size="sm" variant="ghost" onClick={clear} disabled={messages.length === 0 && !error}>Clear chat</Button>
+        <span>
+          Your messages and complete current file go through your Streusel server to Anthropic.
+          Streusel saves none of it.
+        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={clear}
+          disabled={messages.length === 0 && !error}
+        >
+          Clear chat
+        </Button>
       </div>
 
       <div
@@ -142,30 +161,60 @@ export function ChatTab({
         tabIndex={0}
         className="relative min-h-24 flex-1 space-y-3 overflow-y-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        {trimmed && <p className="text-xs text-muted-foreground" role="status">Older messages are no longer sent to the AI. Clear the chat to start fresh.</p>}
+        {trimmed && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Older messages are no longer sent to the AI. Clear the chat to start fresh.
+          </p>
+        )}
         {messages.length === 0 ? (
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>{INTRO}</p>
-            <p>Try “How can I increase tension before the drop?” or “Explain how this bassline relates to the chords.” The tutor uses this track’s material, explains what to listen for, and may offer editable examples to play here. It never edits your file or gives a ready-made replacement.</p>
+            <p>
+              Try “How can I increase tension before the drop?” or “Explain how this bassline
+              relates to the chords.” The tutor uses this track’s material, explains what to listen
+              for, and may offer editable examples to play here. It never edits your file or gives a
+              ready-made replacement.
+            </p>
           </div>
         ) : (
           <ol aria-label="Conversation" role="log" aria-live="polite" className="space-y-3">
             {messages.map((message) => (
               <li
                 key={message.id}
-                className={cn('rounded-md px-3 py-2 text-sm break-words', message.role === 'user' ? 'ml-6 bg-muted whitespace-pre-wrap' : 'mr-6 border border-border')}
+                className={cn(
+                  'rounded-md px-3 py-2 text-sm break-words',
+                  message.role === 'user'
+                    ? 'ml-6 bg-muted whitespace-pre-wrap'
+                    : 'mr-6 border border-border',
+                )}
               >
                 <span className="sr-only">{message.role === 'user' ? 'You: ' : 'AI tutor: '}</span>
                 {message.activity && message.activity.length > 0 && (
-                  <ul aria-label="Lookups" className="mb-1 space-y-0.5 text-xs text-muted-foreground">
+                  <ul
+                    aria-label="Lookups"
+                    className="mb-1 space-y-0.5 text-xs text-muted-foreground"
+                  >
                     {message.activity.map((activity) => (
-                      <li key={activity.id} data-status={activity.status} className={cn(activity.status === 'failed' && 'text-destructive')}>
-                        {activity.label}{activity.status === 'running' && '…'}
+                      <li
+                        key={activity.id}
+                        data-status={activity.status}
+                        className={cn(activity.status === 'failed' && 'text-destructive')}
+                      >
+                        {activity.label}
+                        {activity.status === 'running' && '…'}
                       </li>
                     ))}
                   </ul>
                 )}
-                {message.text ? (message.role === 'assistant' ? <ChatText text={message.text} /> : message.text) : message.streaming ? <span className="text-muted-foreground">Thinking…</span> : null}
+                {message.text ? (
+                  message.role === 'assistant' ? (
+                    <ChatText text={message.text} />
+                  ) : (
+                    message.text
+                  )
+                ) : message.streaming ? (
+                  <span className="text-muted-foreground">Thinking…</span>
+                ) : null}
                 {message.examples?.map((example) => {
                   const activeExample = player.audition?.key === example.id;
                   return (
@@ -177,7 +226,11 @@ export function ChatTab({
                       starting={activeExample && player.audition?.mode === 'starting'}
                       loop={loops.has(example.id)}
                       disabled={player.status.kind === 'loading'}
-                      error={player.auditionError?.key === example.id ? player.auditionError.message : undefined}
+                      error={
+                        player.auditionError?.key === example.id
+                          ? player.auditionError.message
+                          : undefined
+                      }
                       onCodeChange={(code) => chat.updateExample(message.id, example.id, code)}
                       onPlay={() => {
                         beforeExamplePlay();
@@ -194,7 +247,11 @@ export function ChatTab({
                     />
                   );
                 })}
-                {message.stopped && <p className="mt-1 text-xs text-muted-foreground">Stopped. Your track is unchanged.</p>}
+                {message.stopped && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Stopped. Your track is unchanged.
+                  </p>
+                )}
               </li>
             ))}
           </ol>
@@ -211,7 +268,9 @@ export function ChatTab({
       </div>
 
       <form onSubmit={send} className="shrink-0 space-y-2">
-        <label htmlFor="chat-message" className="sr-only">Message</label>
+        <label htmlFor="chat-message" className="sr-only">
+          Message
+        </label>
         <textarea
           id="chat-message"
           value={draft}
@@ -222,11 +281,17 @@ export function ChatTab({
           className="w-full resize-y rounded-md border border-border bg-card px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line</span>
+          <span className="text-xs text-muted-foreground">
+            Enter to send · Shift+Enter for a new line
+          </span>
           {busy ? (
-            <Button type="button" size="sm" variant="outline" onClick={chat.stop}>Stop reply</Button>
+            <Button type="button" size="sm" variant="outline" onClick={chat.stop}>
+              Stop reply
+            </Button>
           ) : (
-            <Button type="submit" size="sm" disabled={!draft.trim()}>Send</Button>
+            <Button type="submit" size="sm" disabled={!draft.trim()}>
+              Send
+            </Button>
           )}
         </div>
       </form>

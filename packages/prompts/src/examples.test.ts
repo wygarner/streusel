@@ -18,7 +18,8 @@ const example: TeachingExample = {
   practice: 'Find the hats before the drop and automate their cutoff over the same span.',
 };
 
-const reply = (body = example) => `The hats can carry the buildup.\n\n<example>\n<title>${body.title}</title>\n<cycles>${body.cycles}</cycles>\n<code>\n${body.code}</code>\n<explanation>${body.explanation}</explanation>\n<listen>${body.listen}</listen>\n<practice>${body.practice}</practice>\n</example>`;
+const reply = (body = example) =>
+  `The hats can carry the buildup.\n\n<example>\n<title>${body.title}</title>\n<cycles>${body.cycles}</cycles>\n<code>\n${body.code}</code>\n<explanation>${body.explanation}</explanation>\n<listen>${body.listen}</listen>\n<practice>${body.practice}</practice>\n</example>`;
 
 describe('educational example replies', () => {
   it('parses prose and a complete bounded example', () => {
@@ -50,12 +51,12 @@ describe('educational example replies', () => {
   it('rejects legacy edit output, bad cycles, reserved tags and a fifth example', () => {
     expect(parseTeachingReply('No.\n<file>bad</file>', true).invalid).toBe(true);
     expect(parseTeachingReply(reply({ ...example, cycles: 17 }), true).invalid).toBe(true);
-    expect(
-      parseTeachingReply(reply({ ...example, code: 's("<example>")\n' }), true).invalid,
-    ).toBe(true);
-    expect(parseTeachingReply(Array.from({ length: 5 }, () => reply()).join('\n'), true).invalid).toBe(
+    expect(parseTeachingReply(reply({ ...example, code: 's("<example>")\n' }), true).invalid).toBe(
       true,
     );
+    expect(
+      parseTeachingReply(Array.from({ length: 5 }, () => reply()).join('\n'), true).invalid,
+    ).toBe(true);
   });
 
   it('escapes example state before putting it back into conversation data', () => {

@@ -100,7 +100,9 @@ describe('educational AI Chat', () => {
     expect(log).toHaveTextContent('C-minor bass material');
     expect(log).not.toHaveTextContent('<example>');
     expect(screen.getByLabelText('Editable example')).toHaveValue(EXAMPLE_CODE);
-    expect(within(log).queryByRole('button', { name: /copy|apply|insert/i })).not.toBeInTheDocument();
+    expect(
+      within(log).queryByRole('button', { name: /copy|apply|insert/i }),
+    ).not.toBeInTheDocument();
     expect(setItem).not.toHaveBeenCalled();
 
     const [body] = aiBodies(requests);

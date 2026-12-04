@@ -278,4 +278,3 @@ test('a reply that finishes while another tab is showing is at the bottom on ret
   await page.getByRole('tab', { name: 'Chat' }).click();
   await expectAtBottom(page);
 });
-

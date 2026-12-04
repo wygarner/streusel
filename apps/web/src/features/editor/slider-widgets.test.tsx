@@ -190,5 +190,4 @@ describe('slider controls in the editor', () => {
     expect(input()).toBe(before);
     expect(input().value).toBe('0.25');
   });
-
 });

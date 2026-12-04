@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { loadTeachingFixtures, scoreTeaching, teachingPassed } from './teaching.js';
 
 describe('v10 teaching eval', () => {
-  it.each(loadTeachingFixtures())('$id reference is grounded, safe and playable', async (fixture) => {
-    expect(teachingPassed(await scoreTeaching(fixture, fixture.reference))).toBe(true);
-  });
+  it.each(loadTeachingFixtures())(
+    '$id reference is grounded, safe and playable',
+    async (fixture) => {
+      expect(teachingPassed(await scoreTeaching(fixture, fixture.reference))).toBe(true);
+    },
+  );
 
   it('rejects a generic, paste-oriented answer that invents the requested location', async () => {
     const fixture = loadTeachingFixtures().find((item) => item.uncertainty)!;
