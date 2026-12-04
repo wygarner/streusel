@@ -162,6 +162,36 @@ describe('typing in a lane', () => {
     expect(line(v, 'fills')).toBe('  fills:   "- - s t",');
   });
 
+  it('keeps keys and quotes fixed, but lets a whole row go', () => {
+    const v = make();
+    const doc = v.state.doc.toString();
+    const k = doc.indexOf('  kick:') + 2;
+    const open = posIn(v, 'kick', -1);
+    const close = posIn(v, 'kick', 7);
+    const s = doc.indexOf('section:');
+    for (const change of [
+      { from: k + 1, insert: 'z' }, // inside the key
+      { from: k, insert: 'z' }, // before it
+      { from: k + 4, insert: 'z' }, // after it
+      { from: k, to: k + 2 }, // part of it
+      { from: open, to: open + 1 }, // the opening quote
+      { from: close, to: close + 1 }, // the closing quote
+      { from: open, to: close + 1, insert: '"x"' }, // the whole string
+      { from: s, to: s + 7, insert: 'part' }, // the section key
+    ]) {
+      v.dispatch({ changes: change, userEvent: 'input.type' });
+      expect(v.state.doc.toString()).toBe(doc);
+    }
+    // The section row's text is still free; a whole row may be removed.
+    const sc = posIn(v, 'section', 0);
+    v.dispatch({ changes: { from: sc, to: sc + 5, insert: 'verse' }, userEvent: 'input.type' });
+    expect(line(v, 'section')).toBe('  section: "verse - - -",');
+    const l = line(v, 'kick');
+    const start = v.state.doc.toString().indexOf(l);
+    v.dispatch({ changes: { from: start, to: start + l.length + 1 }, userEvent: 'delete.cut' });
+    expect(v.state.doc.toString()).not.toContain('kick:    "');
+  });
+
   it('leaves a row that already breaks the rule editable, and marks what is wrong', () => {
     const v = make(DOC.replace('"x - x -"', '"x [x x] y -"'));
     const marks: string[] = [];
